@@ -16,13 +16,17 @@ final class GroupViewFactory implements GLNodeViewFactory {
     GroupViewFactory(GLCompositeGraphRegistry groups,GLNodeCatalog catalog,NodeViewContext.PropertyWriter writer,GLHistoryManager history,Runnable observe){this.groups=groups;this.catalog=catalog;this.writer=writer;this.history=history;this.observe=observe;}
     private String structure(GLGraphNode node){
         var d=groups.findComposite(node.typeId()).orElseThrow();
-        return d.toString()+GroupChoices.choices(groups.findAsset(d.assetId()).orElseThrow(),groups).stream().map(c->c.id()+c.label()+c.editor().items()+c.editor().defaultValue()).toList()+d.portMappings().stream().map(p->p.publicPort().id()+":"+GroupUnits.selected(node,p,GroupUnits.base(groups,d,p))).toList();
+        return GroupTitleIcon.of(groups.findAsset(d.assetId()).orElseThrow()).name()+d.toString()+GroupChoices.choices(groups.findAsset(d.assetId()).orElseThrow(),groups).stream().map(c->c.id()+c.label()+c.editor().items()+c.editor().defaultValue()).toList()+d.portMappings().stream().map(p->p.publicPort().id()+":"+GroupUnits.selected(node,p,GroupUnits.base(groups,d,p))).toList();
     }
     public GLNode createNode(GLGraphNode node,GLNodeTypeDescriptor type){observe.run();return new GroupView(node);}
     public boolean isViewCurrent(GLNode view,GLGraphNode node,GLNodeTypeDescriptor type){return view instanceof GroupView group&&group.structure.equals(structure(node));}
     public void updateNode(GLNode view,GLGraphNode node,GLNodeTypeDescriptor type){((GroupView)view).update(node);}
     final class GroupView extends GLNode {
         private final GLNodeId nodeId;
+        private final GroupTitleIcon titleIcon;
+        @Override protected void drawGroupIndicator(com.vingame.glswing.rendering.GLContext2D c,float x,float y,float size,java.awt.Color color){
+            if(titleIcon==GroupTitleIcon.ORDINARY)super.drawGroupIndicator(c,x,y,size,color);else titleIcon.draw(c,x,y,size,color);
+        }
         private final String structure;private final GLCompositeNodeDescriptor descriptor;
         private final Map<String,com.vin.easyknack.nodes.Editor.Control> controls=new LinkedHashMap<>();
         private final Map<String,com.vin.easyknack.nodes.Editor.Control> choiceControls=new LinkedHashMap<>();
@@ -35,6 +39,7 @@ final class GroupViewFactory implements GLNodeViewFactory {
             super(catalog.find(node.typeId()).map(GLNodeCatalogEntry::displayName).orElse("Group"));
             nodeId=node.id();
             var source=GroupInputs.materialize(groups.findAsset(groups.findComposite(node.typeId()).orElseThrow().assetId()).orElseThrow());
+            titleIcon=GroupTitleIcon.of(source);
             NodeDocumentation.attach(this,PartialGroups.partial(source)?"group:partial":FormulaGroups.isFormula(source)?"group:formula":SpectralGroups.spectral(source)?"group:spectral":MultipleGroups.multiple(source)?"group:instance":"group:ordinary");
             descriptor=source.compositeDescriptor();structure=structure(node);
             setGroupIndicatorVisible(true);

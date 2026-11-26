@@ -27,6 +27,8 @@ Berechnet eigene Formeln mit konfigurierbarer Gruppenschnittstelle.
 
 ## Verhalten
 
+Ein geometrisches Funktionssymbol im Titel unterscheidet sie von normalen Gruppen.
+
 Group-IO legt Portbeschriftungen, Einheiten und stabile Codebezeichner fest. Die Anfangsschnittstelle ist signal → result. Für einen Buffer-Eingang **Buffer-Ressource** wählen; Ressourcen sind nur als Eingänge unterstützt.
 
 Audio wertet pro Sample aus, Control pro Block; Auto wählt die zulässige Rate anhand der verwendeten Eingänge. Verwendete Audio-/Trigger-Eingänge dürfen durch eine unpassende Control-Einstellung nicht verloren gehen. In Spectral Groups laufen Formeln pro Bin/Frame.

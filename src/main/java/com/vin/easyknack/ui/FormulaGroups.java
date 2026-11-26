@@ -15,6 +15,13 @@ final class FormulaGroups {
     private static final Map<String,FormulaCompiler.Program> programs=Collections.synchronizedMap(new LinkedHashMap<>(){protected boolean removeEldestEntry(Map.Entry<String,FormulaCompiler.Program> e){return size()>128;}});
     static final Map<String,String> libraries=new ConcurrentHashMap<>();
     static boolean isFormula(GLNodeGraphAsset a){return a!=null&&new NodeState(a.metadata()).flag(MARKER,false);}
+    static int oversampling(GLNodeGraphAsset asset){
+        Object value=asset.metadata().getOrDefault(OVERSAMPLING,GLNodeValue.of(1)).toJavaValue();
+        double factor;
+        try{factor=value instanceof Number n?n.doubleValue():Double.parseDouble(value.toString());}
+        catch(NumberFormatException error){throw new IllegalArgumentException("Invalid Formula oversampling factor",error);}
+        return FormulaNode.oversampling(new NodeState(Map.of("oversampling",GLNodeValue.of(factor))));
+    }
     static String source(GLNodeGraphAsset a){return new NodeState(a.metadata()).text(SOURCE,"result = signal;\n");}
     static String draft(GLNodeGraphAsset a){return new NodeState(a.metadata()).text(DRAFT,source(a));}
     record EditState(boolean applied,String error){boolean valid(){return error.isEmpty();}}
@@ -94,7 +101,7 @@ final class FormulaGroups {
         props.put("library",GLNodeValue.of(libraries.getOrDefault(key(program),"-")));
         props.put("bufferInputs",GLNodeValue.of(buffers));props.put("sampleContext",GLNodeValue.of(program.sampleContext()));props.put("seed",GLNodeValue.of(Integer.toUnsignedLong(kernelId(asset).toString().hashCode())));
         var selectedRate=new NodeState(asset.metadata()).text(RATE,"auto");
-        int factor=FormulaNode.oversampling(new NodeState(Map.of("oversampling",GLNodeValue.of(new NodeState(asset.metadata()).number(OVERSAMPLING,1)))));
+        int factor=oversampling(asset);
         if(factor>1&&selectedRate.equals("control"))throw new IllegalArgumentException("Formula oversampling requires Audio or Auto rate");
         props.put("oversampling",GLNodeValue.of(factor));
         props.put("rate",GLNodeValue.of(selectedRate));

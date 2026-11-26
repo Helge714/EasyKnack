@@ -2,6 +2,10 @@
 
 ## Unreleased - 0.5.0
 
+- Fix Formula oversampling changes in Group-General: selections are stored as numbers; documents containing earlier text factors continue to open.
+- Distinguish Formula, Instance, Spectral and Partial Groups with geometric title icons using the current theme color.
+
+
 - Ordinary/nested groups retain per-port delayed feedback dependencies. Bake and exported containers expose their internal Delay boundaries to the host scheduler when an outer feedback loop requires it, without an extra block of latency.
 - Formula Groups offer Off/2×/4×/8× filtered oversampling in Group-General, shared by preview, native code and Bake/export. Auto selects Audio; Control and spectral-bin formulas cannot use oversampling. Numeric pass-through latency is 64 audio samples; generator output-filter latency is 32. Parallel paths require manual alignment.
 - New exports describe current-step port dependencies and require the updated EasyKnack/Core SDK. Source plugins rebuild with the new SDK. Existing documents default to oversampling Off; document schema and host wire version are unchanged. Formula payload FN3 carries the oversampling factor; the host still reads FN1/FN2.

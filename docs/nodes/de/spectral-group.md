@@ -22,6 +22,8 @@ Verarbeitet jeden Bin eines eingehenden Spektrums.
 
 ## Verhalten
 
+Spektralbalken in einem Rahmen kennzeichnen den Gruppentyp im Titel.
+
 Ein Spectrum bestimmt Binanzahl und Framezeitpunkte. [Bin Context](bin-context.md) stellt komplexe Komponenten, Frequenz und Index bereit; [Bin Reader](bin-reader.md) liest andere Bins. [Bin Output](bin-output.md) schreibt unabhängige komplexe Ausgänge; die Anfangsverdrahtung reicht die komplexen Werte unverändert durch. Externe Frame-Werte werden am FFT-Fensterende abgetastet; asynchrone Pfade erhalten ihre zeitliche Zuordnung. Frame-Trigger wirken auf den zugehörigen Frame. Reine Frame-Verarbeitung läuft einmal je Bin/Frame, nicht je Audiosample. Oszillatoren/Rauschen erzeugen dauerndes Audio je Bin, reduziert über Instance Merge; Bin Output nimmt dieses Audio nicht an. Bin Discard läuft vor der Binberechnung und betrifft alle Spectrum-Ausgänge. Parallele Worker erhalten unabhängige Binzustände. [IFFT](ifft.md) rekonstruiert komplexe Spektren; eine Oszillatorbank ist keine phasengleiche IFFT.
 
 ## Mute

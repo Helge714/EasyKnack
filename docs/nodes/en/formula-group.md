@@ -27,6 +27,8 @@ Computes custom formulas through a configurable group interface.
 
 ## Behavior
 
+Its title uses a geometric function symbol to distinguish it from ordinary groups.
+
 Group-IO defines port labels, units and stable code identifiers. The initial interface is signal → result. For a Buffer input, choose **Buffer resource**; resources are supported as inputs only.
 
 Audio executes per sample, Control per block; Auto selects the permitted rate from the used inputs. Used Audio/Trigger inputs must not be lost through an incompatible Control setting. In Spectral Groups, formulas execute per bin/frame.

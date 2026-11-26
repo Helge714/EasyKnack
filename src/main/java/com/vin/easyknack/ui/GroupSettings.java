@@ -89,8 +89,8 @@ final class GroupSettings extends GLContainer {
         var before=groups.findAsset(editor.getAssetId()).orElseThrow();
         if(key.equals(FormulaGroups.RATE)){try{com.vin.easyknack.formula.FormulaRatePlan.resolve(FormulaGroups.program(before),ProcessingRate.fromId(value),Map.of());}catch(IllegalArgumentException e){formulaRate.setToolTipText(e.getMessage());refresh();return;}}
         if((key.equals(FormulaGroups.OVERSAMPLING)&&!value.equals("1")&&new NodeState(before.metadata()).text(FormulaGroups.RATE,"auto").equals("control"))
-            ||(key.equals(FormulaGroups.RATE)&&value.equals("control")&&new NodeState(before.metadata()).number(FormulaGroups.OVERSAMPLING,1)>1)){formulaRate.setToolTipText(AppText.text("formula.oversampling.rate"));refresh();return;}
-        var metadata=new HashMap<>(before.metadata());metadata.put(key,GLNodeValue.of(value));
+            ||(key.equals(FormulaGroups.RATE)&&value.equals("control")&&FormulaGroups.oversampling(before)>1)){formulaRate.setToolTipText(AppText.text("formula.oversampling.rate"));refresh();return;}
+        var metadata=new HashMap<>(before.metadata());metadata.put(key,key.equals(FormulaGroups.OVERSAMPLING)?GLNodeValue.of(Integer.parseInt(value)):GLNodeValue.of(value));
         var after=new GLNodeGraphAsset(before.id(),before.version(),before.kind(),before.graph(),before.viewState(),metadata,before.compositeDescriptor());
         history.perform("Change group presentation",()->apply(after),()->apply(before));
     }
@@ -105,7 +105,7 @@ final class GroupSettings extends GLContainer {
             templatesPanel.refresh();var asset=editor.getAssetId()==null?null:groups.findAsset(editor.getAssetId()).orElse(null);
             boolean formula=FormulaGroups.isFormula(asset);formulaRate.setVisible(formula);formulaRateLabel.setVisible(formula);if(formula)formulaRate.setSelectedItem(ProcessingRate.fromId(new NodeState(asset.metadata()).text(FormulaGroups.RATE,"auto")));
             oversampling.setVisible(formula);oversamplingLabel.setVisible(formula);
-            if(formula)oversampling.setSelectedItem((int)new NodeState(asset.metadata()).number(FormulaGroups.OVERSAMPLING,1));
+            if(formula)oversampling.setSelectedItem(FormulaGroups.oversampling(asset));
             boolean multiple=asset!=null&&MultipleGroups.multiple(asset);
             for(var control:List.of(maximumLabel,maximumInstances,mergeLabel,mergeMode))control.setVisible(multiple);
             boolean legacy=multiple&&new NodeState(asset.metadata()).number(MultipleGroups.EXECUTION,1)<2&&asset.graph().nodes().stream().noneMatch(n->NodeRegistry.find(n.typeId()).orElse(null) instanceof InstanceCombineNode);
