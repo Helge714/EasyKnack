@@ -25,7 +25,7 @@ final class GroupViewFactory implements GLNodeViewFactory {
         private final GLNodeId nodeId;
         private final GroupTitleIcon titleIcon;
         @Override protected void drawGroupIndicator(com.vingame.glswing.rendering.GLContext2D c,float x,float y,float size,java.awt.Color color){
-            if(titleIcon==GroupTitleIcon.ORDINARY)super.drawGroupIndicator(c,x,y,size,color);else titleIcon.draw(c,x,y,size,color);
+            titleIcon.draw(c,x,y,size,color);
         }
         private final String structure;private final GLCompositeNodeDescriptor descriptor;
         private final Map<String,com.vin.easyknack.nodes.Editor.Control> controls=new LinkedHashMap<>();
@@ -39,7 +39,7 @@ final class GroupViewFactory implements GLNodeViewFactory {
             super(catalog.find(node.typeId()).map(GLNodeCatalogEntry::displayName).orElse("Group"));
             nodeId=node.id();
             var source=GroupInputs.materialize(groups.findAsset(groups.findComposite(node.typeId()).orElseThrow().assetId()).orElseThrow());
-            titleIcon=GroupTitleIcon.of(source);
+            titleIcon=GroupTitleIcon.of(source);titleIcon.icon();
             NodeDocumentation.attach(this,PartialGroups.partial(source)?"group:partial":FormulaGroups.isFormula(source)?"group:formula":SpectralGroups.spectral(source)?"group:spectral":MultipleGroups.multiple(source)?"group:instance":"group:ordinary");
             descriptor=source.compositeDescriptor();structure=structure(node);
             setGroupIndicatorVisible(true);

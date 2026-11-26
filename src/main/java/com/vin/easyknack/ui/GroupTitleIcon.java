@@ -2,48 +2,29 @@ package com.vin.easyknack.ui;
 
 import java.awt.Color;
 import com.vingame.glswing.node.document.GLNodeGraphAsset;
-import com.vingame.glswing.rendering.GLContext2D;
-import com.vingame.glswing.rendering.GLStroke;
+import com.vingame.glswing.node.composite.GLCompositeGraphRegistry;
+import com.vingame.glswing.rendering.*;
 
-/** Application group semantics, drawn with one consistent geometric stroke. */
+/** One SVG per group kind, shared by titles, creation commands and saved groups. */
 enum GroupTitleIcon {
-    ORDINARY, FORMULA, INSTANCE, SPECTRAL, PARTIAL;
+    ORDINARY(null), FORMULA("group_formula.svg"), INSTANCE("group_instance.svg"), SPECTRAL("group_spectral.svg"), PARTIAL("group_partial.svg");
+    private final String resource;
+    private GLIcon cached;
+    GroupTitleIcon(String resource){this.resource=resource;}
     static GroupTitleIcon of(GLNodeGraphAsset asset){
         return PartialGroups.partial(asset)?PARTIAL:FormulaGroups.isFormula(asset)?FORMULA:
             SpectralGroups.spectral(asset)?SPECTRAL:MultipleGroups.multiple(asset)?INSTANCE:ORDINARY;
     }
-    void draw(GLContext2D c,float x,float y,float size,Color color){
-        var previous=c.getStroke();
-        try{
-            c.setStroke(new GLStroke(1).withWidthSpace(GLStroke.WidthSpace.SCREEN));
-            if(this==INSTANCE){
-                for(int i=2;i>=0;i--)c.drawUIRoundRect(x+i*size*.2f,y+(2-i)*size*.2f,size*.6f,size*.6f,1,1,color);
-                return;
-            }
-            c.drawUIRoundRect(x,y,size,size,1,1,color);
-            switch(this){
-                case FORMULA -> {
-                    line(c,x,y,size,color,.67f,.23f,.53f,.23f,.44f,.32f,.44f,.7f,.35f,.78f);
-                    line(c,x,y,size,color,.3f,.46f,.65f,.46f);
-                }
-                case SPECTRAL -> {
-                    line(c,x,y,size,color,.25f,.75f,.25f,.5f);
-                    line(c,x,y,size,color,.5f,.75f,.5f,.23f);
-                    line(c,x,y,size,color,.75f,.75f,.75f,.38f);
-                }
-                case PARTIAL -> {
-                    for(int i=0;i<3;i++){
-                        float u=.25f+i*.25f,top=i==1?.25f:.45f;
-                        line(c,x,y,size,color,u,.77f,u,top+.08f);
-                        c.drawUIRoundRect(x+(u-.055f)*size,y+(top-.055f)*size,size*.11f,size*.11f,.5f,1,color);
-                    }
-                }
-                default -> { }
-            }
-        }finally{c.setStroke(previous);}
+    static GroupTitleIcon forCatalog(String type,GLCompositeGraphRegistry groups){
+        if(type.equals(FormulaGroups.CREATE))return FORMULA;
+        if(type.equals(MultipleGroups.CREATE_TYPE))return INSTANCE;
+        if(type.equals(SpectralGroups.CREATE_TYPE))return SPECTRAL;
+        if(type.equals(PartialGroups.CREATE))return PARTIAL;
+        return groups.findComposite(type).flatMap(d->groups.findAsset(d.assetId())).map(GroupTitleIcon::of).orElse(null);
     }
-    private static void line(GLContext2D c,float x,float y,float size,Color color,float... points){
-        for(int i=0;i<points.length;i+=2){points[i]=x+points[i]*size;points[i+1]=y+points[i+1]*size;}
-        c.drawPolyline(points,color);
+    synchronized GLIcon icon(){
+        if(this==ORDINARY)return GLBuiltinIcons.GROUP.icon();
+        if(cached==null)cached=GLIcon.fromSvgResource("/easyknack/icons/"+resource,GLIcon.Format.RGBA);return cached;
     }
+    void draw(GLContext2D c,float x,float y,float size,Color color){c.drawUIIcon(icon(),x,y,size,size,color);}
 }

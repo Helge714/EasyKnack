@@ -174,3 +174,5 @@ For sliders, picking, tabs or labels: start in Core ui/, not AudioNodeFactory.
 - Cross-boundary feedback: Core `GLCompositePortDependencies` plus `GroupRouting` register per-output current input dependencies. `GroupSourceExporter` carries them into generated definitions. Native `AudioGraph::expandFeedbackContainer` exposes compiled leaf schedules only when topological ordering requires it; `BakedInput` supports standalone boundaries. Native `GroupFeedbackTest` covers nested sample/block delays; `GroupExecutionFeaturesTest` covers real generated exports.
 
 Group title symbols: `ui/GroupTitleIcon` classifies application group kinds; `GroupViewFactory` uses the external Core `GLNode.drawGroupIndicator` hook. `GroupPresentationTest` covers Inspector factor changes and legacy text factors, `GroupTitleIconRenderingTest` renders the symbols at actual title size.
+
+SVG icons: `ui/GroupTitleIcon` maps group kinds and creation IDs to shared assets; `WorkspaceController` supplies them to the Core Add-menu provider. `GLBuiltinIcons` supplies shared group/mirror/reorder resources from the external Core. Asset locations and editing workflow: [ICONS.md](ICONS.md).

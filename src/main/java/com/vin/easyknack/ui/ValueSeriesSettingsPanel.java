@@ -5,7 +5,6 @@ import com.vingame.glswing.component.GLContainer;
 import com.vingame.glswing.node.model.GLNodeValue;
 import com.vingame.glswing.rendering.GLContext2D;
 import com.vingame.glswing.rendering.GLIcon;
-import com.vingame.glswing.rendering.GLPath2D;
 import com.vingame.glswing.layout.GLConstraints;
 import com.vingame.glswing.ui.*;
 import java.util.*;
@@ -20,8 +19,8 @@ public final class ValueSeriesSettingsPanel extends GLContainer {
     private final List<Controls> controls=new ArrayList<>();
     private final GLLabel nameLabel=new GLLabel(NodeText.text("viewer.name","Name")),unitLabel=new GLLabel(NodeText.text("viewer.unit","Unit"));
     private boolean updating;
-    private static final GLIcon UP=GLIcon.fromPath(new GLPath2D().moveTo(0,8).lineTo(5,2).lineTo(10,8).lineTo(8,10).lineTo(5,6).lineTo(2,10).closePath());
-    private static final GLIcon DOWN=GLIcon.fromPath(new GLPath2D().moveTo(0,2).lineTo(5,8).lineTo(10,2).lineTo(8,0).lineTo(5,4).lineTo(2,0).closePath());
+    private static final GLIcon UP=com.vingame.glswing.rendering.GLBuiltinIcons.MOVE_UP.icon();
+    private static final GLIcon DOWN=com.vingame.glswing.rendering.GLBuiltinIcons.MOVE_DOWN.icon();
     private record Unit(String id){public String toString(){return id.equals("none")?NodeText.text("viewer.unit.none","None"):UnitFormat.fromId(id).toString();}}
     private record Controls(int input,GLLayoutGroup group,GLTextEditor name,GLComboBox<Unit> unit,GLButton up,GLButton down){}
     public ValueSeriesSettingsPanel(NodeState state,int count,Consumer<GLNodeValue> changed){

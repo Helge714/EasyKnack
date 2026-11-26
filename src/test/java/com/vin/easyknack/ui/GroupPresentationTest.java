@@ -34,4 +34,15 @@ class GroupPresentationTest {
         assertEquals(GroupTitleIcon.PARTIAL,GroupTitleIcon.of(PartialGroups.create()));
         assertEquals(GroupTitleIcon.ORDINARY,GroupTitleIcon.of(GroupUnitsTest.document(false).embeddedAssets().get("test.asset")));
     }
+    @Test void creationCommandsAndStoredGroupsShareTheSameSvgIcons(){
+        var groups=new com.vingame.glswing.node.composite.GLCompositeGraphRegistry();
+        var assets=List.of(FormulaGroups.create(),MultipleGroups.create(),SpectralGroups.create(),PartialGroups.create());
+        for(var asset:assets){groups.registerAsset(asset);var kind=GroupTitleIcon.of(asset);assertSame(kind,GroupTitleIcon.forCatalog(asset.compositeDescriptor().nodeTypeId(),groups));assertSame(kind.icon(),GroupTitleIcon.forCatalog(asset.compositeDescriptor().nodeTypeId(),groups).icon());}
+        assertEquals(GroupTitleIcon.FORMULA,GroupTitleIcon.forCatalog(FormulaGroups.CREATE,groups));
+        assertEquals(GroupTitleIcon.INSTANCE,GroupTitleIcon.forCatalog(MultipleGroups.CREATE_TYPE,groups));
+        assertEquals(GroupTitleIcon.SPECTRAL,GroupTitleIcon.forCatalog(SpectralGroups.CREATE_TYPE,groups));
+        assertEquals(GroupTitleIcon.PARTIAL,GroupTitleIcon.forCatalog(PartialGroups.CREATE,groups));
+        assertNull(GroupTitleIcon.forCatalog("easyknack.math.add",groups));
+        assertSame(com.vingame.glswing.rendering.GLBuiltinIcons.GROUP.icon(),GroupTitleIcon.ORDINARY.icon());
+    }
 }

@@ -102,11 +102,7 @@ final class WorkspaceController implements AutoCloseable {
         measurementRecorders=new MeasurementRecorders(this);stepSwitchStates=new StepSwitchStates(this);
         workspace.setCompositeViewFactory(new GroupViewFactory(composites,catalog,this::setNodeProperty,history,this::observeCurrentGraph));
         workspace.setGraphHistoryEnabled(true);
-        var groupIcon=com.vingame.glswing.rendering.GLIcon.fromPath(new com.vingame.glswing.rendering.GLPath2D()
-            .moveTo(4,0).lineTo(16,0).lineTo(16,12).lineTo(4,12).closePath().moveTo(5,1).lineTo(5,11).lineTo(15,11).lineTo(15,1).closePath()
-            .moveTo(0,4).lineTo(12,4).lineTo(12,16).lineTo(0,16).closePath().moveTo(1,5).lineTo(1,15).lineTo(11,15).lineTo(11,5).closePath());
-        workspace.setNodeCatalogIconProvider(entry->composites.findComposite(entry.type().id()).isPresent()
-            ||java.util.Set.of(MultipleGroups.CREATE_TYPE,SpectralGroups.CREATE_TYPE,PartialGroups.CREATE,FormulaGroups.CREATE).contains(entry.type().id())?groupIcon:null);
+        workspace.setNodeCatalogIconProvider(entry->{var kind=GroupTitleIcon.forCatalog(entry.type().id(),composites);return kind==null?null:kind.icon();});
         workspace.interfaceEditor().setDefaultValueType(com.vin.easyknack.nodes.SignalCategory.VALUE.valueTypeId());
         workspace.setBoundaryPortFactory((port,endpoint)->{
             var asset=composites.findAsset(workspace.currentAssetId()).orElseThrow();

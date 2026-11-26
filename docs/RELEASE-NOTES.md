@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Move group, mirrored-node and reorder symbols to editable SVG resources. Group titles, New-group commands and document groups share the same assets and theme tint.
+
+
 - Fix Formula oversampling changes in Group-General: selections are stored as numbers; documents containing earlier text factors continue to open.
 - Distinguish Formula, Instance, Spectral and Partial Groups with geometric title icons using the current theme color.
 

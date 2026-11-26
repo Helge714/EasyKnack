@@ -23,8 +23,8 @@ class GroupTitleIconRenderingTest {
             var pixels=ByteBuffer.allocateDirect(400*100*4);gl.glReadPixels(0,0,400,100,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,pixels);
             var image=new java.awt.image.BufferedImage(400,100,java.awt.image.BufferedImage.TYPE_INT_RGB);
             for(int y=0;y<100;y++)for(int x=0;x<400;x++){int n=((99-y)*400+x)*4;image.setRGB(x,y,(pixels.get(n)&255)<<16|(pixels.get(n+1)&255)<<8|(pixels.get(n+2)&255));}
-            for(int i=0;i<4;i++){int bright=0;for(int y=60;y<85;y++)for(int x=30+i*100;x<55+i*100;x++)if((image.getRGB(x,y)&255)>180)bright++;assertTrue(bright>20);}
             javax.imageio.ImageIO.write(image,"png",new java.io.File("target/group-type-icons.png"));
+            for(int i=0;i<4;i++){int bright=0;for(int y=60;y<85;y++)for(int x=30+i*100;x<55+i*100;x++)if((image.getRGB(x,y)&255)>180)bright++;assertTrue(bright>20,icons[i]+": "+bright+" bright pixels, "+icons[i].icon().getFormat());}
         }finally{if(renderer!=null)renderer.dispose(drawable.getGL().getGL3());drawable.getContext().release();drawable.destroy();}
     }
 }
