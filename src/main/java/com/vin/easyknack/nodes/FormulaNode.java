@@ -26,16 +26,17 @@ public final class FormulaNode extends BasicNode {
         ProcessingRate.addEditor(n,new PropertyId("rate"));
     }
     @Override public ProcessingRate resolveAutomaticRate(NodeState s,Map<PropertyId,ProcessingRate> inputs){
-        if(s.flag("sampleContext",false))return ProcessingRate.AUDIO;
+        if(s.number("oversampling",1)>1||s.flag("sampleContext",false))return ProcessingRate.AUDIO;
         if(s.number("triggerOutputs",0)!=0||((int)s.number("triggerInputs",0)&(int)s.number("usedInputs",65535))!=0)return ProcessingRate.AUDIO;
         int used=(int)s.number("usedInputs",65535);return inputs.entrySet().stream().filter(e->{int i=Integer.parseInt(e.getKey().value().substring(2));return (used&(1<<i))!=0;}).map(e->e.getValue()==ProcessingRate.EVENT?ProcessingRate.AUDIO:e.getValue()).reduce(ProcessingRate.CONTROL,ProcessingRate::maximum);
     }
     public static String payload(NodeState s){
         int ins=count(s,"inputs",1,INPUTS),outs=count(s,"outputs",1,OUTPUTS);
         String bytecode=s.text("bytecode",FormulaCompiler.compile("result=signal;",List.of(new FormulaCompiler.Port("in0","signal",FormulaCompiler.Type.NUMBER,false),new FormulaCompiler.Port("out0","result",FormulaCompiler.Type.NUMBER,true))).bytecode());
-        var text=new StringBuilder("FN2 ").append(ins).append(' ').append(outs).append(' ').append((int)s.number("triggerInputs",0)).append(' ').append((int)s.number("triggerOutputs",0));
+        var text=new StringBuilder("FN3 ").append(ins).append(' ').append(outs).append(' ').append((int)s.number("triggerInputs",0)).append(' ').append((int)s.number("triggerOutputs",0));
         for(int i=0;i<INPUTS;i++)text.append(' ').append(s.number(input(i),0));
-        text.append(' ').append(hex(bytecode)).append(' ').append(s.text("library","-")).append(' ').append((int)s.number("usedInputs",65535)).append(' ').append((int)s.number("bufferInputs",0)).append(' ').append((long)s.number("seed",0));return hex(text.toString());
+        text.append(' ').append(hex(bytecode)).append(' ').append(s.text("library","-")).append(' ').append((int)s.number("usedInputs",65535)).append(' ').append((int)s.number("bufferInputs",0)).append(' ').append((long)s.number("seed",0));text.append(' ').append(oversampling(s));return hex(text.toString());
     }
+    public static int oversampling(NodeState s){double selected=s.number("oversampling",1);int factor=(int)selected;if(selected!=factor||factor!=1&&factor!=2&&factor!=4&&factor!=8)throw new IllegalArgumentException("Formula oversampling must be 1, 2, 4 or 8");return factor;}
     public NativeProcessor processor(){var b=ParameterContract.builder();for(int i=0;i<INPUTS;i++){final int index=i;b.source(input(i),s->((int)s.number("usedInputs",65535)&(1<<index))!=0);}return new NativeProcessor("formula","nodes/FormulaNode.hpp",b.mapped(new PropertyId("program"),FormulaNode::payload).build());}
 }

@@ -142,14 +142,17 @@ final class GroupSourceExporter {
         for(var choice:groupChoices)choices.add(new ChoiceParameter(choice.id(),choice.label(),inputs.stream().filter(p->GroupInputs.choice(p.mapping)&&GroupInputs.property(p.mapping).equals(choice.id())).map(Port::id).findFirst().orElse(new PropertyId("choice_"+choices.size())),GroupChoices.copy(choice.editor(),GroupChoices.selection(asset,choice,instance.properties().getOrDefault(choice.id(),choice.editor().defaultValue())))));
         var dynamic=choiceTokens(root,registry,instance,choices,graph,order,sources,inputIds);
         boolean experimental=ExperimentalFeatures.requiresOptIn(instance.typeId(),registry.assets());
-        var definition=new ExportDefinition(className,processor,inputs,outputs,ratePlan,choices,editorOrder(asset,inputs,choices),experimental);
+        var dependencies=feedbackDependencies(graph,inputs,outputs,inputIds,outputIds,validationTypes);
+        boolean sampleFeedback=order.stream().allMatch(n->NodeRegistry.require(n.typeId()).supportsSampleFeedback());
+        boolean triggerFeedback=order.stream().allMatch(n->NodeRegistry.require(n.typeId()).supportsTriggerFeedback());
+        var definition=new ExportDefinition(className,processor,inputs,outputs,ratePlan,choices,editorOrder(asset,inputs,choices),experimental,dependencies,sampleFeedback,triggerFeedback);
         String monitorSource=new NodeState(asset.metadata()).text(PitchReadoutEditor.GROUP_MONITOR,"");
         String monitorPath="";
         for(int i=0;i<order.size();i++){
             var origin=result.origins().get(order.get(i).id());
             if(origin!=null&&origin.sourceNodeId().toString().equals(monitorSource)&&order.get(i).typeId().equals("easyknack.analysis.pitchmonitor"))monitorPath="node"+i;
         }
-        String java=javaSource(className,processor,asset,inputs,outputs,ratePlan,choices,monitorPath,experimental);
+        String java=javaSource(className,processor,asset,inputs,outputs,ratePlan,choices,monitorPath,experimental,dependencies,sampleFeedback,triggerFeedback);
         var nativeSource=nativeSource(className,processor,definition,order,sources,inputIds,outputIds,inputs,outputs,boundaryRate,dynamic,choices.isEmpty());
         String cpp=nativeSource.code();
         var files=new LinkedHashMap<String,String>();
@@ -182,8 +185,8 @@ final class GroupSourceExporter {
                 Values consumed outside a region retain their buffers. Other rates, voices and
                 unsupported regions retain the scheduled implementation. Internal feedback loops,
                 including nested groups, use the live host's read/compute/commit scheduler.
-                Feedback regions are not fused; keep an entire feedback loop inside the group
-                when exporting it. Compiler
+                Feedback regions are not fused. An outer feedback loop opens compiled containers
+                for leaf scheduling while preserving their internal Delay boundaries. Compiler
                 optimization uses -O3 without fast-math or floating-point contraction. Performance
                 equivalent to handwritten DSP is not guaranteed.
 
@@ -306,10 +309,12 @@ final class GroupSourceExporter {
     private static String formatsSource(UnitFormats f){
         return "new UnitFormats(UnitFormat."+f.stored().name()+",UnitFormat."+f.initial().name()+",java.util.List.of("+String.join(",",f.choices().stream().map(u->"UnitFormat."+u.name()).toList())+"))";
     }
-    private static String javaSource(String name,String processor,GLNodeGraphAsset asset,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,String monitorPath,boolean experimental){
+    private static String javaSource(String name,String processor,GLNodeGraphAsset asset,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,String monitorPath,boolean experimental,Map<String,Set<String>> dependencies,boolean sampleFeedback,boolean triggerFeedback){
         String kind=new NodeState(asset.metadata()).text("easyknack.kind","AUDIO");
         var category=Arrays.stream(NodeCategory.choices()).filter(c->c.matches(new NodeState(asset.metadata()).text("easyknack.category",""))).findFirst().orElse(NodeCategory.EFFECT);
         var s=new StringBuilder("package com.vin.easyknack.nodes;\n@RegisterNode(id=\"easyknack.baked.").append(processor.replace("_", "")).append("\",title=").append(quote(groupTitle(asset))).append(",category=NodeCategory.").append(category.name()).append(",kind=NodeKind.").append(NodeKind.valueOf(kind).name()).append(",experimental=").append(experimental).append(")\npublic final class ").append(name).append(" extends BasicNode {\n");
+        s.append("    public boolean supportsSampleFeedback(){return ").append(sampleFeedback).append(";}\n    public boolean supportsTriggerFeedback(){return ").append(triggerFeedback).append(";}\n");
+        s.append("    public java.util.Map<String,java.util.Set<String>> currentInputDependencies(NodeState state){return ").append(dependenciesSource(dependencies)).append(";}\n");
         s.append("    private record Choice(String id,String label){public String toString(){return label;}}\n");
         s.append("    private static final BakedRatePlan PLAN=").append(ratePlanSource(ratePlan)).append(";\n");
         s.append("    public java.util.Map<String,com.vingame.glswing.node.model.GLNodeValue> defaults(){var values=new java.util.HashMap<>(super.defaults());values.put(\"rate\",com.vingame.glswing.node.model.GLNodeValue.of(\"auto\"));return values;}\n");
@@ -354,8 +359,11 @@ final class GroupSourceExporter {
     }
     private static List<Port> concat(List<Port> a,List<Port> b){var result=new ArrayList<>(a);result.addAll(b);return result;}
     static final class ExportDefinition extends BasicNode {
-        final String name,id;final List<Port> inputs,outputs;final BakedRatePlan ratePlan;final List<ChoiceParameter> choices;final List<String> editorOrder;final boolean experimental;
-        ExportDefinition(String name,String id,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,List<String> editorOrder,boolean experimental){this.experimental=experimental;this.editorOrder=List.copyOf(editorOrder);this.name=name;this.id=id;this.inputs=inputs;this.outputs=outputs;this.ratePlan=ratePlan;this.choices=List.copyOf(choices);}
+        final String name,id;final List<Port> inputs,outputs;final BakedRatePlan ratePlan;final List<ChoiceParameter> choices;final List<String> editorOrder;final boolean experimental,sampleFeedback,triggerFeedback;final Map<String,Set<String>> dependencies;
+        ExportDefinition(String name,String id,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,List<String> editorOrder,boolean experimental,Map<String,Set<String>> dependencies,boolean sampleFeedback,boolean triggerFeedback){this.sampleFeedback=sampleFeedback;this.triggerFeedback=triggerFeedback;this.dependencies=dependencies;this.experimental=experimental;this.editorOrder=List.copyOf(editorOrder);this.name=name;this.id=id;this.inputs=inputs;this.outputs=outputs;this.ratePlan=ratePlan;this.choices=List.copyOf(choices);}
+        @Override public boolean supportsSampleFeedback(){return sampleFeedback;}
+        @Override public boolean supportsTriggerFeedback(){return triggerFeedback;}
+        @Override public Map<String,Set<String>> currentInputDependencies(NodeState state){return dependencies;}
         @Override public boolean isExperimental(){return experimental;}
         public String textPrefix(){return "easyknack.export.definition";}
         public String nativeParameterType(){return name+"Parameters";}
@@ -372,6 +380,17 @@ final class GroupSourceExporter {
         @Override public ProcessingRate resolveAutomaticRate(NodeState state,Map<PropertyId,ProcessingRate> incoming){return ratePlan.resolve(incoming);}
         @Override public List<ProcessingRate> resolveAutomaticOutputRates(NodeState state,Map<PropertyId,ProcessingRate> incoming){return ratePlan.resolveOutputs(incoming);}
         public NativeProcessor processor(){var b=ParameterContract.builder();for(var p:inputs){b.source(p.id);if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))b.value(p.id);}for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))b.value(choice.id);return new NativeProcessor(id,"nodes/"+name+".hpp",b.build());}
+    }
+    private static Map<String,Set<String>> feedbackDependencies(GLNodeGraphSnapshot graph,List<Port> inputs,List<Port> outputs,List<GLNodeId> inputIds,List<GLNodeId> outputIds,GLNodeTypeRegistry types){
+        var contracts=NodeRegistry.executionContracts();for(var node:graph.nodes())contracts.definitions().normalize(node);
+        var ports=new ArrayList<GLCompositePortMapping>();
+        for(int i=0;i<inputs.size();i++)ports.add(new GLCompositePortMapping(GLNodePortDescriptor.input(inputs.get(i).id.value(),"value",false,1),new GLNodeEndpoint(inputIds.get(i),inputs.get(i).endpoint(true))));
+        for(int i=0;i<outputs.size();i++)ports.add(new GLCompositePortMapping(GLNodePortDescriptor.output(outputs.get(i).id.value(),"value"),new GLNodeEndpoint(outputIds.get(i),outputs.get(i).endpoint(false))));
+        var descriptor=new GLCompositeNodeDescriptor("export.dependencies","export.dependencies.asset",1,ports);
+        return GLCompositePortDependencies.resolve(new GLNodeGraphAsset(descriptor.assetId(),1,GLNodeGraphAssetKind.COMPOSITE,graph,GLNodeEditorViewState.empty(),Map.of(),descriptor),types);
+    }
+    private static String dependenciesSource(Map<String,Set<String>> dependencies){
+        return "java.util.Map.ofEntries("+dependencies.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(e->"java.util.Map.entry("+quote(e.getKey())+",java.util.Set.of("+e.getValue().stream().sorted().map(GroupSourceExporter::quote).collect(java.util.stream.Collectors.joining(","))+"))").collect(java.util.stream.Collectors.joining(","))+")";
     }
     private static BakedRatePlan ratePlan(List<GLGraphNode> nodes,Map<GLNodeEndpoint,GLNodeEndpoint> sources,List<GLNodeId> external,List<GLNodeId> targets,List<Port> outputs){
         var indices=new HashMap<GLNodeId,Integer>();for(int i=0;i<external.size();i++)indices.put(external.get(i),i);for(int i=0;i<nodes.size();i++)indices.put(nodes.get(i).id(),external.size()+i);
@@ -438,7 +457,7 @@ final class GroupSourceExporter {
         for(int i=0;i<nodes.size();i++)if(NodeRegistry.require(nodes.get(i).typeId()) instanceof FormulaNode){
             var state=new NodeState(nodes.get(i).properties());String code=state.text("cpp","");if(code.isEmpty())throw new IllegalArgumentException("Formula source missing for export");
             s.append("struct ").append(name).append("Formula").append(i).append(" final : FormulaNode {\nvoid evaluate(const float* input,float* output,const FormulaContext& context)noexcept override{\n").append(code).append("}\n");
-            if(state.number("triggerInputs",0)==0&&state.number("triggerOutputs",0)==0){
+            if(FormulaNode.oversampling(state)==1&&state.number("triggerInputs",0)==0&&state.number("triggerOutputs",0)==0){
                 s.append("void process(ProcessContext& c)noexcept override{auto context=contextFor(c);\n");int inputCount=(int)state.number("inputs",1),outputCount=(int)state.number("outputs",1);
                 for(int p=0;p<inputCount;p++)s.append("auto value").append(p).append("=c.numericInput(").append(p).append(",fallback[").append(p).append("]);\n");
                 s.append("for(std::size_t frame=0;frame<c.bufferSize;frame++){context.sampleIndex=c.sampleOffset+frame;context.samplePosition=position+c.sampleOffset+frame;float input[16]{},output[8]{};\n");

@@ -41,6 +41,12 @@ Changes to reusable combobox entries update existing group controls immediately.
 
 Undo and Redo apply to the currently open graph. Each group definition retains its own history when reopened; saving checkpoints the complete document.
 
+### Feedback across group boundaries
+
+A Delay inside an ordinary or nested group protects the corresponding feedback path outside the group as well. Each output is checked against its actual current-step input dependencies. An additional direct path remains instantaneous and does not become safe merely because another branch contains a Delay. Rewiring and muting update this analysis.
+
+Bake and exported nodes preserve the inner Delay's sample/block read-and-commit schedule. When an outer loop crosses a compiled container, the host exposes that container's leaf nodes to the feedback planner; that region uses the scheduled implementation instead of fused loops. It adds no extra block delay. The expanded execution graph remains subject to the host's 256-node budget. Nodes without sample-feedback support still require a fixed Delay of at least one block.
+
 ## Mute
 
 | [Mutable](../../user/en/muting.md) | [Input](../../user/en/reference-tables.md#input-output) | [Output](../../user/en/reference-tables.md#input-output) |

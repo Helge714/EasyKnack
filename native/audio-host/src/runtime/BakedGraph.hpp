@@ -11,8 +11,12 @@ struct BakedInput : NodeProcessor {
     void inheritState(const NodeProcessor& p)noexcept override{trigger.seen=static_cast<const BakedInput&>(p).trigger.seen;}
     bool processesEventBlocks()const noexcept override{return triggerInput;}
     void processEventBlock(ProcessContext& c)noexcept override{process(c);}
-    std::size_t port=0;float fallback=0;bool midi=false;ResourceKind resourceKind=ResourceKind::none;DspResource* resource=nullptr;
-    void configure(std::istream& in) override { int kind;in>>port>>kind>>fallback;midi=kind==1;triggerInput=kind==5;resourceKind=kind==2?ResourceKind::history:kind==3?ResourceKind::analysis:kind==4?ResourceKind::spectrum:kind==6?ResourceKind::vector:kind==7?ResourceKind::waveform:kind==8?ResourceKind::partials:ResourceKind::none;sources.clear();if(!in)throw std::runtime_error("Invalid baked input"); }
+    std::size_t port=0;int kind=0;float fallback=0;bool midi=false;ResourceKind resourceKind=ResourceKind::none;DspResource* resource=nullptr;
+    void configure(std::istream& in) override { in>>port>>kind>>fallback;midi=kind==1;triggerInput=kind==5;resourceKind=kind==2?ResourceKind::history:kind==3?ResourceKind::analysis:kind==4?ResourceKind::spectrum:kind==6?ResourceKind::vector:kind==7?ResourceKind::waveform:kind==8?ResourceKind::partials:ResourceKind::none;sources.clear();if(!in)throw std::runtime_error("Invalid baked input"); }
+    bool supportsLiveParameters()const noexcept override{return true;}
+    std::string parameterStructure()const override{return std::to_string(port)+":"+std::to_string(kind);}
+    void applyParameters(const NodeProcessor& other)noexcept override{fallback=static_cast<const BakedInput&>(other).fallback;}
+    std::string feedbackInputParameters()const override{std::ostringstream text;text.precision(9);text<<port<<' '<<kind<<' '<<fallback;return text.str();}
     bool producesMidi()const noexcept override{return midi;}
     bool writesEventBuffers()const noexcept override{return true;}
     ResourceKind outputResourceKind(std::size_t)const noexcept override{return resourceKind;}
@@ -22,7 +26,19 @@ struct BakedInput : NodeProcessor {
     bool canShareChannels()const noexcept override{return midi;}
     bool supportsControlRate()const noexcept override{return true;}
     bool supportsEventRate()const noexcept override{return true;}
+    bool supportsSampleFeedback()const noexcept override{return !midi&&resourceKind==ResourceKind::none;}
+    bool supportsTriggerFeedback()const noexcept override{return true;}
+    void connectFeedbackInput(int source,const std::string& interpolation)override{external=nullptr;sources={source};controlsText=interpolation;if(!interpolation.empty())controls=std::make_unique<ControlInterpolation>(interpolation);}
     void process(ProcessContext& c)noexcept override {
+        if(!external&&!sources.empty()){
+            if(resourceKind!=ResourceKind::none){resource=const_cast<DspResource*>(c.resource(0));return;}
+            if(c.events(0)&&c.eventOutput())*c.eventOutput()=*c.events(0);
+            if(midi){if(c.midiOutput){if(auto* input=c.midi(0))*c.midiOutput=*input;else *c.midiOutput={};}return;}
+            if(triggerInput&&!c.rawInput(0))if(auto* events=c.eventOutput()){if(trigger.take())events->push(unsigned(c.sampleOffset),1,ValueEventKind::trigger);}
+            auto values=c.numericInput(0,fallback);
+            if(c.controls){if(c.rawInput(0))c.controls->connected(port);else if(auto* data=c.controls->input(port,fallback,c.sampleOffset))values={data,c.controls->stride(port),fallback};}
+            for(std::size_t i=0;i<c.bufferSize;i++)c.output[i]=values[i];return;
+        }
         if(resourceKind!=ResourceKind::none){resource=const_cast<DspResource*>(external?(c.channelIndex==1&&external->rightResourceInputs?external->rightResourceInputs[port]:external->resource(port)):nullptr);return;}
         if(external&&c.eventOutput()){auto* events=c.channelIndex==1&&external->rightValueEventInputs?external->rightValueEventInputs[port]:external->events(port);if(events)*c.eventOutput()=*events;}
         if(triggerInput&&external&&!external->input(port)){
@@ -34,8 +50,12 @@ struct BakedInput : NodeProcessor {
         if(input){auto values=external->numericInput(port,fallback);if(c.channelIndex==1&&external->rightInputs&&external->rightInputs[port])values={external->rightInputs[port],external->sourceRates&&external->sourceRates[port]=='c'?std::size_t{0}:std::size_t{1},fallback};for(std::size_t i=0;i<c.bufferSize;i++)c.output[i]=values[i];}
         else std::fill_n(c.output,c.bufferSize,fallback);
     }
+    bool acceptsMidi(std::size_t)const noexcept override{return midi;}
+    ResourceKind inputResourceKind(std::size_t)const noexcept override{return resourceKind;}
 };
 struct BakedOutput : NodeProcessor {
+    bool supportsSampleFeedback()const noexcept override{return !midi&&resourceKind==ResourceKind::none;}
+    bool supportsTriggerFeedback()const noexcept override{return true;}
     bool midi=false;ResourceKind resourceKind=ResourceKind::none;DspResource* resource=nullptr;
     void configure(std::istream& in)override{int source,kind;in>>source>>kind;sources={source};midi=kind==1;resourceKind=kind==2?ResourceKind::history:kind==3?ResourceKind::analysis:kind==4?ResourceKind::spectrum:kind==6?ResourceKind::vector:kind==7?ResourceKind::waveform:kind==8?ResourceKind::partials:ResourceKind::none;if(!in)throw std::runtime_error("Invalid baked output");}
     bool isObserver()const noexcept override{return true;}
@@ -84,6 +104,9 @@ struct BakedGraphProcessor : NodeProcessor {
         std::size_t voices=1;
     };
     std::shared_ptr<Runtime> runtime;
+    AudioGraph* feedbackExpansion()noexcept override{return runtime?&runtime->graph:nullptr;}
+    const std::vector<int>* feedbackInputs()const noexcept override{return runtime?&runtime->inputs:nullptr;}
+    const std::vector<int>* feedbackOutputs()const noexcept override{return runtime?&runtime->outputs:nullptr;}
     bool sampleKernelsPrepared=false;
     // Boundary caches are allocated conservatively at compile time. At execution
     // time identical left/right sources can safely share the numeric work.

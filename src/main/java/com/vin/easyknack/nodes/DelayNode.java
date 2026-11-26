@@ -3,6 +3,7 @@ package com.vin.easyknack.nodes;
 @RegisterNode(id = "easyknack.audio.delay", title = "Delay", category=NodeCategory.EFFECT, kind = NodeKind.AUDIO)
 public final class DelayNode extends BasicNode {
     @Override public boolean supportsSampleFeedback(){return true;}
+    @Override public java.util.Map<String,java.util.Set<String>> currentInputDependencies(NodeState state){return java.util.Map.of(OUT.value(),java.util.Set.of(TIME.value()));}
 
 	public static final PropertyId IN = new PropertyId("audio-in");
 	public static final PropertyId TIME = new PropertyId("time");

@@ -13,6 +13,7 @@ struct BinFormulaNode : FormulaNode {
     bool hasState()const noexcept{return !program.states.empty()||!program.typed.states.empty();}
     void configure(std::istream& in)override{
         FormulaNode::configure(in);
+        if(oversampling.factor>1)throw std::runtime_error("Oversampling applies to audio formulas, not spectral-bin formulas");
         if(bufferInputs)throw std::runtime_error("Spectral formulas accept numeric and trigger inputs, not file/delay buffers");
         // Embedded bytecode is portable: exported spectra never depend on a local live-code DLL.
         module.reset();

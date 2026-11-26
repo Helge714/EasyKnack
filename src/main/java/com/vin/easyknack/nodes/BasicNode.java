@@ -30,6 +30,8 @@ public abstract class BasicNode {
     public boolean isMuteable() { return true; }
     /** Opt in only when the native processor implements the sample-feedback contract. */
     public boolean supportsSampleFeedback() { return false; }
+    /** Compiled groups may narrow the conservative all-inputs-to-all-outputs dependency. */
+    public Map<String,java.util.Set<String>> currentInputDependencies(NodeState state){return Map.of();}
     /** Audited sample kernel preserves trigger offsets inside feedback chunks. */
     public boolean supportsTriggerFeedback() { return false; }
     /** Opt in for bin-independent scalar evaluation; no temporal state or smoothing across bins. */

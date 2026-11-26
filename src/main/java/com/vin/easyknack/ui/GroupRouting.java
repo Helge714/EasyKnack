@@ -30,10 +30,18 @@ final class GroupRouting {
     static void synchronize(GLCompositeGraphRegistry groups,GLNodeTypeRegistry types){
         for(var asset:groups.assets()){
             var descriptor=asset.compositeDescriptor();if(descriptor==null||types.find(descriptor.nodeTypeId()).isEmpty())continue;
+            types.setCurrentInputDependencies(descriptor.nodeTypeId(),node->groups.findAsset(asset.id())
+                .map(current->dependencies(current,types,node)).orElse(Map.of()));
             var insert=pair(asset,types,INSERT_IN,INSERT_OUT);var mute=pair(asset,types,MUTE_IN,MUTE_OUT);
             types.setInsertionPorts(descriptor.nodeTypeId(),insert);
             types.setExclusionInput(descriptor.nodeTypeId(),insert==null?null:insert.inputPortId());
             types.setMuteBypasses(descriptor.nodeTypeId(),mute==null?List.of():List.of(new GLNodeMuteBypass(mute.inputPortId(),mute.outputPortId())));
         }
+    }
+    private static Map<String,Set<String>> dependencies(GLNodeGraphAsset asset,GLNodeTypeRegistry types,GLGraphNode instance){
+        if(!FormulaGroups.isFormula(asset))return GLCompositePortDependencies.resolve(asset,types,instance);
+        var used=FormulaGroups.program(asset).usedInputs();var ports=asset.compositeDescriptor().portMappings();
+        var inputs=ports.stream().filter(p->p.publicPort().direction()==GLPortDirection.INPUT&&used.contains(FormulaGroups.portId(p))).map(p->p.publicPort().id()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        var result=new HashMap<String,Set<String>>();for(var p:ports)if(p.publicPort().direction()==GLPortDirection.OUTPUT)result.put(p.publicPort().id(),inputs);return Map.copyOf(result);
     }
 }

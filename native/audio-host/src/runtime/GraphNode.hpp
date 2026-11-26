@@ -5,11 +5,13 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <functional>
 namespace easyknack {
 constexpr int maxNodes = sourceNodeStride;
 constexpr int blockSize = 256;
 constexpr int sampleRate = 48000;
 struct Node {
+    std::function<std::unique_ptr<NodeProcessor>()> createProcessor;
     std::string id;
     std::string processorId;
     std::string parameters;

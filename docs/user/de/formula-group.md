@@ -22,3 +22,11 @@ Auto, Audio oder Control bestimmen die Auswertungsrate. Die eigene [Sprachrefere
 Buffer-Eingänge erlauben indizierte Reads und Metadaten; ein Audioeingang besitzt keine beliebig abrufbare Vergangenheit. **Live** übernimmt gültigen Code nach einer kurzen Pause; sonst **Apply** verwenden. Ungültiger Code zeigt Diagnosen. Gespeichert werden Code und Anfangszustände, nicht der laufende DSP-Zustand.
 
 [Handbuch](index.md) · [Node-Verzeichnis](../../nodes/de/index.md) · [English](../en/formula-group.md)
+
+### Oversampling
+
+Unter **Group-General → Oversampling** lassen sich nichtlineare Audioformeln mit 2×, 4× oder 8× der Audio-Samplerate ausführen. Interpolations- und Antialiasfilter übernehmen die Ratenumsetzung vor und nach der Formel. Aus erhält die normale Ausführung. Auto wählt Audio; eine ausdrücklich gesetzte Control-Rate ist damit nicht kombinierbar. Spektrale Bin-Formeln unterstützen kein Oversampling.
+
+`sampleRate`, `samplePosition`, `sampleIndex` und `blockSize` beziehen sich dann auf das hochgerechnete Signal. Die Zeit in Sekunden bleibt unverändert. Indizes, Länge, Schreibposition und Samplerate einer Buffer-Ressource bleiben in deren ursprünglichem Samplebereich. Persistenter Zustand wird mit der höheren Rate und getrennt pro Kanal und Stimme aktualisiert. Trigger werden einmal zum ursprünglichen Samplezeitpunkt ausgelöst; ausgehende Trigger werden auf dieses Sample zurückgeführt und nicht gefiltert.
+
+Die Filterlatenz eines numerischen Eingangs bis zum Ausgang beträgt **64 Audio-Samples**, unabhängig vom Faktor. Bei Formeln, die Audio ohne numerischen Signalpfad erzeugen, beträgt die Ausgangsfilterlatenz **32 Samples**. Bei 48 kHz entspricht das etwa 1,33 ms beziehungsweise 0,67 ms. Parallele Pfade werden nicht automatisch angeglichen: Den trockenen Pfad entsprechend verzögern. Die Filter dämpfen Frequenzen nahe Nyquist. Eine Lautheitsnormierung findet nicht statt. Vorschau, native Optimierung, Bake und Export verwenden dieselben Filter. Sampleweises Feedback bleibt mit dieser zusätzlichen Filterverzögerung möglich.

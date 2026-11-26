@@ -26,6 +26,7 @@ final class GroupPortRates {
         var requested=GroupInputSettings.selectedRate(mapping);
         var asset=registry.findAsset(descriptor.assetId()).orElse(null);
         if(FormulaGroups.isFormula(asset)&&mapping.publicPort().direction()==GLPortDirection.OUTPUT&&requested!=ProcessingRate.EVENT){
+            if(new NodeState(asset.metadata()).number(FormulaGroups.OVERSAMPLING,1)>1)return ProcessingRate.AUDIO;
             var rate=new NodeState(asset.metadata()).text(FormulaGroups.RATE,"auto");if(!rate.equals("auto"))return ProcessingRate.fromId(rate);
             var override=effective.get(new Key(asset.id(),FormulaGroups.kernelId(asset)));if(override!=null)return ProcessingRate.fromId((String)override.toJavaValue());
         }

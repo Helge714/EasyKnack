@@ -5,6 +5,7 @@ public final class TriggerDelayNode extends BasicNode {
     public static final PropertyId IN=new PropertyId("trigger"),OUT=new PropertyId("trigger-out"),TIME=new PropertyId("time"),RESET=new PropertyId("reset");
     public boolean supportsSampleFeedback(){return true;}
     public boolean supportsTriggerFeedback(){return true;}
+    @Override public java.util.Map<String,java.util.Set<String>> currentInputDependencies(NodeState state){return java.util.Map.of(OUT.value(),java.util.Set.of(TIME.value(),RESET.value()));}
     public void define(NodeBuilder n,NodeState s){
         n.addOutput(OUT,"Trigger").previousStep().rate(ProcessingRate.EVENT).dataType(PortDataType.TRIGGER).signal(SignalCategory.TRIGGER);
         n.addInput(IN,"Trigger",new Editor.Trigger()).rate(ProcessingRate.EVENT).dataType(PortDataType.TRIGGER).signal(SignalCategory.TRIGGER);

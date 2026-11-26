@@ -11,7 +11,7 @@ import com.vingame.glswing.node.model.*;
 
 /** Formula groups reuse the composite interface; their inner graph is generated only for execution. */
 final class FormulaGroups {
-    static final String MARKER="easyknack.formula",SOURCE=MARKER+".source",DRAFT=MARKER+".draft",PORTS=MARKER+".ports",RATE=MARKER+".rate",LIVE=MARKER+".live",ID=MARKER+".id",NAME=MARKER+".name",CREATE="easyknack.action.formulagroup";
+    static final String MARKER="easyknack.formula",SOURCE=MARKER+".source",DRAFT=MARKER+".draft",PORTS=MARKER+".ports",RATE=MARKER+".rate",OVERSAMPLING=MARKER+".oversampling",LIVE=MARKER+".live",ID=MARKER+".id",NAME=MARKER+".name",CREATE="easyknack.action.formulagroup";
     private static final Map<String,FormulaCompiler.Program> programs=Collections.synchronizedMap(new LinkedHashMap<>(){protected boolean removeEldestEntry(Map.Entry<String,FormulaCompiler.Program> e){return size()>128;}});
     static final Map<String,String> libraries=new ConcurrentHashMap<>();
     static boolean isFormula(GLNodeGraphAsset a){return a!=null&&new NodeState(a.metadata()).flag(MARKER,false);}
@@ -93,7 +93,11 @@ final class FormulaGroups {
         props.put("inputs",GLNodeValue.of(ins));props.put("outputs",GLNodeValue.of(outs));props.put("triggerInputs",GLNodeValue.of(inMask));props.put("triggerOutputs",GLNodeValue.of(outMask));props.put("usedInputs",GLNodeValue.of(used));props.put("bytecode",GLNodeValue.of(program.bytecode()));props.put("cpp",GLNodeValue.of(program.cpp()));
         props.put("library",GLNodeValue.of(libraries.getOrDefault(key(program),"-")));
         props.put("bufferInputs",GLNodeValue.of(buffers));props.put("sampleContext",GLNodeValue.of(program.sampleContext()));props.put("seed",GLNodeValue.of(Integer.toUnsignedLong(kernelId(asset).toString().hashCode())));
-        props.put("rate",GLNodeValue.of(new NodeState(asset.metadata()).text(RATE,"auto")));
+        var selectedRate=new NodeState(asset.metadata()).text(RATE,"auto");
+        int factor=FormulaNode.oversampling(new NodeState(Map.of("oversampling",GLNodeValue.of(new NodeState(asset.metadata()).number(OVERSAMPLING,1)))));
+        if(factor>1&&selectedRate.equals("control"))throw new IllegalArgumentException("Formula oversampling requires Audio or Auto rate");
+        props.put("oversampling",GLNodeValue.of(factor));
+        props.put("rate",GLNodeValue.of(selectedRate));
         var mappings=new ArrayList<GLCompositePortMapping>();
         for(var p:asset.compositeDescriptor().portMappings()){
             var accepted=types.get(portId(p));var type=p.publicPort().valueTypeId().equals(SignalCategory.HISTORY.valueTypeId())?FormulaCompiler.Type.BUFFER:p.publicPort().valueTypeId().equals(SignalCategory.TRIGGER.valueTypeId())?FormulaCompiler.Type.BOOLEAN:FormulaCompiler.Type.NUMBER;

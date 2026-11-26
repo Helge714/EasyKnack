@@ -41,6 +41,12 @@ Die gesteuerten Gruppeneditoren sind innerhalb der übergeordneten Gruppe ausgeg
 
 Undo und Redo gelten für den gerade geöffneten Graphen. Jede Gruppendefinition behält beim erneuten Öffnen ihren eigenen Verlauf; Speichern setzt den Speicherstand für das ganze Dokument.
 
+### Feedback über Gruppengrenzen
+
+Ein Delay innerhalb einer normalen oder verschachtelten Gruppe sichert auch den entsprechenden äußeren Rückkopplungspfad ab. Jeder Ausgang wird anhand seiner tatsächlichen Eingangsabhängigkeiten im aktuellen Rechenschritt geprüft. Ein zusätzlicher direkter Pfad bleibt unverzögert und wird nicht durch ein Delay in einem anderen Zweig abgesichert. Neuverdrahtung und Mute aktualisieren diese Prüfung.
+
+Bake und exportierte Nodes erhalten die sample- beziehungsweise blockweise Lese- und Schreibplanung des inneren Delays. Führt eine äußere Schleife durch einen kompilierten Container, stellt der Host dessen innere Nodes für die Feedbackplanung bereit. Dieser Bereich verwendet die geplante Ausführung statt zusammengefasster Schleifen; ein zusätzlicher Blockdelay entsteht nicht. Der aufgeklappte Ausführungsgraph unterliegt weiterhin dem Hostbudget von 256 Nodes. Nodes ohne Unterstützung für sampleweises Feedback benötigen weiterhin ein festes Delay von mindestens einem Block.
+
 ## Mute
 
 | [Mutable](../../user/de/muting.md) | [Eingang](../../user/de/reference-tables.md#input-output) | [Ausgang](../../user/de/reference-tables.md#input-output) |

@@ -102,6 +102,7 @@ public final class NodeRegistry {
         if (existing.isPresent()&&!refreshingLanguage) return existing.get();
         var descriptor = new GLNodeTypeDescriptor(id, layout.ports());
         if(existing.isEmpty())types.register(descriptor);
+        types.setCurrentInputDependencies(id,node->definition.currentInputDependencies(new NodeState(node.properties())));
         types.setMuteBypasses(id, mute);
         types.setInsertionPorts(id, insertion);
         types.setExclusionInput(id, exclusion==null ? null : exclusion.value());

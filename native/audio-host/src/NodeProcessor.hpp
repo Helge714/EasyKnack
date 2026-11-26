@@ -16,6 +16,7 @@
 #include "ControlInterpolation.hpp"
 
 namespace easyknack {
+struct AudioGraph;
 // Existing wire format: node + sourceNodeStride * output. Bound only by int representation.
 constexpr int sourceNodeStride=256;
 constexpr std::size_t maxAddressableOutputs=(std::size_t(std::numeric_limits<int>::max())+1)/sourceNodeStride;
@@ -52,6 +53,7 @@ struct ProcessContext {
     const DspResource* const* resourceInputs=nullptr;
     const DspResource* const* rightResourceInputs=nullptr;
     std::size_t sampleOffset=0; // Absolute offset within this block, including sample-feedback evaluation.
+    unsigned resourceSampleDivisor=1; // Formula oversampling keeps resource timelines at their original rate.
     bool samplewise=false; // Audio feedback chunk (possibly one sample), not a control evaluation.
     const DspResource* resource(std::size_t port)const noexcept{return resourceInputs&&port<inputCount?resourceInputs[port]:nullptr;}
     ControlInterpolation* controls=nullptr;
@@ -96,6 +98,13 @@ struct ParameterRetirement {
 
 /** Construct/configure on the control thread; process and inheritState on the audio thread. */
 struct NodeProcessor {
+    // Compiled containers expose their leaf graph to the control-thread planner
+    // when a feedback cycle crosses a public boundary. Ordinary rendering stays fused.
+    virtual AudioGraph* feedbackExpansion()noexcept{return nullptr;}
+    virtual const std::vector<int>* feedbackInputs()const noexcept{return nullptr;}
+    virtual const std::vector<int>* feedbackOutputs()const noexcept{return nullptr;}
+    virtual void connectFeedbackInput(int,const std::string&){throw std::logic_error("Not a compiled input boundary");}
+    virtual std::string feedbackInputParameters()const{return {};}
     // Opt in to zero-stride control inputs instead of temporary held buffers.
     virtual bool supportsScalarInputs()const noexcept{return false;}
     // Source compatibility for older plugins. Connected signals are never smoothed.

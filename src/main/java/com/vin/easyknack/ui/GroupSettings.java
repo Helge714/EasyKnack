@@ -26,7 +26,7 @@ final class GroupSettings extends GLContainer {
     private static final List<String> ROUTING_KEYS=List.of(GroupRouting.INSERT_IN,GroupRouting.INSERT_OUT,GroupRouting.MUTE_IN,GroupRouting.MUTE_OUT);
     private final GLContainer general=new GLContainer(){
         @Override protected void record(com.vingame.glswing.rendering.GLContext2D c){}
-        @Override protected void resized(float w,float h){float y=0;if(formulaRate.isVisible()){formulaRateLabel.setBounds(0,y,w,20);formulaRate.setBounds(0,y+22,w,28);y+=54;}kindLabel.setBounds(0,y,w,20);y+=22;kind.setBounds(0,y,w,28);y+=32;categoryLabel.setBounds(0,y,w,20);y+=22;category.setBounds(0,y,w,28);y+=36;for(int i=0;i<routing.size();i++){routingLabels.get(i).setBounds(0,y,w,20);y+=22;routing.get(i).setBounds(0,y,w,28);y+=32;}if(skipEmpty.isVisible()){skipEmpty.setBounds(0,y,w,28);y+=36;parallelBins.setBounds(0,y,w,28);y+=36;}if(maximumLabel.isVisible()){maximumLabel.setBounds(0,y,w,20);maximumInstances.setBounds(0,y+22,w,28);mergeLabel.setBounds(0,y+54,w,20);mergeMode.setBounds(0,y+76,w,28);}}
+        @Override protected void resized(float w,float h){float y=0;if(formulaRate.isVisible()){formulaRateLabel.setBounds(0,y,w,20);formulaRate.setBounds(0,y+22,w,28);y+=54;oversamplingLabel.setBounds(0,y,w,20);oversampling.setBounds(0,y+22,w,28);y+=54;}kindLabel.setBounds(0,y,w,20);y+=22;kind.setBounds(0,y,w,28);y+=32;categoryLabel.setBounds(0,y,w,20);y+=22;category.setBounds(0,y,w,28);y+=36;for(int i=0;i<routing.size();i++){routingLabels.get(i).setBounds(0,y,w,20);y+=22;routing.get(i).setBounds(0,y,w,28);y+=32;}if(skipEmpty.isVisible()){skipEmpty.setBounds(0,y,w,28);y+=36;parallelBins.setBounds(0,y,w,28);y+=36;}if(maximumLabel.isVisible()){maximumLabel.setBounds(0,y,w,20);maximumInstances.setBounds(0,y+22,w,28);mergeLabel.setBounds(0,y+54,w,20);mergeMode.setBounds(0,y+76,w,28);}}
     };
     private final GLLabel maximumLabel=new GLLabel(com.vin.easyknack.i18n.AppText.literal("Maximum instances (1-256)")),mergeLabel=new GLLabel(com.vin.easyknack.i18n.AppText.literal("Instance mix"));
     private final GLTextEditor maximumInstances=new GLTextEditor();
@@ -35,6 +35,8 @@ final class GroupSettings extends GLContainer {
     private final GLCheckBox parallelBins=new GLCheckBox(com.vin.easyknack.i18n.AppText.literal("Parallel bins (automatic)"));
     private final GLLabel formulaRateLabel=new GLLabel(AppText.text("formula.rate"));
     private final GLComboBox<ProcessingRate> formulaRate=new GLComboBox<>(ProcessingRate.NUMERIC);
+    private final GLLabel oversamplingLabel=new GLLabel(AppText.text("formula.oversampling"));
+    private final GLComboBox<Integer> oversampling=new GLComboBox<>(List.of(1,2,4,8));
     private boolean updating;
     GroupSettings(GLCompositeInterfaceEditor editor,GLCompositeGraphRegistry groups,GLNodeCatalog catalog,GLNodeTypeRegistry types,GLHistoryManager history,Runnable changed,EditorTemplates templates){
         this.editor=editor;this.groups=groups;this.catalog=catalog;this.types=types;this.history=history;this.changed=changed;
@@ -47,6 +49,10 @@ final class GroupSettings extends GLContainer {
         for(var control:List.of(maximumLabel,maximumInstances,mergeLabel,mergeMode))general.addGL(control);
         general.addGL(skipEmpty);general.addGL(formulaRateLabel);general.addGL(formulaRate);
         formulaRate.addActionListener(e->{if(formulaRate.getSelectedItem()!=null)setMetadata(FormulaGroups.RATE,formulaRate.getSelectedItem().id());});
+        general.addGL(oversamplingLabel);general.addGL(oversampling);
+        oversampling.setItemTextProvider(n->n==1?AppText.text("formula.oversampling.off"):n+"×");
+        oversampling.setToolTipText(AppText.text("formula.oversampling.hint"));
+        oversampling.addActionListener(e->{if(oversampling.getSelectedItem()!=null)setMetadata(FormulaGroups.OVERSAMPLING,oversampling.getSelectedItem().toString());});
         general.addGL(parallelBins);
         category.setItemTextProvider(NodeCategory::path);mergeMode.setItemTextProvider(AppText::literal);
         parallelBins.setToolTipText(com.vin.easyknack.i18n.AppText.literal("Use one shared worker for sufficiently large independent FFT-bin programs. Small programs and per-bin audio voices stay serial; busy workers fall back to serial execution."));
@@ -82,6 +88,8 @@ final class GroupSettings extends GLContainer {
         if(updating||editor.getAssetId()==null)return;
         var before=groups.findAsset(editor.getAssetId()).orElseThrow();
         if(key.equals(FormulaGroups.RATE)){try{com.vin.easyknack.formula.FormulaRatePlan.resolve(FormulaGroups.program(before),ProcessingRate.fromId(value),Map.of());}catch(IllegalArgumentException e){formulaRate.setToolTipText(e.getMessage());refresh();return;}}
+        if((key.equals(FormulaGroups.OVERSAMPLING)&&!value.equals("1")&&new NodeState(before.metadata()).text(FormulaGroups.RATE,"auto").equals("control"))
+            ||(key.equals(FormulaGroups.RATE)&&value.equals("control")&&new NodeState(before.metadata()).number(FormulaGroups.OVERSAMPLING,1)>1)){formulaRate.setToolTipText(AppText.text("formula.oversampling.rate"));refresh();return;}
         var metadata=new HashMap<>(before.metadata());metadata.put(key,GLNodeValue.of(value));
         var after=new GLNodeGraphAsset(before.id(),before.version(),before.kind(),before.graph(),before.viewState(),metadata,before.compositeDescriptor());
         history.perform("Change group presentation",()->apply(after),()->apply(before));
@@ -96,6 +104,8 @@ final class GroupSettings extends GLContainer {
         try{
             templatesPanel.refresh();var asset=editor.getAssetId()==null?null:groups.findAsset(editor.getAssetId()).orElse(null);
             boolean formula=FormulaGroups.isFormula(asset);formulaRate.setVisible(formula);formulaRateLabel.setVisible(formula);if(formula)formulaRate.setSelectedItem(ProcessingRate.fromId(new NodeState(asset.metadata()).text(FormulaGroups.RATE,"auto")));
+            oversampling.setVisible(formula);oversamplingLabel.setVisible(formula);
+            if(formula)oversampling.setSelectedItem((int)new NodeState(asset.metadata()).number(FormulaGroups.OVERSAMPLING,1));
             boolean multiple=asset!=null&&MultipleGroups.multiple(asset);
             for(var control:List.of(maximumLabel,maximumInstances,mergeLabel,mergeMode))control.setVisible(multiple);
             boolean legacy=multiple&&new NodeState(asset.metadata()).number(MultipleGroups.EXECUTION,1)<2&&asset.graph().nodes().stream().noneMatch(n->NodeRegistry.find(n.typeId()).orElse(null) instanceof InstanceCombineNode);
@@ -103,7 +113,7 @@ final class GroupSettings extends GLContainer {
             boolean spectral=asset!=null&&SpectralGroups.spectral(asset);skipEmpty.setVisible(spectral);
             parallelBins.setVisible(spectral);parallelBins.setSelected(spectral&&new NodeState(asset.metadata()).text(SpectralGroups.PARALLEL,"true").equals("true"));
             skipEmpty.setSelected(spectral&&new NodeState(asset.metadata()).text(SpectralGroups.SKIP_EMPTY,"false").equals("true"));
-            general.setPreferredGLSize(280,112+4*54+(multiple?(legacy?112:56):0)+(spectral?72:0)+(formula?54:0));
+            general.setPreferredGLSize(280,112+4*54+(multiple?(legacy?112:56):0)+(spectral?72:0)+(formula?108:0));
             if(multiple){var state=new NodeState(asset.metadata());maximumInstances.setText(state.text(MultipleGroups.MAXIMUM,"16"));mergeMode.setSelectedItem(state.text(MultipleGroups.MERGE,"mean"));}
             kind.setEnabled(asset!=null);category.setEnabled(asset!=null);
             if(asset!=null){var state=new NodeState(asset.metadata());kind.setSelectedItem(NodeKind.valueOf(state.text("easyknack.kind","AUDIO")));category.setSelectedItem(Arrays.stream(NodeCategory.choices()).filter(c->c.matches(state.text("easyknack.category",""))).findFirst().orElse(NodeCategory.ROUTING));}

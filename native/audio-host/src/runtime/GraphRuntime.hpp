@@ -127,6 +127,43 @@ struct AudioGraph {
 
     static AudioGraph parse(const std::string& message);
 
+    // Control-thread fallback for a compiled container in an outer dependency
+    // cycle. Preserve its real delay boundaries instead of adding block latency.
+    void expandFeedbackContainer(int index){
+        auto& processor=*nodes[index].processor;auto* inner=processor.feedbackExpansion();
+        if(!inner||!processor.feedbackInputs()||!processor.feedbackOutputs()||inner->nodes.empty())throw std::runtime_error("Invalid feedback container");
+        auto inputs=*processor.feedbackInputs(),outputs=*processor.feedbackOutputs();auto external=processor.sources;
+        if(nodes.size()+inner->nodes.size()-1>maxNodes)throw std::runtime_error("Expanded feedback graph exceeds 256 nodes");
+        const int base=static_cast<int>(nodes.size());std::vector<int> mapping(inner->nodes.size());
+        for(std::size_t i=0;i<mapping.size();i++)mapping[i]=i?base+static_cast<int>(i)-1:index;
+        auto remap=[&](int source){return source<0?source:mapping.at(source%maxNodes)+maxNodes*(source/maxNodes);};
+        std::string prefix=nodes[index].id+"/";
+        // Keep the container (and its shared runtime) alive until all children move.
+        Node container=std::move(nodes[index]);std::vector<Node> children;children.swap(inner->nodes);
+        for(std::size_t i=0;i<children.size();i++){
+            auto& child=children[i];child.id=prefix+child.id;child.additionalVoices.clear();
+            for(auto* p:{child.processor.get(),child.rightProcessor.get()})if(p)for(auto& source:p->sources)source=remap(source);
+            if(i==0)nodes[index]=std::move(child);else nodes.push_back(std::move(child));
+        }
+        for(int i=0;i<base;i++)if(i!=index)for(auto* p:{nodes[i].processor.get(),nodes[i].rightProcessor.get()})if(p)for(auto& source:p->sources)
+            if(source>=0&&source%maxNodes==index)source=mapping.at(outputs.at(source/maxNodes));
+        for(std::size_t port=0;port<inputs.size();port++){
+            auto& boundary=nodes[mapping.at(inputs[port])];int source=port<external.size()?external[port]:-1;
+            if(source>=0&&source%maxNodes==index)source=mapping.at(outputs.at(source/maxNodes));
+            boundary.processor->connectFeedbackInput(source,container.processor->controlsText);if(boundary.rightProcessor)boundary.rightProcessor->connectFeedbackInput(source,container.processor->controlsText);
+            boundary.parameters=boundary.processor->feedbackInputParameters();boundary.liveParameters=std::make_shared<const std::string>(boundary.parameters+(boundary.processor->controlsText.empty()?"":" ~"+boundary.processor->controlsText));
+            char rate=port<container.inputRates.size()?container.inputRates[port]:'c';boundary.inputRates=std::string(1,rate);boundary.outputRates=std::string(1,rate);
+            boundary.controlRate=rate=='c';boundary.eventRate=rate=='e';boundary.inputs.resize(1);boundary.midiInputs.resize(1);
+            if(!boundary.processor->supportsScalarInputs())boundary.heldInputs.resize(1);
+        }
+    }
+    int feedbackContainer()const{
+        const auto count=nodes.size();std::vector<std::bitset<maxNodes>> reach(count);
+        for(std::size_t target=0;target<count;target++)for(int ref:nodes[target].processor->sources)if(ref>=0)reach.at(ref%maxNodes).set(target);
+        for(std::size_t k=0;k<count;k++)for(std::size_t i=0;i<count;i++)if(reach[i][k])reach[i]|=reach[k];
+        for(std::size_t i=0;i<count;i++)if(reach[i][i]&&nodes[i].processor->feedbackExpansion())return static_cast<int>(i);return -1;
+    }
+
     template<class Factory>
     static AudioGraph compile(const std::string& message, Factory createNodeProcessor, bool configurationOnly=false) {
         ParameterConfigurationScope configurationScope(configurationOnly);
@@ -143,6 +180,7 @@ struct AudioGraph {
             if (!(in >> node.id >> node.processorId) || node.id.size() > 64 || !ids.insert(node.id).second)
                 throw std::runtime_error("invalid node");
             node.processor = createNodeProcessor(node.processorId);
+            node.createProcessor=[createNodeProcessor,id=node.processorId]{return createNodeProcessor(id);};
             auto parameterStart = in.tellg();
             node.processor->configure(in);
             if(!configurationOnly)node.processor->bindIdentity(node.id);
@@ -179,7 +217,7 @@ struct AudioGraph {
             if (node.eventRate && !node.processor->supportsEventRate())
                 throw std::runtime_error("processor does not support event rate");
             for (int input : node.processor->sources)
-                if (input < -1 || input >= 0 && (input % maxNodes >= count || input % maxNodes == i && !node.processor->defersInputs())) throw std::runtime_error("invalid input");
+                if (input < -1 || input >= 0 && (input % maxNodes >= count || input % maxNodes == i && !node.processor->defersInputs()&&!node.processor->feedbackExpansion())) throw std::runtime_error("invalid input");
             if(!configurationOnly){
             node.denseOutputs.resize(outputs,true);
             for(std::size_t p=0;p<outputs;p++)node.denseOutputs[p]=node.outputRate(p)!='e';
@@ -201,8 +239,10 @@ struct AudioGraph {
         }
         std::string extra;
         if (in >> extra) throw std::runtime_error("unexpected graph data");
-        if(configurationOnly)return graph;
+        if(configurationOnly){for(int index=graph.feedbackContainer();index>=0;index=graph.feedbackContainer())graph.expandFeedbackContainer(index);return graph;}
         std::vector<bool> done(count);
+        for(;;){
+        count=static_cast<int>(graph.nodes.size());done.assign(count,false);graph.order.clear();
         for(auto& node:graph.nodes)for(std::size_t p=0;p<node.processor->sources.size();p++){
             int ref=node.processor->sources[p];if(ref<0)continue;
             auto& source=graph.nodes[ref%maxNodes];
@@ -223,7 +263,12 @@ struct AudioGraph {
             }
             if (ready) { done[i] = true; graph.order.push_back(i); }
         }
-        if (graph.order.size() != graph.nodes.size()) throw std::runtime_error("graph cycle");
+        // A container in a sample island must also open when the protecting
+        // Delay is outside it and the ordinary topological order already succeeds.
+        int expand=graph.feedbackContainer();
+        if(expand<0&&graph.order.size()==graph.nodes.size())break;
+        if(expand<0)throw std::runtime_error("graph cycle");graph.expandFeedbackContainer(expand);
+        }
         for(auto& node:graph.nodes)node.stereo=!node.processor->canShareChannels();
         for(std::size_t pass=0;pass<graph.nodes.size();++pass)for (int index : graph.order) {
             auto& node = graph.nodes[index];
@@ -271,9 +316,10 @@ struct AudioGraph {
             node.allocateEvents();
             for(std::size_t v=1;v<count;v++){
                 Node lane;lane.id=node.id;lane.processorId=node.processorId;
-                lane.processor=createNodeProcessor(node.processorId);lane.rightProcessor=createNodeProcessor(node.processorId);
+                lane.createProcessor=node.createProcessor;lane.processor=node.createProcessor();lane.rightProcessor=node.createProcessor();
                 std::istringstream left(node.parameters),right(node.parameters);
                 lane.processor->configure(left);lane.rightProcessor->configure(right);
+                lane.processor->sources=node.processor->sources;lane.rightProcessor->sources=node.processor->sources;
                 if(node.processor->controls){auto text=node.processor->controlsText;lane.processor->controlsText=text;lane.rightProcessor->controlsText=text;lane.processor->controls=std::make_unique<ControlInterpolation>(text);lane.rightProcessor->controls=std::make_unique<ControlInterpolation>(text);}
                 lane.processor->shareVoiceState(*node.processor);
                 lane.rightProcessor->shareChannelState(*lane.processor);

@@ -15,6 +15,7 @@ Computes custom formulas through a configurable group interface.
 | signal | [Value](../../user/en/data-types.md#value) | ±∞ | ±∞ | 0 | — | [Auto](../../user/en/rates.md#auto) | Always |
 | Source | [Editor](../../user/en/reference-tables.md) | Formula editor | — | result = signal; | — | — | Inspector |
 | Rate | [Editor](../../user/en/reference-tables.md) | Auto, Audio, Control | — | Auto | — | — | Inspector |
+| Oversampling | [Editor](../../user/en/reference-tables.md) | Off, 2×, 4×, 8× | — | Off | — | — | Group-General |
 | Live preview | [Editor](../../user/en/reference-tables.md) | Off / On | — | On | — | — | Inspector |
 | Group IO | [Editor](../../user/en/reference-tables.md) | Numeric, Trigger, Buffer ports | — | signal → result | — | — | Inspector |
 
@@ -31,6 +32,14 @@ Group-IO defines port labels, units and stable code identifiers. The initial int
 Audio executes per sample, Control per block; Auto selects the permitted rate from the used inputs. Used Audio/Trigger inputs must not be lost through an incompatible Control setting. In Spectral Groups, formulas execute per bin/frame.
 
 The [Formula language reference](../../user/en/formula-language.md) explains syntax, state/final/const, types, context, Buffer access, functions and loops. See the [workflow](../../user/en/formula-group.md) for a first formula.
+
+### Oversampling
+
+Choose **Group-General → Oversampling** for nonlinear audio formulas. Input interpolation and output anti-alias filters surround execution at 2×, 4× or 8× the audio sample rate. Off preserves normal execution. Auto selects Audio; explicit Control cannot be combined with oversampling. Spectral-bin formulas do not support it.
+
+`sampleRate`, `samplePosition`, `sampleIndex` and `blockSize` describe the oversampled signal. Time in seconds is unchanged. Buffer-resource indices, lengths, write positions and sample rates remain in the resource's original sample domain. Persistent state advances at the higher rate, independently per channel and voice. Trigger inputs occur once at their original sample; trigger outputs map back to that sample and are not filtered.
+
+Numeric input-to-output filter latency is **64 audio samples**, independent of the factor. Formulas generating audio without a numeric signal path have **32 samples** of output-filter latency. At 48 kHz these are approximately 1.33 ms and 0.67 ms. Parallel paths are not aligned automatically: add the corresponding Delay to the dry path. The filters attenuate frequencies close to Nyquist. Oversampling does not normalize effect loudness. Preview, native optimization, Bake and export use the same filters. Sample feedback remains supported with this additional filter delay.
 
 ### Editor
 
