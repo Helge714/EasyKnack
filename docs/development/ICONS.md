@@ -27,6 +27,12 @@ adaptive raster variants to retain their full visible size at small resolutions.
 lines, polylines and polygons, fills, ordinary strokes, transforms and clips.
 Convert text and unsupported SVG effects to paths before saving.
 
+Author group icons on a 16x16 viewBox. `node.titleIconSize=16` in
+`src/main/resources/easyknack/themes/metrics.gltheme` sets their displayed size
+in logical pixels independently of title height, shared with the mirror marker.
+Title markers stay vertically centered and follow node zoom and display DPI.
+Add-menu icons retain the menu control's own sizing.
+
 Icons are cached after loading. Rebuild/copy application resources and restart
 to see EasyKnack SVG changes. For Core resources, rebuild and locally install
 GLSwing first; EasyKnack continues to consume its external Maven artifact.

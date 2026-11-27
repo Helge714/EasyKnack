@@ -11,6 +11,7 @@ nodeEditor.horizontalNodeSpacing=60
 nodeEditor.verticalNodeSpacing=40
 node.contentPadding=10, 9, 8, 9
 node.titleHeight=26
+node.titleIconSize=16
 curve.height=110
 curve.previewHeight=32
 curve.inspectorHeight=200

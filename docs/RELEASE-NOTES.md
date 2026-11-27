@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Display group and mirror title icons at 16 logical pixels, independently of title height; configure this through the shared `node.titleIconSize` theme metric.
+
 - Move group, mirrored-node and reorder symbols to editable SVG resources. Group titles, New-group commands and document groups share the same assets and theme tint.
 
 
