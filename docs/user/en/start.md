@@ -20,9 +20,11 @@ Audio files and plugins are not embedded in `.knack`. Check them after sharing o
 
 ## Settings and help
 
-Open **Settings → Preferences** (**Ctrl+,**). Select a category on the left. Under **Appearance**, theme, connection curvature, node rounding and editor rounding preview immediately; rounding ranges from square corners to the selected theme's original shape. **Cancel** restores the previous appearance and shortcut bindings.
+Open **Settings → Preferences** (**Ctrl+,**). Select a category on the left. Under **Appearance**, theme, connection curvature, node rounding and control rounding preview immediately. Corner radii use logical pixels (0–64 px). **Cancel** restores the previous appearance and shortcut bindings.
 
-Under **Keyboard shortcuts**, search for an action, select it and choose **Assign**, then press the new combination. Conflicting assignments in the same context are rejected. **Remove**, **Reset** and **Reset all** clear a binding or restore defaults. Save to retain changes across restarts. **Alt+M** mirrors selected nodes; **Alt+D** opens the active node's documentation. Typing in text fields and MIDI keyboard focus take priority over graph commands.
+Double-click a shortcut to edit it. The previous chord stays grey until you press a new combination. Enter or leaving the field applies it; Escape cancels. Confirm conflicts to transfer a combination while preserving other bindings. System shortcuts such as Alt+F4 cannot be reassigned. Save retains changes across restarts. Remove and reset commands remain available. Alt+M mirrors nodes; Alt+D opens node documentation. Text entry and MIDI keyboard focus take priority.
+
+Under **Audio/MIDI**, select the DSP sample rate and block size. Saving a change restarts the audio host and resumes previously running audio. Smaller blocks reduce latency but leave less time for processing. Devices and drivers must support the selected format.
 
 Application preferences control language and appearance. Document settings include control interpolation, unused groups and experimental features. Legacy documents using experimental nodes enable the option automatically unless explicitly saved off. Disabling it while such nodes exist requires warning confirmation; existing nodes remain intact.
 

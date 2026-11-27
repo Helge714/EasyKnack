@@ -21,3 +21,5 @@ Feedback braucht einen schützenden Delay und unterstützte Prozessoren. Sehr ku
 Reglergrenzen sind nicht automatisch Grenzen verbundener Signale. In Node-Referenzen bedeutet ±∞ beliebige endliche Werte, nicht die Annahme von Infinity oder NaN.
 
 [Handbuch](index.md) · [Node-Verzeichnis](../../nodes/de/index.md) · [English](../en/signals.md)
+
+DSP-Samplerate und Blockgröße stehen unter **Einstellungen → Programmeinstellungen → Audio/MIDI**. Control wird einmal pro gewähltem Block aktualisiert; Sample-Einheiten verwenden den gewählten DSP-Takt.

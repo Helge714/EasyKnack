@@ -75,7 +75,7 @@ struct AudioGraph {
         if(order.size()!=oldOrder.size())throw std::runtime_error("Invalid feedback execution plan");
         lifetimeEnds.resize(count);int position=0;for(auto& step:steps){position+=static_cast<int>(step.nodes.size());for(int index:step.nodes)lifetimeEnds[index]=position-1;}
     }
-    std::array<float, blockSize> silence{};
+    AudioBlock silence{};
     bool crossChannel = false;
     // Export plans own disjoint channel caches, so their processors can write
     // results there directly instead of copying an intermediate block.
@@ -103,7 +103,7 @@ struct AudioGraph {
     // own caches because their sample loops have different buffer lifetimes.
     // All shared ownership changes happen here, before graph publication.
     void reuseChannelBuffers(){
-        struct Slot{std::shared_ptr<std::array<float,blockSize>> storage;int until;};
+        struct Slot{std::shared_ptr<AudioBlock> storage;int until;};
         std::vector<Slot> pool;
         std::vector<int> last(nodes.size(),-1);
         for(std::size_t position=0;position<order.size();position++){
@@ -456,7 +456,7 @@ struct AudioGraph {
         return result;
     }
     void process(float* mono, int frames) noexcept {
-        std::array<float, blockSize> right{};
+        std::array<float,maxBlockSize> right{};
         process(mono, frames, 0, nullptr); process(right.data(), frames, 1, nullptr);
     }
     void process(float* mono, int frames, std::size_t channel, AudioIO* io, MidiSource* midiSource=nullptr) noexcept {
@@ -623,7 +623,7 @@ struct AudioGraph {
                     if(previous.count&&previous.events[previous.count-1].kind==ValueEventKind::trigger&&previous.events[previous.count-1].sampleOffset+1==previous.frames)lane.eventOffsets[p].set(0);
                     previous.clear(frames,lane.eventValues[p][channel]);
                 }
-                std::bitset<blockSize> updates;
+                std::bitset<maxBlockSize> updates;
                 if(node.eventRate&&!lane.eventReady[channel])updates.set(0);
                 for (std::size_t port = 0; port < lane.inputs.size(); ++port) {
                     auto sourcePort=processor->mergesVoices()?port/node.mergedVoiceCount:port;
@@ -802,8 +802,8 @@ public:
 
     void render(float* stereo, unsigned frames, AudioIO* io = nullptr, bool measure = false) noexcept {
         callbacks.fetch_add(1, std::memory_order_relaxed);
-        std::array<float, blockSize> mono{};
-        std::array<float, blockSize> right{}, gain{};
+        std::array<float,maxBlockSize> mono{};
+        std::array<float,maxBlockSize> right{}, gain{};
         for (unsigned offset = 0; offset < frames;) {
             const auto timingStart=measure?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
             RenderCadence::begin();

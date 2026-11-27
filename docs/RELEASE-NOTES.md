@@ -2,7 +2,10 @@
 
 ## Unreleased - 0.5.0
 
-- Organize preferences into General, Appearance, Keyboard shortcuts, and Audio/MIDI pages. Appearance previews theme-relative node/editor corner rounding alongside connection curvature; Cancel restores the previous appearance and shortcut bindings.
+- Edit shortcuts inline by double-clicking, confirm conflicts to transfer a chord, and protect system bindings. Open dialogs follow live theme backgrounds.
+- Select DSP sample rate and block size in Audio/MIDI preferences. Saving a changed format restarts active hosts while preserving playback intent and updates timing/sample units. Older audio hosts must be rebuilt; document and protocol versions remain unchanged. Defaults remain 48 kHz / 256 samples.
+
+- Organize preferences into General, Appearance, Keyboard shortcuts, and Audio/MIDI pages. Appearance previews node/control corner radii in logical pixels alongside connection curvature; Cancel restores the previous appearance and shortcut bindings.
 - Customize and persist semantic shortcuts with search, key capture, conflict feedback, removal and reset. Menus track current bindings. Defaults include Alt+M for mirroring, Alt+D for node documentation, and Ctrl+, for preferences. Existing document and audio contracts are unchanged.
 
 - Display group and mirror title icons at 16 logical pixels, independently of title height; configure this through the shared `node.titleIconSize` theme metric.

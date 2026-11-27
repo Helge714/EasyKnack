@@ -38,13 +38,16 @@ class SettingsRedesignTest {
                 }
                 panel.pages.selectPage("appearance");panel.nodeRounding.setValue(0);
                 assertEquals(0,ApplicationTheme.current().theme().values().getFloat("node.cornerRadius",-1));
-                panel.editorRounding.setValue(.5);
+                panel.nodeRounding.setValue(14);panel.editorRounding.setValue(8);
+                var workspace=(GLNodeWorkspace)field(view,"workspace");
+                assertEquals(14,workspace.editor().getNodes().get(0).getGLStyle().cornerRadius());
+                assertEquals(8,panel.save.getGLStyle().cornerRadius());
                 float radius=ApplicationTheme.current().theme().sliderStyle().cornerRadius();
-                view.previewRounding(0,.5);assertEquals(radius,ApplicationTheme.current().theme().sliderStyle().cornerRadius());
+                view.previewRounding(14,8);assertEquals(radius,ApplicationTheme.current().theme().sliderStyle().cornerRadius());
                 panel.pages.selectPage("shortcuts");
                 view.shortcuts.setBindings(KeyboardShortcuts.INSPECTOR,List.of(new GLKeyBinding(KeyEvent.VK_K,0)));view.applyShortcutBindings();
                 assertEquals(KeyEvent.VK_K,view.getGLInputMap().getKeyBindings(KeyboardShortcuts.INSPECTOR).get(0).keyCode());
-                panel.pages.selectPage("appearance");assertEquals(0,panel.nodeRounding.getValue());
+                panel.pages.selectPage("appearance");assertEquals(14,panel.nodeRounding.getValue());
                 panel.closed();assertEquals(old,view.shortcuts.overrides());assertEquals(before.theme(),ApplicationTheme.current().theme());
             }finally{ApplicationTheme.activate(before);view.close();host.destroy();frame.dispose();}
         });
@@ -70,6 +73,7 @@ class SettingsRedesignTest {
             }catch(ReflectiveOperationException e){throw new AssertionError(e);}finally{view.close();frame.dispose();}
         });
     }
+    private static Object field(Object o,String name){try{var f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(ReflectiveOperationException e){throw new AssertionError(e);}}
     private static GLKeyEvent key(int code){return new GLKeyEvent(new KeyEvent(new java.awt.Canvas(),KeyEvent.KEY_PRESSED,0,0,code,(char)code));}
     private static GLKeyEvent key(int code,int modifiers){return new GLKeyEvent(new KeyEvent(new java.awt.Canvas(),KeyEvent.KEY_PRESSED,0,modifiers,code,KeyEvent.CHAR_UNDEFINED));}
 }

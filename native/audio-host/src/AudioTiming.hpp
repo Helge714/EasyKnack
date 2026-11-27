@@ -1,6 +1,7 @@
 #pragma once
 #include "RenderTelemetry.hpp"
 #include "RenderCadence.hpp"
+#include "AudioFormat.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -27,7 +28,7 @@ struct AudioTiming {
         if(reset!=observedReset){resetCycle();observedReset=reset;initialized=false;peakValue=overruns=0;}
         // Backend callbacks can end with a partial internal block. They must
         // not change the measurement cadence or discard pending FFT work.
-        const unsigned period=RenderCadence::cycle(256,hop);
+        const unsigned period=RenderCadence::cycle(static_cast<unsigned>(blockSize),hop);
         if(cyclePeriod!=period||cycleRate!=sampleRate){resetCycle();cyclePeriod=period;cycleRate=sampleRate;}
         const double perSample=seconds/frames;
         while(frames){

@@ -71,7 +71,7 @@ int main() {
     auto additive = [](const std::string& parameters) {
         return AudioGraph::parse("GRAPH 2 osc additive -1 " + parameters + " @ a aaa out out 0 0 @ a a");
     };
-    std::array<float, blockSize> additiveBuffer{}, additiveReference{};
+    AudioBlock additiveBuffer{}, additiveReference{};
     auto valueGraph = AudioGraph::parse("GRAPH 2 value value -1234567.5 @ c - out out 0 0 @ a a");
     valueGraph.process(additiveBuffer.data(), blockSize);
     for (float value : additiveBuffer) require(value == -1234567.5f);
@@ -117,7 +117,7 @@ int main() {
     std::istringstream fullParameters("-1 sine 144 1 0 -1 440 -1 0"), reducedParameters("-1 sine 1 1 0 -1 440 -1 0");
     fullSpectrum.configure(fullParameters); reducedSpectrum.configure(reducedParameters);
     reducedSpectrum.inheritState(fullSpectrum);
-    ProcessContext reducedContext{nullptr, 0, additiveBuffer.data(), blockSize, sampleRate, nullptr};
+    ProcessContext reducedContext{nullptr, 0, additiveBuffer.data(), static_cast<std::size_t>(blockSize), static_cast<double>(sampleRate), nullptr};
     for (unsigned block = 0; block < 20; ++block) reducedSpectrum.process(reducedContext);
     require(reducedSpectrum.renderCount == 1);
     auto twoSines = additive("sine 2 1 0 -1 440 -1 0");
@@ -130,7 +130,7 @@ int main() {
         for (unsigned h = 1; h < AdditiveOscillatorNode::maximumPartials; ++h)
             // Legacy cents migrate to the current power-law exponent.
             require(std::abs(spreadNode.ratios[h] - std::pow(double(h + 1),double(spreadNode.spread))) < 1e-12);
-        ProcessContext context{nullptr, 0, additiveBuffer.data(), blockSize, sampleRate, nullptr};
+        ProcessContext context{nullptr, 0, additiveBuffer.data(), static_cast<std::size_t>(blockSize), static_cast<double>(sampleRate), nullptr};
         spreadNode.process(context);
         for (unsigned i = 0; i < blockSize; ++i) {
             double angle = AdditiveOscillatorNode::tau * 440 * i / sampleRate;
@@ -146,7 +146,7 @@ int main() {
         auto fundamental = additive(shape + " 1 1 0 -1 440 -1 0");
         auto overtone = additive(shape + " 1 1 0 -1 880 -1 0");
         auto pair = additive(shape + " 2 1 0 -1 440 -1 0");
-        std::array<float, blockSize> upper{};
+        AudioBlock upper{};
         fundamental.process(additiveReference.data(), blockSize);
         overtone.process(upper.data(), blockSize); pair.process(additiveBuffer.data(), blockSize);
         for (std::size_t i = 0; i < blockSize; ++i)
@@ -178,7 +178,7 @@ int main() {
     customWave.configure(customParameters);
     std::array<float, 4> cycle{0, 1, 0, -1}, zeroHz{}, customResult{};
     const float* customInputs[] = {cycle.data(), zeroHz.data(), nullptr};
-    ProcessContext customContext{customInputs, 3, customResult.data(), 4, sampleRate, zeroHz.data()};
+    ProcessContext customContext{customInputs, 3, customResult.data(), 4, static_cast<double>(sampleRate), zeroHz.data()};
     customWave.process(customContext);
     for (auto value : customResult) require(value == 1);
     AudioTiming timing;
@@ -245,7 +245,7 @@ int main() {
     continued.process(result.data(), 4); referenceGraph.process(reference.data(), 4);
     require(result == reference);
     auto graph = AudioGraph::parse("GRAPH 3 osc osc -1 440 @ a a gain gain 0 -12 @ a a out out 1 0 @ a a");
-    std::array<float, blockSize> buffer{};
+    AudioBlock buffer{};
     double energy = 0;
     int crossings = 0;
     float previous = 0;
@@ -275,7 +275,7 @@ int main() {
     auto control = AudioGraph::parse("GRAPH 3 osc osc -1 440 @ a a m math 0 0 -1 1 multiply 0 @ c cc out out 1 0 @ a a");
     auto sampledInput = AudioGraph::parse("GRAPH 3 osc osc -1 440 @ a a m math 0 0 -1 1 multiply 0 @ a ca out out 1 0 @ a a");
     auto audioReference = AudioGraph::parse("GRAPH 2 osc osc -1 440 @ a a out out 0 0 @ a a");
-    std::array<float, blockSize> expected{}, sampled{};
+    AudioBlock expected{}, sampled{};
     for (auto frames : {1, 17, 256, 256}) {
         control.process(buffer.data(), frames);
         sampledInput.process(sampled.data(), frames);
@@ -319,7 +319,7 @@ int main() {
     // Connected control inputs are exact block constants; no consumer-side glide.
     auto control=AudioGraph::parse("GRAPH 3 value value 0.5 @ c - scale math 0 0 -1 1 multiply 0 @ a aa out out 1 0 @ a a");
     require(control.nodes[1].heldInputs.empty());
-    std::array<float,blockSize> trajectory{};control.process(trajectory.data(),blockSize);
+    AudioBlock trajectory{};control.process(trajectory.data(),blockSize);
     float last=trajectory.back();require(last==.5f);
     for(int update=0;update<30;update++) {
         float target=update%2?.6f:.9f;
@@ -333,7 +333,7 @@ int main() {
         // Connected but unreachable branches have sources/inputs, but no smoothing storage.
         // Exercise both directions across the pruning boundary and edits while inactive.
         auto previous=AudioGraph::parse("GRAPH 2 a value 1 @ c - b gain 0 -12 @ a a");
-        std::array<float,blockSize> samples{};
+        AudioBlock samples{};
         for(int i=0;i<60;i++){
             bool connected=i%3==0;
             auto next=AudioGraph::parse(std::string("GRAPH ")+(connected?"3":"2")+
@@ -344,6 +344,17 @@ int main() {
             previous=std::move(next);
         }
     }
+    for(auto format:std::array<std::pair<unsigned,int>,4>{{{44100,32},{48000,128},{96000,512},{192000,2048}}}){
+        configureAudioFormat(format.first,format.second);
+        auto graph=AudioGraph::parse("GRAPH 2 a value 1 @ c - out out 0 0 @ a a");
+        require(graph.preparedSampleRate==format.first&&graph.preparedBlockFrames==static_cast<std::size_t>(format.second));
+        require(graph.nodes[0].buffer.size()==static_cast<std::size_t>(format.second));
+        ControlInterpolation control("0");control.begin(blockSize,sampleRate);require(control.frames==static_cast<std::size_t>(blockSize)&&control.clock==static_cast<std::uint64_t>(blockSize));
+        AudioBlock samples;graph.process(samples.data(),blockSize);for(float sample:samples)require(std::isfinite(sample));
+        AudioEngine engine;engine.publish(std::move(graph));engine.playing.store(true);std::vector<float> stereo(blockSize*2);engine.render(stereo.data(),blockSize);
+        for(float sample:stereo)require(std::isfinite(sample));
+    }
+    configureAudioFormat(48000,256);
     std::cout << "Audio graph tests passed\n";
 }
 

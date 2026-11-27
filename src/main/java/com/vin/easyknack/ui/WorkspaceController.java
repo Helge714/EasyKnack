@@ -568,6 +568,7 @@ final class WorkspaceController implements AutoCloseable {
         audio.start();
     }
 
+    void audioFormatChanged(){if(closed)return;presented.clear();observeCurrentGraph();syncAudio();if(audio!=null)audio.reloadHost();}
     void stopAudio() { if (audio != null) audio.stop(); }
     void pluginsInstalled(com.vin.easyknack.plugins.PluginManager.Build build) {
         bakes.reset();

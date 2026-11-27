@@ -14,12 +14,14 @@ public final class AudioHostClient implements AutoCloseable {
     private BufferedReader reader;
     private BufferedWriter writer;
 
-    public void start(Path executable, boolean nullDevice) throws Exception {
+    public void start(Path executable, boolean nullDevice) throws Exception {start(executable,nullDevice,48000,256);}
+    public void start(Path executable,boolean nullDevice,int rate,int frames)throws Exception {
         String token = UUID.randomUUID().toString();
         var builder = new ProcessBuilder(executable.toAbsolutePath().toString(), token);
         if(com.vin.easyknack.NativePlatform.current().os()==com.vin.easyknack.NativePlatform.OperatingSystem.MACOS)
             builder.environment().put("EASYKNACK_NATIVE_LIBDIR",com.vin.easyknack.InstallationPaths.audioHost().getParent().toString());
         if (nullDevice) builder.command().add("--null");
+        builder.command().addAll(java.util.List.of("--sample-rate",Integer.toString(rate),"--block-size",Integer.toString(frames)));
         builder.redirectError(ProcessBuilder.Redirect.INHERIT);
         process = builder.start();
         try {
@@ -37,6 +39,8 @@ public final class AudioHostClient implements AutoCloseable {
             reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
             if (!command("HELLO 13 " + token).equals("OK 13")) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Protokollversion unpassend"));
+            try{if(!command("AUDIO_FORMAT").equals("OK "+rate+" "+frames))throw new IOException(com.vin.easyknack.i18n.AppText.text("settings.hostFormatMismatch"));}
+            catch(CommandRejectedException unsupported){throw new IOException(com.vin.easyknack.i18n.AppText.text("settings.hostFormatMismatch"),unsupported);}
         } catch (Exception failure) { close(); throw failure; }
     }
 

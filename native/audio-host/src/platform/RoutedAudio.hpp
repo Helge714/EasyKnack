@@ -45,7 +45,7 @@ class RoutedAudio final : public HostAudioBackend {
         std::vector<std::string> aliases;
         std::unique_ptr<DeviceStream> device;
         StereoRing<131072> ring;
-        std::array<float,blockSize*2> block{};
+        std::array<float,maxBlockSize*2> block{};
         std::atomic<float> peak{0};
         std::atomic<std::uint64_t> frames{0};
         float reportedPeak=0;
@@ -71,7 +71,7 @@ class RoutedAudio final : public HostAudioBackend {
     }
     static void callback(void* context,float* output,const float* input,unsigned frames)noexcept{
         auto& stream=*static_cast<Stream*>(context);auto& self=*stream.owner;auto& endpoint=stream.endpoint;
-        std::array<float,blockSize*2> stereo{};
+        std::array<float,maxBlockSize*2> stereo{};
         if(output)std::fill_n(output,std::size_t(frames)*endpoint.channels,0.f);
         for(unsigned start=0;start<frames;start+=blockSize){
             unsigned count=std::min<unsigned>(blockSize,frames-start);
@@ -96,7 +96,7 @@ public:
     AudioBackendCapabilities capabilities()const override{return driver->capabilities();}
     std::uint64_t generation()const override{return revision;}
     std::string clockDescription()const override{return driver->name();}
-    std::string bufferDescription()const override{return "256-frame graph; device conversion and adaptive secondary clocks";}
+    std::string bufferDescription()const override{return std::to_string(blockSize)+"-frame graph; device conversion and adaptive secondary clocks";}
     std::string status()const override{return problem;}
     std::vector<AudioEndpoint> enumerateInputs()override{std::vector<AudioEndpoint> result;for(auto& e:driver->endpoints())if(e.input)result.push_back(e.endpoint);return result;}
     std::vector<AudioEndpoint> enumerateOutputs()override{std::vector<AudioEndpoint> result;for(auto& e:driver->endpoints())if(!e.input)result.push_back(e.endpoint);return result;}

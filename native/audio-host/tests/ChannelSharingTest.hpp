@@ -6,7 +6,7 @@ using namespace easyknack;
 inline void checkAt(bool value, int line) { if (!value) throw std::runtime_error("channel sharing assertion failed at " + std::to_string(line)); }
 #define CHANNEL_CHECK(...) checkAt((__VA_ARGS__), __LINE__)
 struct IO : AudioIO {
-    std::array<float, blockSize * 2> mixed{}, direct{};
+    AudioBlock mixed{static_cast<std::size_t>(blockSize*2)},direct{static_cast<std::size_t>(blockSize*2)};
     void beginBlock(std::size_t) noexcept override { mixed.fill(0); direct.fill(0); }
     float input(const std::string& id, std::size_t channel, std::size_t) const noexcept override {
         return id == "hz" ? (channel == 0 ? 220.f : 330.f) : (channel == 0 ? .25f : -.75f);
@@ -29,7 +29,7 @@ struct Counted : NodeProcessor {
     bool inputUsesBlockData(std::size_t p) const noexcept override { return inner->inputUsesBlockData(p); }
     const std::string& outputEndpoint() const noexcept override { return inner->outputEndpoint(); }
 };
-inline void render(AudioGraph& graph, IO& io, int frames, std::array<float, blockSize>& left, std::array<float, blockSize>& right) {
+inline void render(AudioGraph& graph, IO& io, int frames, AudioBlock& left, AudioBlock& right) {
     io.beginBlock(frames); graph.process(left.data(), frames, 0, &io); graph.process(right.data(), frames, 1, &io);
 }
 inline void run() {
@@ -38,7 +38,7 @@ inline void run() {
         auto graph=AudioGraph::parse("GRAPH 4 ctx context @ c - map maprange 0 0 -1 -1 -1 1 -1 220 -1 440 0 @ "+rate+" "+rate+rate+rate+rate+rate+" osc osc 1 440 @ a a out out 2 0 @ a a");
         auto referenceLeft=AudioGraph::parse("GRAPH 2 osc osc -1 220 @ a a out out 0 0 @ a a");
         auto referenceRight=AudioGraph::parse("GRAPH 2 osc osc -1 440 @ a a out out 0 0 @ a a");
-        std::array<float,blockSize> l{},r{},expectedL{},expectedR{};
+        AudioBlock l{},r{},expectedL{},expectedR{};
         for(auto& node:graph.nodes)CHANNEL_CHECK(node.stereo);
         for(int frames:{1,17,256,35}){
             graph.process(l.data(),frames,0,nullptr);graph.process(r.data(),frames,1,nullptr);
@@ -59,7 +59,7 @@ inline void run() {
     std::array<unsigned, 2> idleCalls{}; std::array<std::size_t, 2> idleSamples{};
     idle.nodes[1].processor = std::make_unique<Counted>(std::move(idle.nodes[1].processor), idleCalls[0], idleSamples[0]);
     idle.nodes[1].rightProcessor = std::make_unique<Counted>(std::move(idle.nodes[1].rightProcessor), idleCalls[1], idleSamples[1]);
-    std::array<float, blockSize> quiet{};
+    AudioBlock quiet{};
     for (int i = 0; i < 32; ++i) idle.process(quiet.data(), blockSize);
     CHANNEL_CHECK(idleCalls[0] == 0 && idleCalls[1] == 0);
     CHANNEL_CHECK(std::all_of(quiet.begin(), quiet.end(), [](float v) { return v == 0; }));
@@ -78,7 +78,7 @@ inline void run() {
         node.processor = std::make_unique<Counted>(std::move(node.processor), calls[2*i], samples[2*i]);
         node.rightProcessor = std::make_unique<Counted>(std::move(node.rightProcessor), calls[2*i+1], samples[2*i+1]);
     }
-    IO actualIO, referenceIO; std::array<float, blockSize> left{}, right{}, expectedLeft{}, expectedRight{};
+    IO actualIO, referenceIO; AudioBlock left{}, right{}, expectedLeft{}, expectedRight{};
     unsigned blocks = 0;
     for (int frames : {1, 17, 256, 35, 256}) {
         render(optimized, actualIO, frames, left, right); render(reference, referenceIO, frames, expectedLeft, expectedRight); ++blocks;

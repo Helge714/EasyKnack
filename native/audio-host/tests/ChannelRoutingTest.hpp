@@ -5,7 +5,7 @@ namespace channel_routing_tests {
 using namespace easyknack;
 inline void run(){
     auto check=[](bool ok){if(!ok)throw std::runtime_error("Channel routing assertion failed");};
-    channel_tests::IO io; std::array<float,blockSize> left{},right{};
+    channel_tests::IO io; AudioBlock left{},right{};
     for(bool swap:{false,true}){
         auto graph=AudioGraph::parse(std::string("GRAPH 4 in input 61 copy stereo @ a - split channelseparate 0 @ a a combine channelcombine ")+(swap?"257 1":"1 257")+" @ a aa out deviceout 2 78 @ a a");
         check(graph.crossChannel&&!graph.nodes[1].stereo&&graph.nodes[2].stereo);
@@ -20,7 +20,7 @@ inline void run(){
     // Stateful audio, repeated splits, and a direct fan-out must stay sample exact.
     auto reference=AudioGraph::parse("GRAPH 2 osc osc -1 440 @ a a out out 0 0 @ a a");
     auto graph=AudioGraph::parse("GRAPH 7 osc osc -1 440 @ a a split channelseparate 0 @ a a combine channelcombine 257 1 @ a aa split2 channelseparate 2 @ a a combine2 channelcombine 259 3 @ a aa out out 4 0 @ a a direct out 0 0 @ a a");
-    std::array<float,blockSize> expected{};
+    AudioBlock expected{};
     for(int frames:{17,256,1,35}){
         reference.process(expected.data(),frames);
         graph.process(left.data(),frames,0,nullptr);graph.process(right.data(),frames,1,nullptr);

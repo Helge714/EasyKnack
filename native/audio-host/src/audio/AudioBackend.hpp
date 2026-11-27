@@ -40,7 +40,7 @@ template<std::size_t Capacity = 8192> class StereoRing {
     bool adaptivePrimed = false;
 public:
     // 42.7 ms at 48 kHz: tolerate batched Windows timer/device callbacks.
-    // DSP block size stays 256; this reserve is only for independent clocks.
+    // DSP block size is configured separately; this reserve is only for independent clocks.
     static constexpr std::size_t adaptiveTargetFrames = 2048;
     std::atomic<unsigned> underruns{0}, overruns{0};
     std::atomic<std::uint64_t> priming{0};

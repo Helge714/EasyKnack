@@ -1,5 +1,6 @@
 #pragma once
 #include "AudioBackend.hpp"
+#include "../AudioFormat.hpp"
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -12,7 +13,8 @@ namespace easyknack {
  * stop/join before replacing routes or transferring DSP ownership to ASIO. */
 class AudioRenderAhead {
 public:
-    static constexpr unsigned block=256,maximumReserve=65536;
+    static constexpr unsigned maximumReserve=65536;
+    inline static unsigned block=256;
     using Render = unsigned (*)(void*,float*,unsigned) noexcept;
 private:
     std::unique_ptr<StereoRing<131072>> queue=std::make_unique<StereoRing<131072>>();
@@ -35,10 +37,10 @@ public:
     std::uint64_t overruns()const noexcept{return queue->overruns.load();}
     // Control thread only; no thread creation or destruction in the device callback.
     void start(Render render,void* context){
-        stop();queue->reset();enabled.store(false);stopping.store(false);requested.store(0);completed.store(0);reserve.store(0);
+        stop();block=static_cast<unsigned>(blockSize);queue->reset();enabled.store(false);stopping.store(false);requested.store(0);completed.store(0);reserve.store(0);
         worker=std::thread([this,render,context]{
             platform::prioritizeAudioWorker();
-            std::uint64_t produced=0;std::array<float,block*2> samples{};
+            std::uint64_t produced=0;std::array<float,maxBlockSize*2> samples{};
             while(!stopping.load(std::memory_order_acquire)){
                 if(!active()||requested.load(std::memory_order_acquire)-produced<block){
                     std::unique_lock<std::mutex> lock(mutex);

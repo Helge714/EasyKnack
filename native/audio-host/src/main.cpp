@@ -39,9 +39,18 @@ int main(int argc, char** argv) {
     easyknack::platform::NetworkRuntime network;
     if(!network.ready())return 3;
     int result = 0;
-    auto engine = std::make_unique<easyknack::AudioEngine>();
+    std::unique_ptr<easyknack::AudioEngine> engine;
     try {
-        bool nullDevice = argc > 2 && std::string(argv[2]) == "--null";
+        bool nullDevice=false;unsigned rate=48000;int frames=256;
+        for(int i=2;i<argc;i++){
+            std::string option=argv[i];
+            if(option=="--null")nullDevice=true;
+            else if(option=="--sample-rate"&&i+1<argc)rate=static_cast<unsigned>(std::stoul(argv[++i]));
+            else if(option=="--block-size"&&i+1<argc)frames=std::stoi(argv[++i]);
+            else throw std::runtime_error("Invalid audio host option: "+option);
+        }
+        easyknack::configureAudioFormat(rate,frames);
+        engine=std::make_unique<easyknack::AudioEngine>();
         auto services=easyknack::platform::createHostServices(*engine,nullDevice);
         auto* midi=services.midi.get();auto& backend=*services.audio;auto& volume=*services.volume;
         auto listener=easyknack::platform::ControlSocket::listenLoopback();
@@ -57,6 +66,7 @@ int main(int argc, char** argv) {
             try {
                 line=readLine(client,commands);
                 backend.poll();midi->poll();volume.poll();
+                if(line=="AUDIO_FORMAT"){sendLine(client,"OK "+std::to_string(easyknack::sampleRate)+" "+std::to_string(easyknack::blockSize));continue;}
                 if(line.rfind("VOLUME ",0)==0) {
                     std::istringstream args(line.substr(7)); std::string token,extra; float scalar;
                     if(!(args>>token>>scalar) || args>>extra || !std::isfinite(scalar) || scalar<0 || scalar>1)

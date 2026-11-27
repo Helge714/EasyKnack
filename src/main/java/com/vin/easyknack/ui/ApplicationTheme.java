@@ -34,9 +34,9 @@ public final class ApplicationTheme {
     private ApplicationTheme(GLTheme theme,GLTheme defaults,GLTheme unrounded){this.theme=theme;this.defaults=defaults;this.unrounded=unrounded;}
     private static ApplicationTheme loadConfigured() {
         String file = ApplicationSettings.theme();
-        if(file.startsWith("classpath:"))return loadSelection(file).withRounding(com.vin.easyknack.app.ApplicationSettings.nodeRounding(),com.vin.easyknack.app.ApplicationSettings.editorRounding());
+        if(file.startsWith("classpath:"))return loadSelection(file).withConfiguredCorners();
         if(!file.isBlank()&&!java.nio.file.Files.isRegularFile(Path.of(file)))file="";
-        return load(file.isBlank() ? null : Path.of(file)).withRounding(com.vin.easyknack.app.ApplicationSettings.nodeRounding(),com.vin.easyknack.app.ApplicationSettings.editorRounding());
+        return load(file.isBlank() ? null : Path.of(file)).withConfiguredCorners();
     }
     /** File themes are read afresh; missing application colors inherit the bundled palette. */
     public static ApplicationTheme load(Path file) {
@@ -46,6 +46,10 @@ public final class ApplicationTheme {
         return new ApplicationTheme(selected, defaults);
     }
     public GLTheme theme() { return theme; }
+    private ApplicationTheme withConfiguredCorners(){return withCornerRadii(
+        com.vin.easyknack.app.ApplicationSettings.nodeCornerRadius(unrounded.values().getFloat("node.cornerRadius",9)),
+        com.vin.easyknack.app.ApplicationSettings.controlCornerRadius(unrounded.sliderStyle().cornerRadius()));}
+    public ApplicationTheme withCornerRadii(double nodes,double controls){return new ApplicationTheme(unrounded.withCornerRadii((float)nodes,(float)controls),defaults,unrounded);}
     public ApplicationTheme withRounding(double nodes,double editors){return new ApplicationTheme(unrounded.withCornerRadiusFactors((float)nodes,(float)editors),defaults,unrounded);}
     public Color color(String key) {
         String fullKey = "easyknack." + key;

@@ -17,7 +17,7 @@ class LinuxAudio final : public HostAudioBackend {
         unsigned channels=2;
         pa_stream* handle=nullptr;
         StereoRing<131072> ring;
-        std::array<float,blockSize*2> block{};
+        std::array<float,maxBlockSize*2> block{};
         std::atomic<float> peak{0};
         float reportedPeak=0;
         std::atomic<std::uint64_t> frames{0};
@@ -45,7 +45,7 @@ class LinuxAudio final : public HostAudioBackend {
             auto frames=bytes/(stream.channels*sizeof(float));
             if(stream.channels==2)stream.ring.write(static_cast<const float*>(samples),frames);
             else{
-                std::array<float,blockSize*2> stereo{};auto* mono=static_cast<const float*>(samples);
+                std::array<float,maxBlockSize*2> stereo{};auto* mono=static_cast<const float*>(samples);
                 for(std::size_t offset=0;offset<frames;offset+=blockSize){auto count=std::min<std::size_t>(blockSize,frames-offset);for(std::size_t i=0;i<count;i++)stereo[i*2]=stereo[i*2+1]=mono?mono[offset+i]:0;stream.ring.write(stereo.data(),count);}
             }
             stream.frames.fetch_add(frames,std::memory_order_relaxed);stream.packet.store(std::max(stream.packet.load(),static_cast<unsigned>(frames)));
@@ -58,8 +58,8 @@ class LinuxAudio final : public HostAudioBackend {
     }
     static void playback(pa_stream* handle,std::size_t bytes,void* data){
         auto& stream=*static_cast<Stream*>(data);auto& self=*stream.owner;
-        std::array<float,blockSize*2> output{};
-        std::array<float,blockSize> mono{};
+        std::array<float,maxBlockSize*2> output{};
+        std::array<float,maxBlockSize> mono{};
         const auto frameBytes=stream.channels*sizeof(float);
         while(bytes>=frameBytes){
             unsigned frames=static_cast<unsigned>(std::min<std::size_t>(blockSize,bytes/frameBytes));
@@ -98,7 +98,7 @@ public:
     std::uint64_t generation()const override{return revision;}
     AudioBackendCapabilities capabilities()const override{return {true,true,false,false,false};}
     std::string clockDescription()const override{return "PulseAudio / PipeWire-Pulse playback";}
-    std::string bufferDescription()const override{return "256-frame graph blocks; server-negotiated device latency";}
+    std::string bufferDescription()const override{return std::to_string(blockSize)+"-frame graph blocks; server-negotiated device latency";}
     std::vector<AudioEndpoint> enumerateOutputs()override{
         auto state=session->snapshot();std::vector<AudioEndpoint> result{{"default","System Default",AudioEndpointType::HardwareOutput,!state.defaultSink.empty(),false}};
         for(auto& sink:state.sinks){

@@ -31,6 +31,7 @@ public final class AudioHostService implements AutoCloseable {
     private volatile boolean closed;
     private record GraphUpdate(String command, String error, java.nio.file.Path executable) { }
     private java.nio.file.Path openedExecutable;
+    private int openedRate,openedFrames;
     private volatile GraphUpdate graph = new GraphUpdate("GRAPH 0", null, null);
     private GraphUpdate rejectedGraph;
     private final boolean nullDevice;
@@ -110,14 +111,15 @@ public final class AudioHostService implements AutoCloseable {
         try {
             GraphUpdate latest=graph;
             var executable=latest.executable()==null?AudioHostClient.defaultExecutable():latest.executable();
-            if(client!=null&&!java.util.Objects.equals(openedExecutable,executable)){
+            var format=AudioProcessing.format();int rate=format.sampleRate(),frames=format.blockFrames();
+            if(client!=null&&(!java.util.Objects.equals(openedExecutable,executable)||openedRate!=rate||openedFrames!=frames)){
                 client.close();client=null;playing=false;sent=null;sentVolumeLinks=null;
                 rejectedGraph=null;discoveryRequested=true;lastVolumeKey=0;
             }
             if (client == null && (wanted || discoveryRequested)) {
                 discoveryRequested = false;
                 client = new AudioHostClient();
-                client.start(executable, nullDevice);openedExecutable=executable;sentDrivers=null;
+                client.start(executable,nullDevice,rate,frames);openedExecutable=executable;openedRate=rate;openedFrames=frames;sentDrivers=null;
                 diagnosticsUnavailable=false;
                 SwingUtilities.invokeLater(()->diagnosticsListener.accept(null));
                 nextDiscovery = 0;
@@ -143,7 +145,7 @@ public final class AudioHostService implements AutoCloseable {
             boolean stopped=playing&&!next;
             if (playing != next) {
                 client.command(next ? "PLAY" : "STOP"); playing = next;
-                status(next ? com.vin.easyknack.i18n.AppText.literal("Audio aktiv · 48 kHz · Stereo") : valid ? com.vin.easyknack.i18n.AppText.literal("Audio gestoppt") : "Audio pausiert: " + latest.error());
+                status(next ? com.vin.easyknack.i18n.AppText.format("settings.audioActive",rate,frames) : valid ? com.vin.easyknack.i18n.AppText.literal("Audio gestoppt") : "Audio pausiert: " + latest.error());
             }
             state(wanted && !valid ? State.PAUSED : playing ? State.RUNNING : State.STOPPED);
             if(stopped){
@@ -201,7 +203,7 @@ public final class AudioHostService implements AutoCloseable {
             String routing = AudioEndpoint.unhex(client.command("ROUTING_STATUS").substring(3));
             if (state != State.PAUSED && !routing.equals(routingStatus)) {
                 routingStatus = routing;
-                status(routing.isEmpty() ? (playing ? com.vin.easyknack.i18n.AppText.literal("Audio aktiv · 48 kHz · Stereo") : com.vin.easyknack.i18n.AppText.literal("Audio gestoppt")) : routing);
+                status(routing.isEmpty() ? (playing ? com.vin.easyknack.i18n.AppText.format("settings.audioActive",rate,frames) : com.vin.easyknack.i18n.AppText.literal("Audio gestoppt")) : routing);
             }
         } catch (Exception failure) {
             wanted = false; playing = false; sent = null; sentVolumeLinks=null;

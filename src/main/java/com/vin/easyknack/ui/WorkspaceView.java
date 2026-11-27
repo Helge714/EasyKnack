@@ -14,10 +14,10 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     private javax.swing.Timer launchTimer;
     private JFrame window;
     final com.vingame.glswing.input.GLShortcutRegistry shortcuts=KeyboardShortcuts.create();
-    private double displayedNodeRounding=com.vin.easyknack.app.ApplicationSettings.nodeRounding(), displayedEditorRounding=com.vin.easyknack.app.ApplicationSettings.editorRounding();
+    private double displayedNodeRounding=ApplicationTheme.current().theme().values().getFloat("node.cornerRadius",9), displayedEditorRounding=ApplicationTheme.current().theme().sliderStyle().cornerRadius();
     void previewRounding(double nodes,double editors){
         displayedNodeRounding=nodes;displayedEditorRounding=editors;
-        ApplicationTheme.activate(ApplicationTheme.current().withRounding(nodes,editors));
+        ApplicationTheme.activate(ApplicationTheme.current().withCornerRadii(nodes,editors));
         com.vingame.glswing.component.GLParent root=this;
         while(root instanceof GLContainer c && c.getGLParent()!=null)root=c.getGLParent();
         root.setGLTheme(ApplicationTheme.current().theme());
@@ -39,6 +39,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     }
     void showDocumentSettings(){DocumentSettings.show(this,controller);}
     void refreshDevices(){controller.refreshAudioEndpoints();}
+    void audioFormatChanged(){com.vin.easyknack.audio.AudioProcessing.refresh();}
     private double displayedCurvature=ApplicationSettings.connectionCurvature();
     private boolean openingExternal, examplesStarted;
     private final GLPopupMenu examples = new GLPopupMenu();
@@ -90,6 +91,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     private final com.vingame.glswing.ui.GLButton audioLoad = new com.vingame.glswing.ui.GLButton("DSP —");
     private final PluginActivity pluginActivity=new PluginActivity(()->resized(getWidth(),getHeight()));
     private final WorkspaceController controller = new WorkspaceController();
+    private final Runnable audioFormatListener=controller::audioFormatChanged;
     private final AudioDiagnosticsPanel diagnostics=new AudioDiagnosticsPanel(()->controller.resetDiagnostics());
     private final GLNodeWorkspace workspace = controller.workspace();
     private final DocumentActions documents;
@@ -105,6 +107,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         status.setSelectable(true);
         setGLHistoryManager(controller.history());
         controller.enableAudio(status::setText, audioLoad::setText);
+        com.vin.easyknack.audio.AudioProcessing.addFormatListener(audioFormatListener);
         volumeOverlay = new VolumeKeyOverlay(window);
         controller.setVolumeKeyListener(volumeOverlay::show);
         controller.setDiagnosticsListener(diagnostics::accept);
@@ -218,7 +221,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     void previewCurvature(double value){displayedCurvature=value;ConnectionAppearance.apply(workspace.editor(),value);}
     @Override protected void themeChanged(){super.themeChanged();if(workspace!=null)ConnectionAppearance.apply(workspace.editor(),displayedCurvature);}
     void previewAppearance(java.util.Locale locale,ApplicationTheme theme){
-        ApplicationSettings.previewLocale(locale);ApplicationTheme.activate(theme.withRounding(displayedNodeRounding,displayedEditorRounding));refreshAppearance();
+        ApplicationSettings.previewLocale(locale);ApplicationTheme.activate(theme.withCornerRadii(displayedNodeRounding,displayedEditorRounding));refreshAppearance();
     }
     void restoreAppearance(java.util.Locale locale,ApplicationTheme theme,double nodes,double editors){
         displayedNodeRounding=nodes;displayedEditorRounding=editors;
@@ -307,5 +310,5 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     @Override public boolean preservesKeyboardFocusOnPress(){return analysisFocus.isVisible();}
 
     public java.util.concurrent.CompletionStage<Boolean> requestClose() { return documents.requestClose(); }
-    @Override public void close() { backgroundPreparation.close(); if (launchTimer != null) launchTimer.stop(); volumeOverlay.close(); com.vin.easyknack.audio.FileAudition.stop(); documents.close(); pluginActivity.close(); controller.close(); }
+    @Override public void close() { com.vin.easyknack.audio.AudioProcessing.removeFormatListener(audioFormatListener);backgroundPreparation.close(); if (launchTimer != null) launchTimer.stop(); volumeOverlay.close(); com.vin.easyknack.audio.FileAudition.stop(); documents.close(); pluginActivity.close(); controller.close(); }
 }

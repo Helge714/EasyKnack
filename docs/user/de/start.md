@@ -20,9 +20,11 @@ Audiodateien und Plugins werden nicht in `.knack` eingebettet. Prüfe sie nach d
 
 ## Einstellungen und Hilfe
 
-Öffne **Einstellungen → Programmeinstellungen** (**Strg+,**) und wähle links einen Bereich. Unter **Darstellung** werden Theme, Verbindungskrümmung und Eckenrundung für Nodes und Editoren sofort angezeigt. Die Rundung reicht von eckig bis zur ursprünglichen Theme-Rundung. **Abbrechen** stellt Darstellung und Tastenkürzel wieder her.
+Öffne **Einstellungen → Programmeinstellungen** (**Strg+,**) und wähle links einen Bereich. Unter **Darstellung** werden Theme, Verbindungskrümmung und Eckenrundung für Nodes und Controls sofort angezeigt. Die Radien verwenden logische Pixel (0–64 px). **Abbrechen** stellt Darstellung und Tastenkürzel wieder her.
 
-Unter **Tastenkürzel** suche und wähle eine Aktion, klicke **Zuweisen** und drücke die gewünschte Kombination. Konflikte im selben Kontext werden abgewiesen. **Entfernen**, **Zurücksetzen** und **Alle zurücksetzen** entfernen eine Belegung oder stellen Standards wieder her. Speichern erhält die Änderungen über Neustarts. **Alt+M** spiegelt ausgewählte Nodes, **Alt+D** öffnet die Dokumentation des aktiven Nodes. Texteingabe und MIDI-Keyboard-Fokus haben Vorrang vor Graphbefehlen.
+Doppelklicke ein Tastenkürzel zum Bearbeiten. Die bisherige Kombination bleibt grau, bis du eine neue drückst. Enter oder Verlassen des Felds übernimmt sie; Escape bricht ab. Bestätige Konflikte, um eine Kombination zu übertragen; andere Belegungen bleiben erhalten. Systemkürzel wie Alt+F4 lassen sich nicht umbelegen. Speichern erhält Änderungen über Neustarts. Entfernen und Zurücksetzen bleiben verfügbar. Alt+M spiegelt Nodes; Alt+D öffnet ihre Dokumentation. Texteingabe und MIDI-Keyboard-Fokus haben Vorrang.
+
+Unter **Audio/MIDI** wählst du DSP-Samplerate und Blockgröße. Speichern einer Änderung startet den Audiohost neu und setzt zuvor laufendes Audio fort. Kleinere Blöcke verringern die Latenz, lassen aber weniger Zeit für die Berechnung. Geräte und Treiber müssen das gewählte Format unterstützen.
 
 Programmeinstellungen betreffen Sprache und Darstellung. Dokumenteneinstellungen betreffen unter anderem Steuerungsglättung, unbenutzte Gruppen und experimentelle Funktionen. Alte Dokumente mit experimentellen Nodes aktivieren die Freigabe automatisch, sofern kein ausdrückliches Aus gespeichert ist. Ausschalten bei vorhandenen experimentellen Nodes verlangt eine Warnungsbestätigung; vorhandene Nodes bleiben erhalten.
 

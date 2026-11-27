@@ -12,7 +12,7 @@ namespace easyknack {
 class AsioAudioBackend final : public AudioIO {
     struct Port { AudioEndpoint endpoint; std::string driver; long first, count; };
     struct Channel { AsioSampleFormat format; };
-    struct Pair { std::string id; bool input; int left, right; std::array<float,blockSize*2> block{}; };
+    struct Pair { std::string id; bool input; int left, right; std::array<float,maxBlockSize*2> block{}; };
     AsioDrivers drivers;
     AudioEngine& engine;
     AudioIO& graphIO;
@@ -140,11 +140,13 @@ public:
             driver=drivers.open(unique.begin()->second->driver);
             if (!driver) throw std::runtime_error("ASIO driver cannot be opened (64-bit driver required)");
             ASIOSampleRate rate=0; check(driver->getSampleRate(&rate),"getSampleRate");
-            if (rate!=sampleRate) { check(driver->canSampleRate(sampleRate),"requires 48000 Hz"); check(driver->setSampleRate(sampleRate),"setSampleRate"); }
+            if (rate!=sampleRate) { check(driver->canSampleRate(sampleRate),"requires the selected sample rate"); check(driver->setSampleRate(sampleRate),"setSampleRate"); }
             check(driver->getSampleRate(&rate),"getSampleRate");
-            if (rate!=sampleRate) throw std::runtime_error("ASIO: driver did not accept 48000 Hz");
+            if (rate!=sampleRate) throw std::runtime_error("ASIO: driver did not accept the selected sample rate");
             long minimum=0,maximum=0,granularity=0;
             check(driver->getBufferSize(&minimum,&maximum,&frames,&granularity),"getBufferSize");
+            if(blockSize<minimum||blockSize>maximum||(granularity>0&&(blockSize-minimum)%granularity)||(granularity==-1&&(blockSize&(blockSize-1))))throw std::runtime_error("ASIO: requested DSP block size is not supported by this device");
+            frames=blockSize;
             if (frames<1 || frames>8192 || frames<minimum || frames>maximum) throw std::runtime_error("ASIO: unsupported buffer size (1..8192 frames)");
             long in=0,out=0; check(driver->getChannels(&in,&out),"getChannels");
             for (const auto& item:unique) {

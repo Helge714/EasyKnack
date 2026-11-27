@@ -40,7 +40,7 @@ class WindowsAudioBackend final : public AudioBackend {
         ma_device device{};
         StereoRing<> ring;
         std::unique_ptr<StereoRing<131072>> playback;
-        std::array<float, blockSize*2> block{};
+        std::array<float,maxBlockSize*2> block{};
         std::atomic<bool> failed{false};
         std::atomic<std::uint64_t> directFrames{0};
         std::atomic<unsigned> maxCapturePacket{0};
@@ -363,7 +363,7 @@ public:
                     config.wasapi.loopbackProcessExclude = info->endpoint.type == AudioEndpointType::SystemMix;
                 } else if (route.input) config.capture.pDeviceID = &info->id;
                 else if (route.endpoint != "default") config.playback.pDeviceID = &info->id;
-                // miniaudio converts native channel layouts and rates to stereo float/48 kHz here.
+                // miniaudio converts native channel layouts and rates to stereo float at the selected DSP sample rate here.
                 stream->openResult = ma_device_init(&context, &config, &stream->device);
                 stream->initialized = stream->openResult == MA_SUCCESS;
                 }

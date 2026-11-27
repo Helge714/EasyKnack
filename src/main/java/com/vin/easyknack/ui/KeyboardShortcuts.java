@@ -25,7 +25,7 @@ final class KeyboardShortcuts {
         registry.register(ZOOM_OUT,()->label(ZOOM_OUT),"node",List.of(new GLKeyBinding(KeyEvent.VK_MINUS,ctrl),new GLKeyBinding(KeyEvent.VK_SUBTRACT,ctrl)));
         add(registry,EXIT,alt,KeyEvent.VK_F4);add(registry,SETTINGS,ctrl,KeyEvent.VK_COMMA);
         var saved=com.vin.easyknack.app.ApplicationSettings.shortcutOverrides();
-        for(var a:registry.actions())if(saved.containsKey(a.id()))registry.setBindings(a.id(),saved.get(a.id()));
+        for(var a:registry.actions())if(saved.containsKey(a.id())&&!registry.isSystemAction(a.id()))registry.setBindings(a.id(),saved.get(a.id()));
         return registry;
     }
     private static void add(GLShortcutRegistry registry,String id,int modifiers,int code){registry.register(id,()->label(id),"node",List.of(new GLKeyBinding(code,modifiers)));}

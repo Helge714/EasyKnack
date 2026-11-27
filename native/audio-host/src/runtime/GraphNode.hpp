@@ -1,5 +1,6 @@
 #pragma once
 #include "NodeProcessor.hpp"
+#include "AudioFormat.hpp"
 #include <array>
 #include <bitset>
 #include <memory>
@@ -8,8 +9,8 @@
 #include <functional>
 namespace easyknack {
 constexpr int maxNodes = sourceNodeStride;
-constexpr int blockSize = 256;
-constexpr int sampleRate = 48000;
+
+
 struct Node {
     std::function<std::unique_ptr<NodeProcessor>()> createProcessor;
     std::string id;
@@ -47,9 +48,9 @@ struct Node {
     bool eventRate = false;
     bool stereo = true;
     bool active = false;
-    std::vector<std::array<float, blockSize>> heldInputs;
-    std::array<float, blockSize> buffer{};
-    std::vector<std::array<float, blockSize>> extraBuffers;
+    std::vector<AudioBlock> heldInputs;
+    AudioBlock buffer{};
+    std::vector<AudioBlock> extraBuffers;
     std::vector<float *> outputPointers;
     std::vector<const MidiBlock *> midiInputs;
     MidiBlock midi;
@@ -60,7 +61,7 @@ struct Node {
     }
     // Buffers materialize held event values for ordinary audio consumers. Masks retain
     // exact update positions without allocating event lists in the callback.
-    std::vector<std::bitset<blockSize>> eventOffsets;
+    std::vector<std::bitset<maxBlockSize>> eventOffsets;
     std::array<std::vector<ValueEventBuffer>, 2> valueEvents;
     std::vector<const ValueEventBuffer *> valueEventInputs, rightValueEventInputs;
     std::vector<ValueEventBuffer *> valueEventOutputs;
@@ -71,8 +72,8 @@ struct Node {
     std::array<std::uint64_t, 2> eventEvaluations{};
     // Allocated only for graphs that actually read across channels.
     struct CachedBuffer {
-        std::shared_ptr<std::array<float, blockSize>> storage =
-            std::make_shared<std::array<float, blockSize>>();
+        std::shared_ptr<AudioBlock> storage =
+            std::make_shared<AudioBlock>();
         float *data() noexcept { return storage->data(); }
         const float *data() const noexcept { return storage->data(); }
         float &operator[](std::size_t i) noexcept { return (*storage)[i]; }
@@ -81,7 +82,7 @@ struct Node {
     };
     struct ChannelCache {
         std::vector<CachedBuffer> outputs;
-        std::vector<std::bitset<blockSize>> events;
+        std::vector<std::bitset<maxBlockSize>> events;
         std::vector<MidiBlock> midi;
     };
     std::vector<ChannelCache> channelCache;

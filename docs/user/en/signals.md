@@ -21,3 +21,5 @@ Feedback requires a protecting delay and supported processors. Very short delays
 Editor bounds do not automatically constrain connected signals. In node references, ±∞ means arbitrary finite values, not acceptance of Infinity or NaN.
 
 [Manual](index.md) · [Node index](../../nodes/en/index.md) · [Deutsch](../de/signals.md)
+
+DSP sample rate and block size are configured under **Settings → Preferences → Audio/MIDI**. Control updates once per selected block; sample units use the selected DSP clock.

@@ -28,6 +28,20 @@ public final class ApplicationSettings {
     public static double nodeRounding(){return factor("nodeRounding");}
     public static double editorRounding(){return factor("editorRounding");}
     private static double factor(String key){double v=PREFS.getDouble(key,1);return Double.isFinite(v)?Math.max(0,Math.min(1,v)):1;}
+    public static double nodeCornerRadius(double theme){return radius("nodeCornerRadius",theme*nodeRounding());}
+    public static double controlCornerRadius(double theme){return radius("controlCornerRadius",theme*editorRounding());}
+    private static double radius(String key,double fallback){double v=PREFS.getDouble(key,fallback);return Double.isFinite(v)&&v>=0&&v<=64?v:fallback;}
+    public static int audioSampleRate(){int value=PREFS.getInt("audioSampleRate",48000);return value>=8000&&value<=192000?value:48000;}
+    public static int audioBlockFrames(){int value=PREFS.getInt("audioBlockFrames",256);return value>=32&&value<=2048&&(value&(value-1))==0?value:256;}
+    public static void saveAudioFormat(int rate,int frames)throws java.util.prefs.BackingStoreException{
+        if(rate<8000||rate>192000||frames<32||frames>2048||(frames&(frames-1))!=0)throw new IllegalArgumentException("Invalid audio format");
+        PREFS.putInt("audioSampleRate",rate);PREFS.putInt("audioBlockFrames",frames);PREFS.flush();
+    }
+    public static void saveCornerRadiiAndShortcuts(double nodes,double controls,Map<String,List<com.vingame.glswing.input.GLKeyBinding>> overrides)throws java.util.prefs.BackingStoreException{
+        if(!Double.isFinite(nodes)||nodes<0||nodes>64||!Double.isFinite(controls)||controls<0||controls>64)throw new IllegalArgumentException("Invalid corner radii");
+        PREFS.putDouble("nodeCornerRadius",nodes);PREFS.putDouble("controlCornerRadius",controls);
+        var target=PREFS.node("shortcuts");target.clear();overrides.forEach((id,list)->target.put(id,list.stream().map(k->k.keyCode()+":"+k.modifiers()).collect(java.util.stream.Collectors.joining(","))));PREFS.flush();
+    }
     public static Map<String,List<com.vingame.glswing.input.GLKeyBinding>> shortcutOverrides(){
         var result=new LinkedHashMap<String,List<com.vingame.glswing.input.GLKeyBinding>>();
         try{var node=PREFS.node("shortcuts");for(String id:node.keys()){

@@ -1,4 +1,5 @@
 #pragma once
+#include "../AudioFormat.hpp"
 #include "midi/MidiEvents.hpp"
 #include <algorithm>
 #include <array>
@@ -27,7 +28,7 @@ struct ControlInterpolation {
          acquired = false, previousValid = false, manualPending = false;
     std::uint64_t lastChange = 0, remaining = 0, epoch = 0;
     bool changedBefore = false, constantBuffer = false;
-    std::array<float, 256> samples{};
+    std::array<float, maxBlockSize> samples{};
     std::array<float, 128> mappedValues{};
     bool lookup = false;
     bool buffered = false, smoothing = false;
@@ -375,7 +376,7 @@ struct ControlInterpolation {
   void begin(std::size_t count, double sampleRate,
              MidiSource *source = nullptr) noexcept {
     midi = source;
-    frames = std::min(count, std::size_t{256});
+    frames = std::min(count, static_cast<std::size_t>(maxBlockSize));
     rate = sampleRate;
     blockStart = clock;
     clock += frames;

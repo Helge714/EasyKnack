@@ -37,7 +37,7 @@ struct FakeDriver final : IASIO {
     ASIOError outputReady() override { return ASE_OK; }
     void pump(long index) {
         for (std::size_t c=0;c<infos.size();++c) if (infos[c].isInput)
-            for (int f=0;f<513;++f) memory[c][index][f]=(infos[c].channelNum==0?1.f:-1.f)*(0.25f+float(f)/4096);
+            for (int f=0;f<blockSize;++f) memory[c][index][f]=(infos[c].channelNum==0?1.f:-1.f)*(0.25f+float(f)/4096);
         callbacks->bufferSwitch(index,ASIOTrue);
     }
 };
@@ -145,11 +145,11 @@ int main() {
             engine->playing.store(true); backend.start();
             for (int i=0;i<30;++i) fixture.live->pump(i%2);
             for (std::size_t c=0;c<fixture.live->infos.size();++c) if (!fixture.live->infos[c].isInput)
-                for (int f=0;f<513;++f) {
+                for (int f=0;f<blockSize;++f) {
                     float expected=(fixture.live->infos[c].channelNum==2?1.f:-1.f)*(.25f+float(f)/4096)*.2f;
                     require(std::abs(fixture.live->memory[c][1][f]-expected)<1e-5f,"same callback duplex data, channel mapping and block offsets");
                 }
-            require(backend.statistics().capturedFrames==30*513,"frame statistics");
+            require(backend.statistics().capturedFrames==30*blockSize,"frame statistics");
             fixture.live->callbacks->asioMessage(kAsioResetRequest,0,nullptr,nullptr);
             require(backend.needsReset(),"reset request deferred");
             fixture.live->pump(0);

@@ -1,5 +1,6 @@
 #pragma once
 #include "AudioBackend.hpp"
+#include "../AudioFormat.hpp"
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
@@ -96,8 +97,8 @@ public:
         completion->Release(); // The async operation owns its callback until completion, including on timeout.
         if (FAILED(result)) return result;
         WAVEFORMATEX format{};
-        format.wFormatTag = WAVE_FORMAT_IEEE_FLOAT; format.nChannels = 2; format.nSamplesPerSec = 48000;
-        format.wBitsPerSample = 32; format.nBlockAlign = 8; format.nAvgBytesPerSec = 48000*8;
+        format.wFormatTag = WAVE_FORMAT_IEEE_FLOAT; format.nChannels = 2; format.nSamplesPerSec = sampleRate;
+        format.wBitsPerSample = 32; format.nBlockAlign = 8; format.nAvgBytesPerSec = sampleRate*8;
         result = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
                 1000000, 0, &format, nullptr);
         if (FAILED(result)) return result;
