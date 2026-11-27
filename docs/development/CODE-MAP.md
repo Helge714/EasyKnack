@@ -178,3 +178,5 @@ Group title symbols: `ui/GroupTitleIcon` classifies application group kinds; `Gr
 SVG icons: `ui/GroupTitleIcon` maps group kinds and creation IDs to shared assets; `WorkspaceController` supplies them to the Core Add-menu provider. `GLBuiltinIcons` supplies shared group/mirror/reorder resources from the external Core. Asset locations and editing workflow: [ICONS.md](ICONS.md).
 
 Icon refresh for Eclipse: `EasyKnack Refresh Icons.launch` runs `scripts/refresh-icons.ps1` to install the external Core artifact and refresh application resources without tests or a native build.
+
+Preferences: `SettingsDialog.Panel` embeds Core `GLSettingsPane` and `GLShortcutEditor`; `KeyboardShortcuts` registers application commands and Core defaults. `app/ApplicationSettings` persists corner factors and binding overrides; `WorkspaceView` dispatches semantic commands and applies reversible previews. `SettingsRedesignTest`, `SettingsPreviewTest` and `InspectorKeyboardTest` cover cancellation, live appearance, remapping and text focus.

@@ -53,6 +53,7 @@ final class NodeDocumentation {
             try{String page=reference(id,ApplicationSettings.documentationLocale());if(page!=null)open(node,page);}
             catch(IOException failure){HelpMenu.show(node,"help.nodeDocumentation",failure.getMessage());}
         });
+        item.setShortcutAction(KeyboardShortcuts.DOCUMENTATION);
         try{item.setEnabled(reference(id,ApplicationSettings.documentationLocale())!=null);}
         catch(IOException failure){item.setEnabled(false);}
     }

@@ -20,6 +20,10 @@ Audio files and plugins are not embedded in `.knack`. Check them after sharing o
 
 ## Settings and help
 
+Open **Settings → Preferences** (**Ctrl+,**). Select a category on the left. Under **Appearance**, theme, connection curvature, node rounding and editor rounding preview immediately; rounding ranges from square corners to the selected theme's original shape. **Cancel** restores the previous appearance and shortcut bindings.
+
+Under **Keyboard shortcuts**, search for an action, select it and choose **Assign**, then press the new combination. Conflicting assignments in the same context are rejected. **Remove**, **Reset** and **Reset all** clear a binding or restore defaults. Save to retain changes across restarts. **Alt+M** mirrors selected nodes; **Alt+D** opens the active node's documentation. Typing in text fields and MIDI keyboard focus take priority over graph commands.
+
 Application preferences control language and appearance. Document settings include control interpolation, unused groups and experimental features. Legacy documents using experimental nodes enable the option automatically unless explicitly saved off. Disabling it while such nodes exist requires warning confirmation; existing nodes remain intact.
 
 The documentation window remembers **Same as application / Deutsch / English** independently of application language. Node context menus and Help open the relevant node reference; Back/Forward follows local links. **Find / Ctrl+F** searches the current page with the same options as the text/code editor; **F3 / Shift+F3** selects the next/previous highlighted match.

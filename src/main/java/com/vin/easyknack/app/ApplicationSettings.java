@@ -25,6 +25,26 @@ public final class ApplicationSettings {
     public static int autosaveSeconds(){return Math.max(5,Math.min(3600,PREFS.getInt("autosaveSeconds",30)));}
     public static int recoveryDays(){return Math.max(1,Math.min(365,PREFS.getInt("recoveryDays",7)));}
     public static double connectionCurvature(){double v=PREFS.getDouble("connectionCurvature",0);return Double.isFinite(v)?Math.max(0,Math.min(1,v)):0;}
+    public static double nodeRounding(){return factor("nodeRounding");}
+    public static double editorRounding(){return factor("editorRounding");}
+    private static double factor(String key){double v=PREFS.getDouble(key,1);return Double.isFinite(v)?Math.max(0,Math.min(1,v)):1;}
+    public static Map<String,List<com.vingame.glswing.input.GLKeyBinding>> shortcutOverrides(){
+        var result=new LinkedHashMap<String,List<com.vingame.glswing.input.GLKeyBinding>>();
+        try{var node=PREFS.node("shortcuts");for(String id:node.keys()){
+            try{var list=new ArrayList<com.vingame.glswing.input.GLKeyBinding>();String raw=node.get(id,"");
+                if(!raw.isEmpty())for(String entry:raw.split(",")){var pair=entry.split(":");if(pair.length!=2)throw new IllegalArgumentException();list.add(new com.vingame.glswing.input.GLKeyBinding(Integer.parseInt(pair[0]),Integer.parseInt(pair[1])));}
+                result.put(id,List.copyOf(list));
+            }catch(IllegalArgumentException invalid){java.util.logging.Logger.getLogger(ApplicationSettings.class.getName()).warning("Ignoring invalid shortcut: "+id);}
+        }}catch(java.util.prefs.BackingStoreException failure){java.util.logging.Logger.getLogger(ApplicationSettings.class.getName()).warning("Cannot read shortcuts: "+failure.getMessage());}
+        return Map.copyOf(result);
+    }
+    public static void saveAppearanceAndShortcuts(double nodes,double editors,Map<String,List<com.vingame.glswing.input.GLKeyBinding>> overrides)throws java.util.prefs.BackingStoreException{
+        if(!Double.isFinite(nodes)||nodes<0||nodes>1||!Double.isFinite(editors)||editors<0||editors>1)throw new IllegalArgumentException("Invalid corner factors");
+        PREFS.putDouble("nodeRounding",nodes);PREFS.putDouble("editorRounding",editors);
+        var target=PREFS.node("shortcuts");target.clear();
+        overrides.forEach((id,list)->target.put(id,list.stream().map(k->k.keyCode()+":"+k.modifiers()).collect(java.util.stream.Collectors.joining(","))));
+        PREFS.flush();
+    }
     public static void save(String language,String theme,int seconds,int days,double curvature)throws Exception{
         if(seconds<5||seconds>3600||days<1||days>365||!Double.isFinite(curvature)||curvature<0||curvature>1)throw new IllegalArgumentException("Invalid application settings");
         PREFS.putInt("autosaveSeconds",seconds);PREFS.putInt("recoveryDays",days);PREFS.putDouble("connectionCurvature",curvature);save(language,theme);

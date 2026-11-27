@@ -13,7 +13,7 @@ final class HelpMenu {
         menu.addItem(AppText.text("help.manual"), e -> {
             NodeDocumentation.open(owner,HelpDocuments.manualPage());
         });
-        menu.addItem(AppText.text("help.nodeReference"),e->NodeDocumentation.openActive(owner,owner.activeNode()));
+        menu.addItem(AppText.text("help.nodeReference"),e->NodeDocumentation.openActive(owner,owner.activeNode())).setShortcutAction(KeyboardShortcuts.DOCUMENTATION);
         menu.addItem(AppText.text("help.referenceIndex"),e->NodeDocumentation.openIndex(owner));
         menu.addItem(AppText.text("help.about"), e -> show(owner, "help.about",
                 "EasyKnack\n" + BuildInfo.application().display() + "\n\nGLSwing\n" + BuildInfo.core().display()

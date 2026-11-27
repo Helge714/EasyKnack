@@ -20,6 +20,10 @@ Audiodateien und Plugins werden nicht in `.knack` eingebettet. Prüfe sie nach d
 
 ## Einstellungen und Hilfe
 
+Öffne **Einstellungen → Programmeinstellungen** (**Strg+,**) und wähle links einen Bereich. Unter **Darstellung** werden Theme, Verbindungskrümmung und Eckenrundung für Nodes und Editoren sofort angezeigt. Die Rundung reicht von eckig bis zur ursprünglichen Theme-Rundung. **Abbrechen** stellt Darstellung und Tastenkürzel wieder her.
+
+Unter **Tastenkürzel** suche und wähle eine Aktion, klicke **Zuweisen** und drücke die gewünschte Kombination. Konflikte im selben Kontext werden abgewiesen. **Entfernen**, **Zurücksetzen** und **Alle zurücksetzen** entfernen eine Belegung oder stellen Standards wieder her. Speichern erhält die Änderungen über Neustarts. **Alt+M** spiegelt ausgewählte Nodes, **Alt+D** öffnet die Dokumentation des aktiven Nodes. Texteingabe und MIDI-Keyboard-Fokus haben Vorrang vor Graphbefehlen.
+
 Programmeinstellungen betreffen Sprache und Darstellung. Dokumenteneinstellungen betreffen unter anderem Steuerungsglättung, unbenutzte Gruppen und experimentelle Funktionen. Alte Dokumente mit experimentellen Nodes aktivieren die Freigabe automatisch, sofern kein ausdrückliches Aus gespeichert ist. Ausschalten bei vorhandenen experimentellen Nodes verlangt eine Warnungsbestätigung; vorhandene Nodes bleiben erhalten.
 
 Die Dokuansicht speichert **Wie Anwendung / Deutsch / English** unabhängig von der Programmsprache. Node-Kontextmenü und Hilfe öffnen die passende Node-Referenz; Zurück/Vorwärts folgt lokalen Links. **Suchen / Strg+F** durchsucht die aktuelle Seite mit denselben Optionen wie der Text-/Codeeditor; **F3 / Umschalt+F3** wählt den nächsten/vorherigen markierten Treffer.

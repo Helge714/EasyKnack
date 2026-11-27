@@ -13,6 +13,7 @@ public final class ApplicationTheme {
     public record TitleColors(Color light, Color dark) { }
     private final GLTheme theme;
     private final GLTheme defaults;
+    private final GLTheme unrounded;
     private static final class Default { static ApplicationTheme INSTANCE = loadConfigured(); }
     public static ApplicationTheme current() { return Default.INSTANCE; }
     public static void activate(ApplicationTheme theme){Default.INSTANCE=theme;}
@@ -29,12 +30,13 @@ public final class ApplicationTheme {
             default -> id;
         };
     }
-    private ApplicationTheme(GLTheme theme, GLTheme defaults) { this.theme = theme; this.defaults = defaults; }
+    private ApplicationTheme(GLTheme theme, GLTheme defaults) { this(theme,defaults,theme); }
+    private ApplicationTheme(GLTheme theme,GLTheme defaults,GLTheme unrounded){this.theme=theme;this.defaults=defaults;this.unrounded=unrounded;}
     private static ApplicationTheme loadConfigured() {
         String file = ApplicationSettings.theme();
-        if(file.startsWith("classpath:"))return loadSelection(file);
+        if(file.startsWith("classpath:"))return loadSelection(file).withRounding(com.vin.easyknack.app.ApplicationSettings.nodeRounding(),com.vin.easyknack.app.ApplicationSettings.editorRounding());
         if(!file.isBlank()&&!java.nio.file.Files.isRegularFile(Path.of(file)))file="";
-        return load(file.isBlank() ? null : Path.of(file));
+        return load(file.isBlank() ? null : Path.of(file)).withRounding(com.vin.easyknack.app.ApplicationSettings.nodeRounding(),com.vin.easyknack.app.ApplicationSettings.editorRounding());
     }
     /** File themes are read afresh; missing application colors inherit the bundled palette. */
     public static ApplicationTheme load(Path file) {
@@ -44,6 +46,7 @@ public final class ApplicationTheme {
         return new ApplicationTheme(selected, defaults);
     }
     public GLTheme theme() { return theme; }
+    public ApplicationTheme withRounding(double nodes,double editors){return new ApplicationTheme(unrounded.withCornerRadiusFactors((float)nodes,(float)editors),defaults,unrounded);}
     public Color color(String key) {
         String fullKey = "easyknack." + key;
         var selected=theme.values().getColor(fullKey,null);

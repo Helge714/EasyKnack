@@ -12,6 +12,33 @@ import com.vingame.glswing.ui.GLPopupMenu;
 /** All workspace widgets, including the menus, are rendered on the GLCanvas. */
 public final class WorkspaceView extends GLContainer implements AutoCloseable, com.vingame.glswing.input.GLKeyTarget, com.vingame.glswing.input.GLKeyPressCaptureTarget, com.vin.easyknack.nodes.AnalysisEditor.Host {
     private javax.swing.Timer launchTimer;
+    private JFrame window;
+    final com.vingame.glswing.input.GLShortcutRegistry shortcuts=KeyboardShortcuts.create();
+    private double displayedNodeRounding=com.vin.easyknack.app.ApplicationSettings.nodeRounding(), displayedEditorRounding=com.vin.easyknack.app.ApplicationSettings.editorRounding();
+    void previewRounding(double nodes,double editors){
+        displayedNodeRounding=nodes;displayedEditorRounding=editors;
+        ApplicationTheme.activate(ApplicationTheme.current().withRounding(nodes,editors));
+        com.vingame.glswing.component.GLParent root=this;
+        while(root instanceof GLContainer c && c.getGLParent()!=null)root=c.getGLParent();
+        root.setGLTheme(ApplicationTheme.current().theme());
+        previewCurvature(displayedCurvature);
+    }
+    void applyShortcutBindings(){
+        var map=shortcuts.inputMap();setGLInputMap(map);
+        com.vingame.glswing.component.GLParent root=this;
+        while(root instanceof GLContainer c && c.getGLParent()!=null)root=c.getGLParent();
+        if(root instanceof com.vingame.glswing.component.GLSwingPanel panel)panel.setGLInputMap(map);
+        else if(root instanceof com.vingame.glswing.component.GLSwingContainerCanvas canvas)canvas.setGLInputMap(map);
+        if(menuBar!=null)syncMenuBindings(menuBar);
+    }
+    private void syncMenuBindings(GLContainer container){
+        for(var child:container.getGLChildren()){
+            if(child instanceof com.vingame.glswing.ui.GLMenuBarItem item){item.getMenu().setGLInputMap(getGLInputMap());}
+            syncMenuBindings(child);
+        }
+    }
+    void showDocumentSettings(){DocumentSettings.show(this,controller);}
+    void refreshDevices(){controller.refreshAudioEndpoints();}
     private double displayedCurvature=ApplicationSettings.connectionCurvature();
     private boolean openingExternal, examplesStarted;
     private final GLPopupMenu examples = new GLPopupMenu();
@@ -71,7 +98,9 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
             com.vin.easyknack.i18n.AppText.literal("Audio gestoppt · Audio → Start · Parameter im Inspector bearbeiten"));
 
     public WorkspaceView(JFrame window) {
+        this.window=window;
         setName("EasyKnack Workspace");
+        applyShortcutBindings();
         status.setVerticalAlignment(GLLabel.VerticalAlignment.CENTER);
         status.setSelectable(true);
         setGLHistoryManager(controller.history());
@@ -88,10 +117,10 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         editor.setZoomRange(0.25f, 2.5f);
         previewCurvature(ApplicationSettings.connectionCurvature());
         GLPopupMenu file = new GLPopupMenu();
-        file.addItem(AppText.text("new"),event->{closeAnalysis();documents.newDocument();}).setAcceleratorText("Ctrl+N");
-        file.addItem(AppText.text("open"), event -> {closeAnalysis();documents.open();}).setAcceleratorText(shortcut("Ctrl+O"));
-        file.addItem(AppText.text("save"), event -> documents.save(false)).setAcceleratorText(shortcut("Ctrl+S"));
-        file.addItem(AppText.text("saveAs"), event -> documents.save(true)).setAcceleratorText(shortcut("Ctrl+Shift+S"));
+        file.addItem(AppText.text("new"),event->{closeAnalysis();documents.newDocument();}).setShortcutAction("document.new");
+        file.addItem(AppText.text("open"), event -> {closeAnalysis();documents.open();}).setShortcutAction("document.open");
+        file.addItem(AppText.text("save"), event -> documents.save(false)).setShortcutAction("document.save");
+        file.addItem(AppText.text("saveAs"), event -> documents.save(true)).setShortcutAction("document.save-as");
         examples.addItem(AppText.text("examples.loading"), event -> documents.populateExamples(examples, this::closeAnalysis));
         file.addSubMenu(AppText.text("examples"),examples);
         file.addSeparator();
@@ -99,42 +128,43 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         file.addItem(AppText.text("group.import"),event->documents.importGroups());
         file.addSeparator();
         file.addItem(com.vin.easyknack.i18n.AppText.literal("Beenden"), event -> window.dispatchEvent(
-                new WindowEvent(window, WindowEvent.WINDOW_CLOSING))).setAcceleratorText("Alt+F4");
+                new WindowEvent(window, WindowEvent.WINDOW_CLOSING))).setShortcutAction("app.exit");
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Datei"), file);
 
         GLPopupMenu edit = new GLPopupMenu();
-        edit.addItem(AppText.text("undo"), event -> controller.history().undo()).setAcceleratorText(shortcut("history.undo"));
-        edit.addItem(AppText.text("redo"), event -> controller.history().redo()).setAcceleratorText(shortcut("history.redo"));
+        edit.addItem(AppText.text("undo"), event -> controller.history().undo()).setShortcutAction("history.undo");
+        edit.addItem(AppText.text("redo"), event -> controller.history().redo()).setShortcutAction("history.redo");
         edit.addSeparator();
-        edit.addItem(AppText.text("copy"), event -> { if (controller.actions().canCopy()) controller.actions().copy(); }).setAcceleratorText(shortcut("node.copy"));
-        edit.addItem(AppText.text("cut"), event -> { if (controller.actions().canCut()) controller.actions().cut(); }).setAcceleratorText(shortcut("node.cut"));
-        edit.addItem(AppText.text("paste"), event -> controller.paste()).setAcceleratorText(shortcut("node.paste"));
-        edit.addItem(AppText.text("duplicate"), event -> controller.duplicate()).setAcceleratorText(shortcut("node.duplicate"));
+        edit.addItem(AppText.text("copy"), event -> { if (controller.actions().canCopy()) controller.actions().copy(); }).setShortcutAction("node.copy");
+        edit.addItem(AppText.text("cut"), event -> { if (controller.actions().canCut()) controller.actions().cut(); }).setShortcutAction("node.cut");
+        edit.addItem(AppText.text("paste"), event -> controller.paste()).setShortcutAction("node.paste");
+        edit.addItem(AppText.text("duplicate"), event -> controller.duplicate()).setShortcutAction("node.duplicate");
         edit.addSeparator();
-        edit.addItem(AppText.text("delete"), event -> editor.deleteSelection()).setAcceleratorText(shortcut("node.delete-selection"));
+        edit.addItem(AppText.text("delete"), event -> editor.deleteSelection()).setShortcutAction("node.delete-selection");
         edit.addItem(AppText.text("exclude"), event -> {
             if(controller.actions().canExclude()) controller.actions().exclude();
-        }).setAcceleratorText(shortcut("node.exclude-selection"));
-        edit.addItem(AppText.text("selectAll"), event -> editor.setSelectedNodes(editor.getNodes())).setAcceleratorText(shortcut("node.select-all"));
+        }).setShortcutAction("node.exclude-selection");
+        edit.addItem(AppText.text("selectAll"), event -> editor.setSelectedNodes(editor.getNodes())).setShortcutAction("node.select-all");
         edit.addItem(com.vin.easyknack.i18n.AppText.literal("Auswahl aufheben"), event -> editor.clearSelection());
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Bearbeiten"), edit);
 
         GLPopupMenu nodes = new GLPopupMenu();
-        nodes.addItem(AppText.text("addNode"), event -> controller.showNodeCatalog()).setAcceleratorText(shortcut("node.create"));
-        nodes.addItem(AppText.text("rename"),event->{var node=editor.getActiveNode();if(node!=null&&node.isTitleEditable())node.editTitle();}).setAcceleratorText(shortcut("node.edit-title"));
-        nodes.addItem(AppText.text("move"),event->{if(!editor.getSelectedNodes().isEmpty()){var point=editor.pointerGraphPosition();editor.beginPlacement(controller.actions().beginMoveSelection(point[0],point[1]));}}).setAcceleratorText(shortcut("node.move-selection"));
-        nodes.addItem(AppText.text("arrange"), event -> workspace.arrangeAll()).setAcceleratorText(shortcut("node.arrange-all"));
+        nodes.addItem(AppText.text("addNode"), event -> controller.showNodeCatalog()).setShortcutAction("node.create");
+        nodes.addItem(AppText.text("rename"),event->{var node=editor.getActiveNode();if(node!=null&&node.isTitleEditable())node.editTitle();}).setShortcutAction("node.edit-title");
+        nodes.addItem(AppText.text("move"),event->{if(!editor.getSelectedNodes().isEmpty()){var point=editor.pointerGraphPosition();editor.beginPlacement(controller.actions().beginMoveSelection(point[0],point[1]));}}).setShortcutAction("node.move-selection");
+        nodes.addItem(AppText.text("arrange"), event -> workspace.arrangeAll()).setShortcutAction("node.arrange-all");
         nodes.addSeparator();
-        nodes.addItem(AppText.text("ungroup"),event->ungroup()).setAcceleratorText("Alt+G");
-        nodes.addItem(AppText.text("hide"), event -> controller.actions().toggleHidden()).setAcceleratorText(shortcut("node.toggle-hidden"));
-        nodes.addItem(AppText.text("mute"), event -> controller.actions().toggleMuted()).setAcceleratorText(shortcut("node.toggle-muted"));
+        nodes.addItem(AppText.text("ungroup"),event->ungroup()).setShortcutAction("app.ungroup");
+        nodes.addItem(AppText.text("hide"), event -> controller.actions().toggleHidden()).setShortcutAction("node.toggle-hidden");
+        nodes.addItem(AppText.text("shortcuts.mirror"), event -> controller.actions().toggleMirrored()).setShortcutAction("node.toggle-mirrored");
+        nodes.addItem(AppText.text("mute"), event -> controller.actions().toggleMuted()).setShortcutAction("node.toggle-muted");
         nodes.addSeparator();
         nodes.addItem(AppText.text("group.create"), event -> {
             if (controller.actions().canExtractComposite()) controller.actions().extractComposite();
-        }).setAcceleratorText(shortcut("node.extract-composite"));
+        }).setShortcutAction("node.extract-composite");
         nodes.addItem(AppText.text("group.open"), event -> {
             if (controller.actions().canOpenSelectedComposite()) controller.actions().openSelectedComposite();
-        }).setAcceleratorText(shortcut("node.open-composite"));
+        }).setShortcutAction("node.open-composite");
         nodes.addItem(com.vin.easyknack.i18n.AppText.literal("Export group as plugin …"), event -> documents.exportGroup());
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Nodes"), nodes);
         GLPopupMenu plugins=new GLPopupMenu();
@@ -147,8 +177,8 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         GLPopupMenu audio = new GLPopupMenu();
         var startAudio=audio.addItem(com.vin.easyknack.i18n.AppText.literal("Start"), event -> controller.startAudio());
         var stopAudio=audio.addItem(com.vin.easyknack.i18n.AppText.literal("Stop"), event -> controller.stopAudio());
-        startAudio.setAcceleratorText("Ctrl+Enter");
-        stopAudio.setAcceleratorText("Ctrl+Shift+Enter");
+        startAudio.setShortcutAction("app.audio.start");
+        stopAudio.setShortcutAction("app.audio.stop");
         stopAudio.setEnabled(false);
         controller.setAudioStateListener(state->{
             diagnostics.state(state);
@@ -162,17 +192,17 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Audio"), audio);
 
         GLPopupMenu view = new GLPopupMenu();
-        view.addItem(com.vin.easyknack.i18n.AppText.literal("Vergrößern"), event -> editor.zoomBy(1.2f)).setAcceleratorText("Ctrl++");
-        view.addItem(com.vin.easyknack.i18n.AppText.literal("Verkleinern"), event -> editor.zoomBy(1 / 1.2f)).setAcceleratorText("Ctrl+-");
-        view.addItem(com.vin.easyknack.i18n.AppText.literal("Ansicht zurücksetzen"), event -> editor.resetView()).setAcceleratorText("Ctrl+0");
-        view.addItem(AppText.text("view.fitAll"), event -> editor.fitAllNodes()).setAcceleratorText("Ctrl+Shift+C");
-        view.addItem(AppText.text("inspector"), event -> workspace.setInspectorVisible(!workspace.isInspectorVisible())).setAcceleratorText(shortcut("N"));
+        view.addItem(com.vin.easyknack.i18n.AppText.literal("Vergrößern"), event -> editor.zoomBy(1.2f)).setShortcutAction("app.view.zoom-in");
+        view.addItem(com.vin.easyknack.i18n.AppText.literal("Verkleinern"), event -> editor.zoomBy(1 / 1.2f)).setShortcutAction("app.view.zoom-out");
+        view.addItem(com.vin.easyknack.i18n.AppText.literal("Ansicht zurücksetzen"), event -> editor.resetView()).setShortcutAction("app.view.reset");
+        view.addItem(AppText.text("view.fitAll"), event -> editor.fitAllNodes()).setShortcutAction("app.view.fit");
+        view.addItem(AppText.text("inspector"), event -> workspace.setInspectorVisible(!workspace.isInspectorVisible())).setShortcutAction("app.inspector");
         view.addSeparator();
-        view.addItem(com.vin.easyknack.i18n.AppText.literal("Zurück"), event -> {if(analysisFocus.isVisible())closeAnalysis();else workspace.navigateBack();}).setAcceleratorText("Alt+Left");
-        view.addItem(com.vin.easyknack.i18n.AppText.literal("Vorwärts"), event -> workspace.navigateForward()).setAcceleratorText("Alt+Right");
+        view.addItem(com.vin.easyknack.i18n.AppText.literal("Zurück"), event -> {if(analysisFocus.isVisible())closeAnalysis();else workspace.navigateBack();}).setShortcutAction("app.view.back");
+        view.addItem(com.vin.easyknack.i18n.AppText.literal("Vorwärts"), event -> workspace.navigateForward()).setShortcutAction("app.view.forward");
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Ansicht"), view);
 
-        var settings=new GLPopupMenu();settings.addItem(AppText.text("settings.preferences"),e->SettingsDialog.show(this));settings.addItem(AppText.text("document.settings"),e->DocumentSettings.show(this,controller));menuBar.addMenu(AppText.text("settings"),settings);
+        var settings=new GLPopupMenu();settings.addItem(AppText.text("settings.preferences"),e->SettingsDialog.show(this)).setShortcutAction(KeyboardShortcuts.SETTINGS);settings.addItem(AppText.text("document.settings"),e->DocumentSettings.show(this,controller));menuBar.addMenu(AppText.text("settings"),settings);
         menuBar.addMenu(AppText.text("help"), HelpMenu.create(this));
         addGL(workspace);
         addGL(analysisFocus);
@@ -182,16 +212,21 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         addGL(pluginActivity);
         addGL(status);
         addGL(menuBar);
+        applyShortcutBindings();
     }
 
     void previewCurvature(double value){displayedCurvature=value;ConnectionAppearance.apply(workspace.editor(),value);}
     @Override protected void themeChanged(){super.themeChanged();if(workspace!=null)ConnectionAppearance.apply(workspace.editor(),displayedCurvature);}
     void previewAppearance(java.util.Locale locale,ApplicationTheme theme){
+        ApplicationSettings.previewLocale(locale);ApplicationTheme.activate(theme.withRounding(displayedNodeRounding,displayedEditorRounding));refreshAppearance();
+    }
+    void restoreAppearance(java.util.Locale locale,ApplicationTheme theme,double nodes,double editors){
+        displayedNodeRounding=nodes;displayedEditorRounding=editors;
         ApplicationSettings.previewLocale(locale);ApplicationTheme.activate(theme);refreshAppearance();
     }
     void applySettings(){
         ApplicationSettings.previewLocale(null);refreshAppearance();
-        previewCurvature(ApplicationSettings.connectionCurvature());documents.applyRecoverySettings();
+        previewCurvature(ApplicationSettings.connectionCurvature());documents.applyRecoverySettings();applyShortcutBindings();
     }
     private void refreshAppearance(){
         AppText.reload();com.vin.easyknack.nodes.NodeText.reload();
@@ -204,10 +239,6 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         LiveLanguage.refresh(this);
         audioLoad.setGLStyle(audioLoad.getGLStyle().withBackground(ApplicationTheme.current().theme().menuBarStyle().background()).withBorder(0,new java.awt.Color(0,0,0,0)));
         resized(getWidth(),getHeight());
-    }
-    private String shortcut(String action){
-        var bindings=getGLInputMap().getKeyBindings(action);
-        return bindings.isEmpty()?action:bindings.stream().map(com.vingame.glswing.input.GLKeyBinding::toDisplayString).collect(java.util.stream.Collectors.joining(" / "));
     }
     @Override protected void record(GLContext2D context) { context.fillRect(0,Math.max(34,getHeight()-32),getWidth(),32,ApplicationTheme.current().theme().menuBarStyle().background()); }
     private void toggleDiagnostics(){diagnostics.setVisible(!diagnostics.isVisible());resized(getWidth(),getHeight());}
@@ -232,53 +263,38 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     }
 
     @Override public boolean capturesKeyPress(com.vingame.glswing.input.GLKeyEvent event){
-        return !analysisFocus.isVisible() && event.getKeyCode()==java.awt.event.KeyEvent.VK_N && event.getModifiersEx()==0;
+        return !analysisFocus.isVisible() && getGLInputMap().matches(KeyboardShortcuts.INSPECTOR,event);
     }
     @Override public void keyPressed(com.vingame.glswing.input.GLKeyEvent event) {
-        if (!analysisFocus.isVisible() && !event.isConsumed()
-                && getGLInputMap().matches(com.vingame.glswing.input.GLInputActions.NODE_ARRANGE,event)) {
-            workspace.editor().keyPressed(event); return;
-        }
-        if(!event.isConsumed()&&analysisFocus.isVisible()&&event.getKeyCode()==java.awt.event.KeyEvent.VK_ESCAPE){closeAnalysis();event.consume();return;}
-        if (!event.isConsumed()) {
-            int modifiers = event.getModifiersEx();
-            int ctrl = java.awt.event.InputEvent.CTRL_DOWN_MASK, shift = java.awt.event.InputEvent.SHIFT_DOWN_MASK;
-            int key=event.getKeyCode();
-            if(key==java.awt.event.KeyEvent.VK_C && modifiers==(ctrl|shift) && !analysisFocus.isVisible()) {
-                workspace.editor().fitAllNodes();event.consume();return;
-            }
-            if(key==java.awt.event.KeyEvent.VK_ENTER && (modifiers==ctrl || modifiers==(ctrl|shift))) {
-                if(modifiers==ctrl)controller.startAudio();else controller.stopAudio();event.consume();return;
-            }
-            if(key==java.awt.event.KeyEvent.VK_G && modifiers==java.awt.event.InputEvent.ALT_DOWN_MASK && !analysisFocus.isVisible()) {
-                ungroup();event.consume();return;
-            }
-            if(modifiers==java.awt.event.InputEvent.ALT_DOWN_MASK&&(key==java.awt.event.KeyEvent.VK_LEFT||key==java.awt.event.KeyEvent.VK_RIGHT)){
-                if(key==java.awt.event.KeyEvent.VK_LEFT){if(analysisFocus.isVisible())closeAnalysis();else workspace.navigateBack();}else workspace.navigateForward();event.consume();return;
-            }
-            if(modifiers==ctrl){
-                if(key==java.awt.event.KeyEvent.VK_PLUS||key==java.awt.event.KeyEvent.VK_ADD||key==java.awt.event.KeyEvent.VK_EQUALS){workspace.editor().zoomBy(1.2f);event.consume();return;}
-                if(key==java.awt.event.KeyEvent.VK_MINUS||key==java.awt.event.KeyEvent.VK_SUBTRACT){workspace.editor().zoomBy(1/1.2f);event.consume();return;}
-                if(key==java.awt.event.KeyEvent.VK_0){workspace.editor().resetView();event.consume();return;}
-            }
-            if (event.getKeyCode() == java.awt.event.KeyEvent.VK_S && (modifiers == ctrl || modifiers == (ctrl | shift))) {
-                event.consume(); documents.save((modifiers & shift) != 0); return;
-            }
-            if (event.getKeyCode() == java.awt.event.KeyEvent.VK_N && modifiers == ctrl) {event.consume();closeAnalysis();documents.newDocument();return;}
-            if (event.getKeyCode() == java.awt.event.KeyEvent.VK_O && modifiers == ctrl) {
-                event.consume(); closeAnalysis();documents.open(); return;
-            }
-        }
-        // Bubble only unhandled keys: typing in text fields keeps its normal behavior.
-        if (!analysisFocus.isVisible() && !event.isConsumed() && event.getKeyCode() == java.awt.event.KeyEvent.VK_N
-                && event.getModifiersEx() == 0) {
-            workspace.setInspectorVisible(!workspace.isInspectorVisible());
-            event.consume();
-        }
+        if(event.isConsumed())return;
+        var map=getGLInputMap();
+        if(analysisFocus.isVisible() && map.matches(com.vingame.glswing.input.GLInputActions.CANCEL,event)){closeAnalysis();event.consume();return;}
+        if(map.matches("document.save",event)){documents.save(false);}
+        else if(map.matches("document.save-as",event)){documents.save(true);}
+        else if(map.matches("document.new",event)){closeAnalysis();documents.newDocument();}
+        else if(map.matches("document.open",event)){closeAnalysis();documents.open();}
+        else if(map.matches(KeyboardShortcuts.START,event)){controller.startAudio();}
+        else if(map.matches(KeyboardShortcuts.STOP,event)){controller.stopAudio();}
+        else if(map.matches(KeyboardShortcuts.SETTINGS,event)){SettingsDialog.show(this);}
+        else if(map.matches(KeyboardShortcuts.EXIT,event)){if(window!=null)window.dispatchEvent(new WindowEvent(window,WindowEvent.WINDOW_CLOSING));}
+        else if(map.matches(KeyboardShortcuts.BACK,event)){if(analysisFocus.isVisible())closeAnalysis();else workspace.navigateBack();}
+        else if(map.matches(KeyboardShortcuts.FORWARD,event)){workspace.navigateForward();}
+        else if(!analysisFocus.isVisible()){
+            if(map.matches(KeyboardShortcuts.FIT,event)){workspace.editor().fitAllNodes();}
+            else if(map.matches(KeyboardShortcuts.UNGROUP,event)){ungroup();}
+            else if(map.matches(KeyboardShortcuts.INSPECTOR,event)){workspace.setInspectorVisible(!workspace.isInspectorVisible());}
+            else if(map.matches(KeyboardShortcuts.DOCUMENTATION,event)){NodeDocumentation.openActive(this,activeNode());}
+            else if(map.matches(KeyboardShortcuts.ZOOM_IN,event)){workspace.editor().zoomBy(1.2f);}
+            else if(map.matches(KeyboardShortcuts.ZOOM_OUT,event)){workspace.editor().zoomBy(1/1.2f);}
+            else if(map.matches(KeyboardShortcuts.RESET_VIEW,event)){workspace.editor().resetView();}
+            else {workspace.editor().keyPressed(event);return;}
+        }else return;
+        event.consume();
     }
 
     @Override protected void attached(com.vingame.glswing.component.GLParent parent) {
         super.attached(parent);
+        applyShortcutBindings();
         var keyboard=parent.getGLKeyboardManager();
         if(keyboard!=null)keyboard.setDefaultTarget(this);
     }
