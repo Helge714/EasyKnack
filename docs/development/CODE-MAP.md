@@ -176,3 +176,5 @@ For sliders, picking, tabs or labels: start in Core ui/, not AudioNodeFactory.
 Group title symbols: `ui/GroupTitleIcon` classifies application group kinds; `GroupViewFactory` uses the external Core `GLNode.drawGroupIndicator` hook. `GroupPresentationTest` covers Inspector factor changes and legacy text factors, `GroupTitleIconRenderingTest` renders the symbols at actual title size.
 
 SVG icons: `ui/GroupTitleIcon` maps group kinds and creation IDs to shared assets; `WorkspaceController` supplies them to the Core Add-menu provider. `GLBuiltinIcons` supplies shared group/mirror/reorder resources from the external Core. Asset locations and editing workflow: [ICONS.md](ICONS.md).
+
+Icon refresh for Eclipse: `EasyKnack Refresh Icons.launch` runs `scripts/refresh-icons.ps1` to install the external Core artifact and refresh application resources without tests or a native build.

@@ -37,6 +37,15 @@ Icons are cached after loading. Rebuild/copy application resources and restart
 to see EasyKnack SVG changes. For Core resources, rebuild and locally install
 GLSwing first; EasyKnack continues to consume its external Maven artifact.
 
+In Eclipse, close EasyKnack, refresh the project (F5), then right-click
+`EasyKnack Refresh Icons.launch` and choose **Run As > External Tools**.
+The configuration runs `scripts/refresh-icons.ps1`: install the Core Maven artifact
+with tests skipped, then copy application resources to `target/classes`. It does
+not rebuild the audio host, installer or application JAR. Start the normal
+`EasyKnack.launch` afterwards. Both projects must be imported as `easy-knack` and
+`GLSwing`; the script also accepts `-CoreRoot`, `-JdkHome` and `-Maven` overrides
+when run from PowerShell. `-CheckTools` checks paths without rebuilding.
+
 Checkbox marks, disclosure/slider chevrons, borders, ports and graph curves are
 parametric control/rendering primitives rather than icon assets. Their width,
 geometry and colors continue to follow their theme/control settings. Branding
