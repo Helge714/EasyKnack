@@ -20,7 +20,7 @@ Audio files and plugins are not embedded in `.knack`. Check them after sharing o
 
 ## Settings and help
 
-Open **Settings → Preferences** (**Ctrl+,**). Select a category on the left. Under **Appearance**, theme, connection curvature, node rounding and control rounding preview immediately. Corner radii use logical pixels (0–64 px). **Cancel** restores the previous appearance and shortcut bindings.
+Open **Settings → Preferences** (**Ctrl+,**). Select a category on the left. Under **Appearance**, theme, connection curvature, node rounding and GUI rounding (including menus, lists and dialogs) preview immediately. Corner radii use logical pixels (0–64 px). **Cancel** restores the previous appearance and shortcut bindings.
 
 Double-click a shortcut to edit it. The previous chord stays grey until you press a new combination. Enter or leaving the field applies it; Escape cancels. Confirm conflicts to transfer a combination while preserving other bindings. System shortcuts such as Alt+F4 cannot be reassigned. Save retains changes across restarts. Remove and reset commands remain available. Alt+M mirrors nodes; Alt+D opens node documentation. Text entry and MIDI keyboard focus take priority.
 

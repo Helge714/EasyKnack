@@ -20,7 +20,7 @@ Audiodateien und Plugins werden nicht in `.knack` eingebettet. Prüfe sie nach d
 
 ## Einstellungen und Hilfe
 
-Öffne **Einstellungen → Programmeinstellungen** (**Strg+,**) und wähle links einen Bereich. Unter **Darstellung** werden Theme, Verbindungskrümmung und Eckenrundung für Nodes und Controls sofort angezeigt. Die Radien verwenden logische Pixel (0–64 px). **Abbrechen** stellt Darstellung und Tastenkürzel wieder her.
+Öffne **Einstellungen → Programmeinstellungen** (**Strg+,**) und wähle links einen Bereich. Unter **Darstellung** werden Theme, Verbindungskrümmung und Eckenrundung für Nodes und die übrige GUI (einschließlich Menüs, Listen und Dialogen) sofort angezeigt. Die Radien verwenden logische Pixel (0–64 px). **Abbrechen** stellt Darstellung und Tastenkürzel wieder her.
 
 Doppelklicke ein Tastenkürzel zum Bearbeiten. Die bisherige Kombination bleibt grau, bis du eine neue drückst. Enter oder Verlassen des Felds übernimmt sie; Escape bricht ab. Bestätige Konflikte, um eine Kombination zu übertragen; andere Belegungen bleiben erhalten. Systemkürzel wie Alt+F4 lassen sich nicht umbelegen. Speichern erhält Änderungen über Neustarts. Entfernen und Zurücksetzen bleiben verfügbar. Alt+M spiegelt Nodes; Alt+D öffnet ihre Dokumentation. Texteingabe und MIDI-Keyboard-Fokus haben Vorrang.
 

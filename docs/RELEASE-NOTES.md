@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Apply GUI corner rounding consistently to menus, scroll/list/tab surfaces, groups and themed dialogs, with live dialog updates. Node rounding remains independent.
+
 - Edit shortcuts inline by double-clicking, confirm conflicts to transfer a chord, and protect system bindings. Open dialogs follow live theme backgrounds.
 - Select DSP sample rate and block size in Audio/MIDI preferences. Saving a changed format restarts active hosts while preserving playback intent and updates timing/sample units. Older audio hosts must be rebuilt; document and protocol versions remain unchanged. Defaults remain 48 kHz / 256 samples.
 

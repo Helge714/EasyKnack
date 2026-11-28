@@ -42,6 +42,8 @@ class SettingsRedesignTest {
                 var workspace=(GLNodeWorkspace)field(view,"workspace");
                 assertEquals(14,workspace.editor().getNodes().get(0).getGLStyle().cornerRadius());
                 assertEquals(8,panel.save.getGLStyle().cornerRadius());
+                assertEquals(8,view.getGLTheme().menuStyle().cornerRadius());
+                assertEquals(8,view.getGLTheme().values().getFloat("layoutGroup.cornerRadius",-1));
                 float radius=ApplicationTheme.current().theme().sliderStyle().cornerRadius();
                 view.previewRounding(14,8);assertEquals(radius,ApplicationTheme.current().theme().sliderStyle().cornerRadius());
                 panel.pages.selectPage("shortcuts");
