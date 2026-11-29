@@ -515,7 +515,7 @@ final class GroupSourceExporter {
     private static void appendScheduled(StringBuilder s,List<String> types,int i){
         s.append("        if(graph.nodes[").append(i).append("].active){graph.processNodeAs<").append(types.get(i)).append(",true>(").append(i).append(",frames,0,io,midi);if(graph.nodes[").append(i).append("].stereo)graph.processNodeAs<").append(types.get(i)).append(",true>(").append(i).append(",frames,1,io,midi);}\n");
     }
-    private static String nativeType(BasicNode d){return Path.of(d.processor().header()).getFileName().toString().replace(".hpp","");}
+    private static String nativeType(BasicNode d){return InstanceProcessorCatalog.nativeType(d.processor().id()).orElseGet(()->Path.of(d.processor().header()).getFileName().toString().replace(".hpp",""));}
     private static int reference(GLNodeEndpoint endpoint,List<GLGraphNode> nodes,Map<GLNodeId,Integer> indices,List<GLNodeId> external){
         if(endpoint==null)return -1;int index=indices.get(endpoint.nodeId());if(external.contains(endpoint.nodeId()))return index;
         var n=nodes.get(index-external.size());var outputs=NodeRegistry.require(n.typeId()).layout(new NodeState(n.properties())).ports().stream().filter(p->p.direction()==GLPortDirection.OUTPUT).toList();

@@ -10,19 +10,6 @@ import com.vingame.glswing.node.model.*;
 /** Compiles an editable group into independent scheduled instances, not cloned editor nodes. */
 final class MultipleGroups {
     static final String MARKER="easyknack.multiple",MAXIMUM="easyknack.multiple.maximum",MERGE="easyknack.multiple.merge",CREATE_TYPE="easyknack.action.multiple",COUNT_PROPERTY="easyknack.instance.count",EXECUTION="easyknack.instance.execution";
-    private static final Set<String> SUPPORTED=Set.of(
-        "formula","stepswitch",
-        "residualmodel","partialanalysis","partialsspectrum","partialgraph","spectrummath","spectrummix","spectrumblur","spectrumshift","spectrumprune","spectrumcorrelation","spectrumstatistics","spectralfeatures","correlationfeatures","analysisaverage",
-        "valueaverage","levelanalysis","pitchdetection","envelope","triggerinput","triggercounter","triggerdelay","triggerdivider",
-        "triggerfilter","triggermerge","triggertimer","history","historyreader","positionreader","spectrumrelay","vectorrelay",
-        "historyrelay","multiplehistoryinput","buffercontext","waveformrelay","waveform","multiplewaveforminput","math","maprange","mix","curve","clamp",
-        "unitconvert","value","comparator","gain","hilbert","filter","freeverb","envelopefollower","dynamicscurve","allpass","delayallpass","compressor","limiter","delay","osc","additive",
-        "digitalnoise","noise","pan","channelseparate","channelcombine","context","slew","bitcrusher",
-        "samplehold","edgedetector","clock","rateconvert","triggerpulse","scalequantizer","pitchhold","instancecontext",
-        "multiplegraph","multipleinput","multiplespectrumoutput","multiplespectruminput","vector","vectorcombine","vectorseparate","vectormath","vectorrotate",
-        "vectorscale","vectorlength","vectordistance","vectordot","spatialreceiver","multiplevectorinput","multipleoutput","instancecombine",
-        "spectrum","fftstream","spectralgraph","ifft"
-    );
     static final String COUNT_ROLE="easyknack.instance.role";
     static boolean countPort(GLCompositePortMapping port){return GLNodeValue.of("count").equals(port.presentation().editorOptions().get(COUNT_ROLE));}
     /** A forwarded Count editor is an ordinary parameter of its enclosing group. */
@@ -39,7 +26,7 @@ final class MultipleGroups {
         return new GLCompositePortMapping(GLNodePortDescriptor.input(id,SignalCategory.VALUE.valueTypeId(),false,1),null,new GLCompositePortPresentation(GLNodeInputEditorRegistry.SLIDER,true,options));
     }
     static boolean multiple(GLNodeGraphAsset asset){return new NodeState(asset.metadata()).flag(MARKER,false);}
-    static boolean supports(BasicNode node){return node!=null&&SUPPORTED.contains(node.processor().id());}
+    static boolean supports(BasicNode node){return node!=null&&node.processor().supportsInstances();}
     private static GLNodeId stable(String key){return new GLNodeId(UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
     private static GLGraphConnection wire(GLNodeEndpoint out,GLNodeEndpoint in){return new GLGraphConnection(new GLNodeConnectionId(UUID.nameUUIDFromBytes((out+"/"+in).getBytes(java.nio.charset.StandardCharsets.UTF_8))),out,in);}
     private static GLGraphNode node(BasicNode d){return new GLGraphNode(GLNodeId.random(),d.registration().id(),d.defaults());}

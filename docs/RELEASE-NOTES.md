@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Use one shared Instance processor capability/type table for Java validation, the native factory and generated export types. Preserve the existing supported set and deliberate exclusions; reject inconsistent declarations during builds.
+
 - Isolate Maven Java output from Eclipse incremental builds and validate packaged classes/resources before installation, preventing incomplete local artifacts from silently propagating.
 
 - Apply GUI corner rounding consistently to menus, scroll/list/tab surfaces, groups and themed dialogs, with live dialog updates. Node rounding remains independent.

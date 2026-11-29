@@ -154,9 +154,12 @@ bug reports are preserved in [the October archive](docs/development/history/TODO
   frame context. Validate all temporal contracts separately, reject bin-only nodes
   before host submission, and verify frame triggers in native spectral execution.
 
-- [ ] Generate shared instance-processor capability declarations instead of keeping
-  separate Java supported-node IDs and a native factory whitelist. Cover live
-  execution, stereo/rates and Bake/export; document deliberate exclusions.
+- [x] Share Instance eligibility/native types through `InstanceProcessors.inc`;
+  Java projects the table, the native factory expands it, and export reuses the
+  type mapping. Audit Java definitions during builds; verify every native factory
+  entry and stereo live/exported spectral execution. Existing rate/channel contracts
+  remain authoritative; unknown plugins and documented exclusions stay disabled.
+  See [processor support](docs/development/INSTANCE-SUPPORT.md).
 - [ ] Extend export contracts for coupled standalone sliders, checkboxes and trigger
   actions. Retain explicit export errors until each binding can be represented.
 - [ ] Extend spectral-group boundaries and shared effects deliberately, with defined

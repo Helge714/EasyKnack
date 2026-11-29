@@ -79,6 +79,7 @@ public final class NativeContractGenerator {
     }
     private static <T> List<String> choiceIds(Editor.ComboBox<T> combo){return combo.items().stream().map(combo.id()).toList();}
     public static void main(String[] args)throws Exception{
+        InstanceProcessorCatalog.validate(NodeRegistry.builtinDefinitions());
         var path=Path.of(args.length==0?"target/native/generated/ParameterContracts.hpp":args[0]);Files.createDirectories(path.toAbsolutePath().getParent());
         var source=generate(NodeRegistry.definitionsList());
         if(!Files.exists(path)||!Files.readString(path).equals(source))Files.writeString(path,source,StandardCharsets.UTF_8);

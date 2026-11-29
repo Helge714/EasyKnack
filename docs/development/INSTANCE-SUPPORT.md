@@ -62,7 +62,29 @@ Merge when it should be shared.
 
 ## Registration checks
 
-Java validation/menu filtering lives in `MultipleGroups`; the native factory lives
-in `MultipleGraphNode.hpp`. Keep both in sync. `InstanceDspCatalogTest` configures
-and prepares every Java-allowed built-in processor through the native factory and
-compares live/exported FFT -> Blur -> Prune -> Shift -> IFFT execution.
+The canonical table is `native/audio-host/src/InstanceProcessors.inc`. Each
+`EASYKNACK_INSTANCE_PROCESSOR("id", NativeType)` entry permits that processor in
+independent instances and supplies its C++ factory type. `MultipleGraphNode`
+expands the table directly; Java `InstanceProcessorCatalog` projects the same
+entries into immutable metadata. `NativeProcessor.supportsInstances()` drives
+validation and menu filtering. Export uses the same native type mapping; ordinary
+exports retain their existing support and specialization rules.
+
+The table is bundled as `easyknack/InstanceProcessors.inc`, included in the source
+SDK, and required by the package integrity gate. Verified development class
+locations read the owning checkout's table, so Eclipse does not need generated
+capability source code. Unknown processors are excluded by default; custom source
+plugins are not implicitly granted Instance execution.
+
+`NativeContractGenerator` audits entries against all built-in Java definitions
+and their native headers. New eligible processors need one capability entry,
+not separate Java/native allowlists. Include the native header where its type is
+required and validate resource ownership, independent state, stereo, Audio/Control
+combinations, and Bake/export before enabling it. Existing per-processor rate,
+channel-sharing and sample-feedback contracts remain authoritative; eligibility
+alone does not claim every processor supports every rate or feedback domain.
+
+`InstanceProcessorCatalogTest` checks packaged metadata, malformed/duplicate
+entries and exclusions. `InstanceDspCatalogTest` configures and prepares every
+allowed built-in through the real native factory and compares stereo live/exported
+FFT -> Blur -> Prune -> Shift -> IFFT execution and independent instance resources.

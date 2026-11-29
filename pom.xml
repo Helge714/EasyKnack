@@ -22,6 +22,7 @@
     <outputDirectory>${project.build.directory}/${java.output}</outputDirectory>
     <testOutputDirectory>${project.build.directory}/${java.testOutput}</testOutputDirectory>
     <resources>
+      <resource><directory>native/audio-host/src</directory><targetPath>easyknack</targetPath><includes><include>InstanceProcessors.inc</include></includes></resource>
       <resource><directory>docs</directory><targetPath>META-INF/easyknack/docs</targetPath>
         <includes><include>*.md</include><include>user/**/*.md</include><include>nodes/**/*.md</include><include>nodes/catalog.json</include></includes>
         <excludes><exclude>nodes/**/additive-oscillator-v*.md</exclude></excludes>
@@ -85,7 +86,7 @@
           <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
           <argument>${project.build.outputDirectory}</argument><argument>${project.basedir}/src/main/java</argument>
           <argument>com/vin/easyknack/nodes/GeneratedNodes.class</argument>
-          <argument>easyknack/plugin-sdk.zip</argument><argument>META-INF/easyknack/build.properties</argument>
+          <argument>easyknack/plugin-sdk.zip</argument><argument>easyknack/InstanceProcessors.inc</argument><argument>META-INF/easyknack/build.properties</argument>
           <argument>application_en.properties</argument><argument>application_de.properties</argument>
         </arguments></configuration>
       </execution></executions>
