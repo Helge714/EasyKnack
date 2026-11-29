@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Avoid redundant identity Unit Converters when ungrouping. Preserve defaults, fanout, connections and Undo; retain authored converters and adapters needed for real conversion, forced rate or control behavior.
+
 - Use one shared Instance processor capability/type table for Java validation, the native factory and generated export types. Preserve the existing supported set and deliberate exclusions; reject inconsistent declarations during builds.
 
 - Isolate Maven Java output from Eclipse incremental builds and validate packaged classes/resources before installation, preventing incomplete local artifacts from silently propagating.

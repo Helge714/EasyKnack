@@ -28,6 +28,8 @@ Unter **Dokumenteneinstellungen → Gruppen verwalten** siehst du Definitionen, 
 
 Import kopiert ausgewählte Definitionen samt Abhängigkeiten und Editorvorlagen, ohne Live-Verknüpfung zur Quelldatei. **Ungroup** entpackt eine gewöhnliche Instanz; Spezialgruppen behalten ihren Ausführungskontext und lassen sich nicht entsprechend entpacken.
 
+Ungroup erhält Eingangswerte und Verbindungen. Überflüssige automatisch erzeugte Einheitenadapter entfallen; echte Umrechnungen und für das Steuerungsverhalten benötigte Adapter bleiben bestehen. Selbst angelegte Unit Converter bleiben erhalten.
+
 **Bake** kompiliert lokal und lässt den Graphen bearbeitbar. Interne Rechenänderungen können Neukompilation erfordern; Bake garantiert keinen Geschwindigkeitsgewinn. Der lokale Binärcache ist nicht im Dokument. Gruppenexport erzeugt ein Source-Plugin; Installation kompiliert es. Export gekoppelter standalone Slider, Checkboxen und Trigger ist eingeschränkt. Prüfe die Oberfläche vor Weitergabe; externe Medien bleiben externe Dateien.
 
 [Handbuch](index.md) · [Node-Verzeichnis](../../nodes/de/index.md) · [English](../en/groups.md)

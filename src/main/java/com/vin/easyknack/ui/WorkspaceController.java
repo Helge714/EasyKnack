@@ -198,6 +198,7 @@ final class WorkspaceController implements AutoCloseable {
             workspace.currentGraph().snapshot(),com.vingame.glswing.node.binding.GLNodeEditorViewState.empty());
         var prepared=GroupCompiler.prepareUngroup(root,composites);
         var configured=prepared.registry().findAsset(asset.id()).orElseThrow();
+        configured=UngroupUnits.simplify(configured,prepared.root().graph().findNode(instance.id()).orElseThrow(),asset,composites);
         var normalized=nodes.normalize(configured.graph());
         configured=new GLNodeGraphAsset(configured.id(),configured.version(),configured.kind(),normalized,configured.viewState(),configured.metadata(),configured.compositeDescriptor());
         var ungroupDescriptor=configured.compositeDescriptor();

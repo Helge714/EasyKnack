@@ -28,6 +28,8 @@ Copy Editor inherits a suitable inner editor's type, bounds and units. Public ed
 
 Import copies selected definitions, dependencies and editor templates without a live link to the source. **Ungroup** unpacks an ordinary instance; special groups retain their execution context and cannot be unpacked this way.
 
+Ungroup preserves input values and connections. Redundant generated unit adapters are removed; real conversions and adapters needed for control behavior remain. Authored Unit Converter nodes are retained.
+
 **Bake** compiles locally while keeping the graph editable. Internal processing changes can require recompilation; Bake does not guarantee a speedup. Its local binary cache is not embedded in the document. Group export writes a source plugin; installation compiles it. Export of coupled standalone sliders, checkboxes and triggers is limited. Test the interface before sharing; external media remain external files.
 
 [Manual](index.md) · [Node index](../../nodes/en/index.md) · [Deutsch](../de/groups.md)
