@@ -60,7 +60,7 @@ try {
     & $Maven -B -f "$CoreRoot/pom.xml" -pl glswing-core -am '-Dmaven.test.skip=true' install
     if ($LASTEXITCODE -ne 0) { throw 'GLSwing build failed. See the Maven output above.' }
     Write-Host '[2/2] Updating EasyKnack resources for the Eclipse launch...'
-    & $Maven -B -f "$root/pom.xml" resources:resources
+    & $Maven -B -f "$root/pom.xml" -Peclipse-output resources:resources
     if ($LASTEXITCODE -ne 0) { throw 'EasyKnack resource update failed. See the Maven output above.' }
     Write-Host 'Icons refreshed. Start EasyKnack with its normal launch configuration.' -ForegroundColor Green
 } catch {

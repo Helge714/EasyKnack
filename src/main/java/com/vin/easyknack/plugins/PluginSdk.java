@@ -28,7 +28,7 @@ public final class PluginSdk {
     }
     static Path developmentSource(Path classes) {
         classes = classes.toAbsolutePath().normalize();
-        if (!Files.isDirectory(classes) || !classes.endsWith(Path.of("target", "classes"))) return null;
+        if (!Files.isDirectory(classes) || !(classes.endsWith(Path.of("target", "classes")) || classes.endsWith(Path.of("target", "maven-classes")))) return null;
         var root = classes.getParent().getParent();
         var source = root.resolve("native/audio-host");
         return Files.isRegularFile(root.resolve("pom.xml"))

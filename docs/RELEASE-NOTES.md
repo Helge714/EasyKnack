@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Isolate Maven Java output from Eclipse incremental builds and validate packaged classes/resources before installation, preventing incomplete local artifacts from silently propagating.
+
 - Apply GUI corner rounding consistently to menus, scroll/list/tab surfaces, groups and themed dialogs, with live dialog updates. Node rounding remains independent.
 
 - Edit shortcuts inline by double-clicking, confirm conflicts to transfer a chord, and protect system bindings. Open dialogs follow live theme backgrounds.

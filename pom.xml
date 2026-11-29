@@ -10,6 +10,7 @@
     <maven.compiler.release>17</maven.compiler.release><glswing.version>0.4.0-SNAPSHOT</glswing.version>
     <audio.cxx>clang++</audio.cxx>
     <easyknack.test.audio>false</easyknack.test.audio>
+    <java.output>maven-classes</java.output><java.testOutput>maven-test-classes</java.testOutput>
     <easyknack.buildDirectory>${project.basedir}/target</easyknack.buildDirectory>
   </properties>
   <dependencies>
@@ -18,6 +19,8 @@
   </dependencies>
   <build>
     <directory>${easyknack.buildDirectory}</directory>
+    <outputDirectory>${project.build.directory}/${java.output}</outputDirectory>
+    <testOutputDirectory>${project.build.directory}/${java.testOutput}</testOutputDirectory>
     <resources>
       <resource><directory>docs</directory><targetPath>META-INF/easyknack/docs</targetPath>
         <includes><include>*.md</include><include>user/**/*.md</include><include>nodes/**/*.md</include><include>nodes/catalog.json</include></includes>
@@ -47,7 +50,7 @@
       </configuration>
     </plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version>
-      <configuration><archive><manifest><mainClass>com.vin.easyknack.EasyKnack</mainClass><addClasspath>true</addClasspath><classpathPrefix>lib/</classpathPrefix></manifest>
+      <configuration><forceCreation>true</forceCreation><archive><manifest><mainClass>com.vin.easyknack.EasyKnack</mainClass><addClasspath>true</addClasspath><classpathPrefix>lib/</classpathPrefix></manifest>
         <manifestEntries><Add-Opens>java.base/java.lang java.desktop/sun.awt java.desktop/sun.java2d</Add-Opens></manifestEntries>
       </archive></configuration>
     </plugin>
@@ -76,10 +79,22 @@
           <argument>${project.build.outputDirectory}/META-INF/easyknack/build.properties</argument>
           <argument>${project.version}</argument><argument>${project.artifactId}</argument>
         </arguments></configuration>
+      </execution><execution><id>validate-built-jar</id><phase>package</phase><goals><goal>exec</goal></goals>
+        <configuration><executable>${java.home}/bin/java</executable><arguments>
+          <argument>${project.basedir}/scripts/VerifyJar.java</argument>
+          <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
+          <argument>${project.build.outputDirectory}</argument><argument>${project.basedir}/src/main/java</argument>
+          <argument>com/vin/easyknack/nodes/GeneratedNodes.class</argument>
+          <argument>easyknack/plugin-sdk.zip</argument><argument>META-INF/easyknack/build.properties</argument>
+          <argument>application_en.properties</argument><argument>application_de.properties</argument>
+        </arguments></configuration>
       </execution></executions>
     </plugin>
   </plugins></build>
   <profiles>
+    <profile><id>eclipse-output</id><activation><property><name>m2e.version</name></property></activation>
+      <properties><java.output>classes</java.output><java.testOutput>test-classes</java.testOutput></properties>
+    </profile>
     <profile>
       <id>native-audio</id>
       <properties><easyknack.test.audio>true</easyknack.test.audio></properties>

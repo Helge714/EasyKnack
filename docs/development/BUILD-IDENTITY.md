@@ -21,16 +21,12 @@ publication and removal of SNAPSHOT remain deliberate release steps.
 generates `META-INF/glswing/build.properties`. Source versions remain in Maven.
 Incremental IDE compilation and `mvn compile` do not allocate package identities.
 
-When Eclipse is compiling the same checkout, use
-`mvn -Deasyknack.buildDirectory=target/validation package` to isolate Maven's
-classes and package output from Eclipse's `target/classes`. The default remains
-`target`; this option does not modify tracked versions or IDE settings.
-
-An isolated validation build does not update Eclipse's generated node registry.
-After adding or removing `@RegisterNode` classes, also regenerate the default
-`target/generated-sources/annotations` registry and compile it for the IDE launch.
-Maven Update Project and Refresh alone do not run this annotation processor.
-Check the registry used by `target/classes`, not only the isolated test output.
+Maven Java output is isolated from Eclipse automatically; see
+[build isolation](BUILD-ISOLATION.md). Package paths remain under `target`, and
+`-Deasyknack.buildDirectory=target/validation` still selects an entirely separate
+Maven build tree when needed. Do not run `clean` alongside Eclipse compilation.
+Generated node sources remain under `target/generated-sources/annotations` for
+the IDE; after adding/removing nodes, refresh and let Eclipse compile them.
 
 Properties include the Maven version/artifact, UTC build time, full Git commit,
 dirty status (including untracked, non-ignored files), build kind and identifier.

@@ -15,7 +15,7 @@ class PluginSdkTest {
     }
 
     @Test void developmentSdkMatchesPackagedSources() throws Exception {
-        var source = PluginSdk.developmentSource(Path.of("target/classes"));
+        var source = PluginSdk.developmentSource(Path.of(PluginSdk.class.getProtectionDomain().getCodeSource().getLocation().toURI()));
         assertNotNull(source);
         var zip = directory.resolve("sdk.zip");
         PluginSdk.packageSdk(source, zip);
