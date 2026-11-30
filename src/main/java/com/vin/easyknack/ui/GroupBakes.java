@@ -99,7 +99,7 @@ final class GroupBakes implements AutoCloseable {
         var signature=clean(node);
         var definition=registry.findAsset(descriptor.assetId()).orElse(null);
         if(definition!=null)for(var port:definition.compositeDescriptor().portMappings())
-            if(port.publicPort().direction()==GLPortDirection.INPUT && (port.presentation().inputEditorId().equals(GLNodeInputEditorRegistry.SLIDER)||GroupInputSettings.checkbox(port)||!GroupEditorCopies.targets(port).isEmpty()))
+            if(port.publicPort().direction()==GLPortDirection.INPUT && (port.presentation().inputEditorId().equals(GLNodeInputEditorRegistry.SLIDER)||GroupInputSettings.checkbox(port)||GroupVectorEditors.isVector(port)||!GroupEditorCopies.targets(port).isEmpty()))
                 signature=signature.withoutProperty(GroupUnits.key(port.publicPort().id()));
         if(definition!=null){
             for(var choice:GroupChoices.choices(definition,registry))signature=signature.withoutProperty(choice.id());}
@@ -253,6 +253,7 @@ final class GroupBakes implements AutoCloseable {
             double value=new NodeState(node.properties()).number(GroupUnits.key(mapping.publicPort().id()),options.number("default",0));
             values.put(port.id().value(),GLNodeValue.of(port.editor() instanceof Editor.Toggle ? (value==0?0.0:1.0) : base.convert(value,((Editor.Slider)port.editor()).formats().stored())));
         }
+        for(var port:definition.inputs)if(port.editor() instanceof VectorEditor)values.put(port.id().value(),node.properties().getOrDefault(GroupUnits.key(port.mapping().publicPort().id()),port.editor().defaultValue()));
         for(var choice:definition.choices)values.put(choice.id().value(),node.properties().getOrDefault(choice.property(),choice.editor().defaultValue()));
         for(var parameter:definition.coupled)if(!(parameter.editor() instanceof Editor.Trigger)){
             var value=node.properties().getOrDefault(parameter.property(),parameter.editor().defaultValue());

@@ -74,6 +74,10 @@ final class GroupSourceExporter {
                 Double max=options.flag("maximumEnabled",true)?base.convert(options.number("maximum",1),selected):null;
                 slider=new Editor.Slider(base.convert(value,selected),min,max,options.number("step",.01),options.text("numericType","float").equals("integer"),options.text("presentation","bar").equals("bar"),new UnitFormats(selected,selected,GroupUnits.allowed(mapping,base)),!MultipleGroups.countPort(mapping)&&options.flag("continuous",true));
             }
+            if(input&&GroupVectorEditors.isVector(mapping)){
+                var template=GroupVectorEditors.editor(mapping);var value=instance.properties().getOrDefault(GroupUnits.key(mapping.publicPort().id()),template.defaultValue());template.validate(value);var xyz=(List<?>)value.toJavaValue();
+                slider=new VectorEditor(((Number)xyz.get(0)).doubleValue(),((Number)xyz.get(1)).doubleValue(),((Number)xyz.get(2)).doubleValue(),new UnitFormats(template.formats().stored(),UnitFormat.fromId(xyz.get(3).toString()),template.formats().choices()));
+            }
             if(input&&GroupInputSettings.checkbox(mapping))slider=new Editor.Toggle(new NodeState(instance.properties()).number(GroupUnits.key(mapping.publicPort().id()),new NodeState(mapping.presentation().editorOptions()).number("default",0))!=0);
             var choiceValues=new LinkedHashMap<String,Double>();
             if(input&&GroupInputs.choice(mapping)){
@@ -329,7 +333,7 @@ final class GroupSourceExporter {
             else {var choice=choices.stream().filter(c->c.id.value().equals(id)).findFirst().orElseThrow();s.append("        n.addEditor(new PropertyId(").append(quote(choice.id.value())).append("),").append(quote(choice.label)).append(',').append(choiceEditor(choice)).append(");\n");}
         }
         s.append("    }\n    public NativeProcessor processor(){return new NativeProcessor(").append(quote(processor)).append(',').append(quote("nodes/"+name+".hpp")).append(",ParameterContract.builder()");
-        for(var p:inputs){s.append(".source(").append(p.id.value()).append(')');if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))s.append(".value(").append(p.id.value()).append(')');}
+        for(var p:inputs){s.append(".source(").append(p.id.value()).append(')');if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))s.append(p.editor instanceof VectorEditor?".vector(":".value(").append(p.id.value()).append(')');}
         for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))s.append(".value(new PropertyId(").append(quote(choice.id.value())).append("))");
         for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger))s.append(parameter.editor() instanceof VectorEditor?".vector(new PropertyId(":".value(new PropertyId(").append(quote(parameter.id().value())).append("))");
         s.append(".build());}\n");
@@ -381,7 +385,7 @@ final class GroupSourceExporter {
         @Override public Map<String,GLNodeValue> defaults(){var values=new HashMap<>(super.defaults());values.put("rate",GLNodeValue.of("auto"));return values;}
         @Override public ProcessingRate resolveAutomaticRate(NodeState state,Map<PropertyId,ProcessingRate> incoming){return ratePlan.resolve(incoming);}
         @Override public List<ProcessingRate> resolveAutomaticOutputRates(NodeState state,Map<PropertyId,ProcessingRate> incoming){return ratePlan.resolveOutputs(incoming);}
-        public NativeProcessor processor(){var b=ParameterContract.builder();for(var p:inputs){b.source(p.id);if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))b.value(p.id);}for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))b.value(choice.id);for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger)){if(parameter.editor() instanceof VectorEditor)b.vector(parameter.id());else b.value(parameter.id());}return new NativeProcessor(id,"nodes/"+name+".hpp",b.build());}
+        public NativeProcessor processor(){var b=ParameterContract.builder();for(var p:inputs){b.source(p.id);if(p.editor!=null&&!(p.editor instanceof Editor.Trigger)){if(p.editor instanceof VectorEditor)b.vector(p.id);else b.value(p.id);}}for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))b.value(choice.id);for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger)){if(parameter.editor() instanceof VectorEditor)b.vector(parameter.id());else b.value(parameter.id());}return new NativeProcessor(id,"nodes/"+name+".hpp",b.build());}
     }
     private static Map<String,Set<String>> feedbackDependencies(GLNodeGraphSnapshot graph,List<Port> inputs,List<Port> outputs,List<GLNodeId> inputIds,List<GLNodeId> outputIds,GLNodeTypeRegistry types){
         var contracts=NodeRegistry.executionContracts();for(var node:graph.nodes())contracts.definitions().normalize(node);
@@ -486,6 +490,7 @@ final class GroupSourceExporter {
             s.append("        runtime->outputPolicies[").append(inputs.size()+i).append("]=").append(quote(outputPolicy(nodes.get(i)))).append(";\n");
         for(int i=0;i<inputs.size();i++){
             var p=inputs.get(i);if(p.editor==null||p.editor instanceof Editor.Trigger)continue;
+            if(p.editor instanceof VectorEditor){s.append("        setVectorFallback(").append(i).append(",{vectorParameter(p.").append(p.id.value()).append("_x_value),vectorParameter(p.").append(p.id.value()).append("_y_value),vectorParameter(p.").append(p.id.value()).append("_z_value)});\n");continue;}
             String fallback="static_cast<float>(p."+p.id.value()+"_value)";
             if(!p.choiceValues.isEmpty()){
                 fallback="0.f";

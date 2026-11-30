@@ -1,0 +1,39 @@
+package com.vin.easyknack.ui;
+import static org.junit.jupiter.api.Assertions.*;
+import java.nio.file.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import com.vin.easyknack.nodes.*;
+import com.vingame.glswing.node.composite.*;
+import com.vingame.glswing.node.document.*;
+import com.vingame.glswing.node.model.*;
+import com.vingame.glswing.node.binding.GLNodeEditorViewState;
+class PortEditorExportTest {
+    static CoupledEditorExportTest.Fixture vector(){
+        var def=new VectorSeparateNode();var id=GLNodeId.random();var graph=new GLNodeGraph();graph.edit("Separate",e->e.addNode(new GLGraphNode(id,def.registration().id(),def.defaults())));
+        var endpoint=new GLNodeEndpoint(id,"vector");var p=new GLCompositePortMapping(GLNodePortDescriptor.input("Position",SignalCategory.VECTOR.valueTypeId(),false,1),endpoint);var ports=new ArrayList<GLCompositePortMapping>();ports.add(p);ports.add(new GLCompositePortMapping(GLNodePortDescriptor.output("X",SignalCategory.VALUE.valueTypeId()),new GLNodeEndpoint(id,"x")));
+        var d=new GLCompositeNodeDescriptor("test.vector.port","test.vector.port.asset",1,ports);var a=new GLNodeGraphAsset(d.assetId(),1,GLNodeGraphAssetKind.COMPOSITE,graph.snapshot(),GLNodeEditorViewState.empty(),Map.of(),d);var registry=new GLCompositeGraphRegistry();registry.registerAsset(a);ports.set(0,GroupEditorCopies.copy(p,endpoint,a,registry));a=GroupInputs.descriptor(a,new GLCompositeNodeDescriptor(d.nodeTypeId(),d.assetId(),1,ports));var doc=GroupAuthoringTest.document(a,VectorEditor.value(2,3,4,UnitFormat.CENTIMETRE));return new CoupledEditorExportTest.Fixture(doc,doc.root().graph().nodes().get(0));
+    }
+    @Test void connectedVectorEditorIsExportedWithItsUnits()throws Exception{
+        var f=vector();var export=GroupSourceExporter.create(f.document(),f.instance());var definition=GroupBakeTest.definition(export);var row=definition.layout(new NodeState(definition.defaults())).rows().stream().filter(r->r.id().equals("input_0")).findFirst().orElseThrow();assertEquals(UnitFormat.CENTIMETRE,assertInstanceOf(VectorEditor.class,row.editor()).formats().initial());assertEquals(3,definition.processor().contract().vectorFields(new PropertyId("input_0")).size());
+        var changed=f.instance().withExplicitProperty(GroupUnits.key("Position"),VectorEditor.value(7,8,9,UnitFormat.METRE));var root=f.document().root();var doc=new GLNodeGraphDocument(new GLNodeGraphAsset(root.id(),root.version(),root.kind(),new GLNodeGraphSnapshot(root.graph().graphId(),root.graph().revision(),List.of(changed),List.of()),root.viewState()),f.document().embeddedAssets(),List.of());assertEquals(GroupBakes.key(f.document(),f.instance().id()),GroupBakes.key(doc,changed.id()));assertEquals(GroupSourceExporter.create(f.document(),f.instance(),true).files(),GroupSourceExporter.create(doc,changed,true).files());
+
+    }
+    @Test void receiverTravelCheckboxCanBeBaked(){var f=CoupledEditorExportTest.fixture(new SpatialReceiverNode(),SpatialReceiverNode.PROPAGATION.value(),GLNodeValue.of(1.));assertDoesNotThrow(()->GroupSourceExporter.create(f.document(),f.instance(),true));}
+    @Test @EnabledIfSystemProperty(named="easyknack.test.pluginSource",matches=".+")
+    void installedSourceRetainsVectorEditorsAndExportsTravelCheckbox()throws Exception{
+        var codec=new com.vin.easyknack.document.KnackDocumentCodec();GLNodeGraphDocument doc;try(var in=Files.newInputStream(Path.of(System.getProperty("easyknack.test.pluginSource")))){doc=codec.read(in,codec.currentSchemaVersion());}
+        for(var node:doc.root().graph().nodes())if(doc.embeddedAssets().values().stream().anyMatch(a->a.compositeDescriptor()!=null&&a.compositeDescriptor().nodeTypeId().equals(node.typeId()))){var export=GroupSourceExporter.create(doc,node);assertTrue(export.definition().layout(new NodeState(export.definition().defaults())).rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.INPUT&&r.dataType()==PortDataType.VECTOR).allMatch(r->r.editor() instanceof VectorEditor));export.write(Path.of("target/AudioGroup1-fixed.knackplugin"));}
+    }
+    @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
+    void receiverTravelCheckboxConfiguresBothNativeReceivers()throws Exception{
+        var f=CoupledEditorExportTest.fixture(new SpatialReceiverNode(),SpatialReceiverNode.PROPAGATION.value(),com.vingame.glswing.node.model.GLNodeValue.of(1.));var export=GroupSourceExporter.create(f.document(),f.instance(),true);var dir=Files.createTempDirectory(Path.of("target"),"travel-checkbox-").toAbsolutePath();Files.writeString(dir.resolve(export.className()+".hpp"),export.files().get("native/"+export.className()+".hpp"));var defs=new ArrayList<BasicNode>(NodeRegistry.builtinDefinitions());defs.add(export.definition());Files.writeString(dir.resolve("ParameterContracts.hpp"),NativeContractGenerator.generate(defs));var values=new HashMap<>(export.definition().defaults());values.put("editor_0",com.vingame.glswing.node.model.GLNodeValue.of(1.));String payload="!"+NativeContractGenerator.fingerprint(export.definition())+" "+export.definition().encode(new NodeState(values),p->-1);
+        String cpp="#include \""+export.className()+".hpp\"\n#include <cassert>\nusing namespace easyknack;int main(){"+export.className()+" node;std::istringstream in(\""+payload+"\");node.configure(in);node.prepare(48000,256);int count=0;for(auto& n:node.runtime->graph.nodes)if(n.processorId==\"spatialreceiver\"){assert(static_cast<SpatialReceiverNode&>(*n.processor).propagation);++count;}assert(count==2);}";Files.writeString(dir.resolve("test.cpp"),cpp);RateConverterTest.compileAndRun(dir.resolve("test.cpp"),dir.resolve("test.exe"),dir);
+    }
+    @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
+    void nativeVectorFallbackYieldsToAConnectionAndReturnsWhenDisconnected()throws Exception{
+        var f=vector();var export=GroupSourceExporter.create(f.document(),f.instance());var dir=Files.createTempDirectory(Path.of("target"),"vector-port-export-").toAbsolutePath();Files.writeString(dir.resolve(export.className()+".hpp"),export.files().get("native/"+export.className()+".hpp"));var defs=new ArrayList<BasicNode>(NodeRegistry.builtinDefinitions());defs.add(export.definition());Files.writeString(dir.resolve("ParameterContracts.hpp"),NativeContractGenerator.generate(defs));var values=new HashMap<>(export.definition().defaults());values.put("input_0",VectorEditor.value(7,8,9,UnitFormat.METRE));String payload="!"+NativeContractGenerator.fingerprint(export.definition())+" "+export.definition().encode(new NodeState(values),p->-1);
+        String cpp="#include \""+export.className()+".hpp\"\n#include <cassert>\nusing namespace easyknack;int main(){"+export.className()+" node;std::istringstream in(\""+payload+"\");node.configure(in);node.prepare(48000,256);std::array<float,256> out{},silence{};ProcessContext c{nullptr,0,out.data(),256,48000,silence.data(),256};BakedInput legacy;std::istringstream old(\"0 6 0\");legacy.configure(old);legacy.prepare(48000,256);legacy.process(c);assert(!legacy.resourceOutput(0));++manualTriggerEpoch;node.process(c);assert(out[0]==7);VectorResource connected;connected.samples={Vector3{11,12,13}};connected.count=1;const DspResource* resources[]{&connected};c.resourceInputs=resources;c.inputCount=1;++manualTriggerEpoch;node.process(c);assert(out[0]==11);c.resourceInputs=nullptr;++manualTriggerEpoch;node.process(c);assert(out[0]==7);"+export.className()+" next;std::istringstream nextIn(\""+payload.replace("7.0 8.0 9.0","14.0 15.0 16.0")+"\");next.configure(nextIn);next.prepare(48000,256);node.applyParameters(next);++manualTriggerEpoch;node.process(c);assert(out[0]==14);}";Files.writeString(dir.resolve("test.cpp"),cpp);RateConverterTest.compileAndRun(dir.resolve("test.cpp"),dir.resolve("test.exe"),dir);
+    }
+}

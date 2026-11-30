@@ -1,6 +1,7 @@
 #pragma once
 #include "GraphRuntime.hpp"
 #include "ManualTriggers.hpp"
+#include "../VectorResource.hpp"
 
 namespace easyknack {
 /** Boundary processors are private implementation details of a source export. */
@@ -11,11 +12,20 @@ struct BakedInput : NodeProcessor {
     void inheritState(const NodeProcessor& p)noexcept override{trigger.seen=static_cast<const BakedInput&>(p).trigger.seen;}
     bool processesEventBlocks()const noexcept override{return triggerInput;}
     void processEventBlock(ProcessContext& c)noexcept override{process(c);}
+    Vector3 vectorFallback{};VectorResource vectorBuffer;bool hasVectorFallback=false;
+    void prepare(double,std::size_t frames)override{if(resourceKind==ResourceKind::vector)vectorBuffer.samples.resize(std::max<std::size_t>(1,frames));}
+    DspResource* fallbackVector(const ProcessContext& c)noexcept{
+        const auto& input=external?*external:c;
+        vectorBuffer.count=std::min(c.bufferSize,vectorBuffer.samples.size());
+        if(!input.controls){std::fill_n(vectorBuffer.samples.begin(),vectorBuffer.count,vectorFallback);return &vectorBuffer;}
+        auto x=input.numericInput(32+port*3,float(vectorFallback[0])),y=input.numericInput(33+port*3,float(vectorFallback[1])),z=input.numericInput(34+port*3,float(vectorFallback[2]));
+        for(std::size_t i=0;i<vectorBuffer.count;i++)vectorBuffer.samples[i]={x[i],y[i],z[i]};return &vectorBuffer;
+    }
     std::size_t port=0;int kind=0;float fallback=0;bool midi=false;ResourceKind resourceKind=ResourceKind::none;DspResource* resource=nullptr;
     void configure(std::istream& in) override { in>>port>>kind>>fallback;midi=kind==1;triggerInput=kind==5;resourceKind=kind==2?ResourceKind::history:kind==3?ResourceKind::analysis:kind==4?ResourceKind::spectrum:kind==6?ResourceKind::vector:kind==7?ResourceKind::waveform:kind==8?ResourceKind::partials:ResourceKind::none;sources.clear();if(!in)throw std::runtime_error("Invalid baked input"); }
     bool supportsLiveParameters()const noexcept override{return true;}
     std::string parameterStructure()const override{return std::to_string(port)+":"+std::to_string(kind);}
-    void applyParameters(const NodeProcessor& other)noexcept override{fallback=static_cast<const BakedInput&>(other).fallback;}
+    void applyParameters(const NodeProcessor& other)noexcept override{fallback=static_cast<const BakedInput&>(other).fallback;vectorFallback=static_cast<const BakedInput&>(other).vectorFallback;hasVectorFallback=static_cast<const BakedInput&>(other).hasVectorFallback;}
     std::string feedbackInputParameters()const override{std::ostringstream text;text.precision(9);text<<port<<' '<<kind<<' '<<fallback;return text.str();}
     bool producesMidi()const noexcept override{return midi;}
     bool writesEventBuffers()const noexcept override{return true;}
@@ -31,7 +41,7 @@ struct BakedInput : NodeProcessor {
     void connectFeedbackInput(int source,const std::string& interpolation)override{external=nullptr;sources={source};controlsText=interpolation;if(!interpolation.empty())controls=std::make_unique<ControlInterpolation>(interpolation);}
     void process(ProcessContext& c)noexcept override {
         if(!external&&!sources.empty()){
-            if(resourceKind!=ResourceKind::none){resource=const_cast<DspResource*>(c.resource(0));return;}
+            if(resourceKind!=ResourceKind::none){resource=const_cast<DspResource*>(c.resource(0));if(!resource&&resourceKind==ResourceKind::vector&&hasVectorFallback)resource=fallbackVector(c);return;}
             if(c.events(0)&&c.eventOutput())*c.eventOutput()=*c.events(0);
             if(midi){if(c.midiOutput){if(auto* input=c.midi(0))*c.midiOutput=*input;else *c.midiOutput={};}return;}
             if(triggerInput&&!c.rawInput(0))if(auto* events=c.eventOutput()){if(trigger.take())events->push(unsigned(c.sampleOffset),1,ValueEventKind::trigger);}
@@ -39,7 +49,7 @@ struct BakedInput : NodeProcessor {
             if(c.controls){if(c.rawInput(0))c.controls->connected(port);else if(auto* data=c.controls->input(port,fallback,c.sampleOffset))values={data,c.controls->stride(port),fallback};}
             for(std::size_t i=0;i<c.bufferSize;i++)c.output[i]=values[i];return;
         }
-        if(resourceKind!=ResourceKind::none){resource=const_cast<DspResource*>(external?(c.channelIndex==1&&external->rightResourceInputs?external->rightResourceInputs[port]:external->resource(port)):nullptr);return;}
+        if(resourceKind!=ResourceKind::none){resource=const_cast<DspResource*>(external?(c.channelIndex==1&&external->rightResourceInputs?external->rightResourceInputs[port]:external->resource(port)):nullptr);if(!resource&&resourceKind==ResourceKind::vector&&hasVectorFallback)resource=fallbackVector(c);return;}
         if(external&&c.eventOutput()){auto* events=c.channelIndex==1&&external->rightValueEventInputs?external->rightValueEventInputs[port]:external->events(port);if(events)*c.eventOutput()=*events;}
         if(triggerInput&&external&&!external->input(port)){
             if(auto* out=c.eventOutput()){out->initial=0;auto count=trigger.take();auto kept=std::min<std::uint64_t>(count,ValueEventBuffer::capacity);for(std::uint64_t i=0;i<kept;i++)out->push(0,1,ValueEventKind::trigger);out->dropped+=count-kept;}
@@ -190,8 +200,9 @@ struct BakedGraphProcessor : NodeProcessor {
     void applyParameters(const NodeProcessor& configuration)noexcept override{
         const auto& p=static_cast<const BakedGraphProcessor&>(configuration);
         if(primaryChannel&&(voiceIndex==0||voices()==1)&&runtime&&p.runtime)
-            for(std::size_t i=0;i<runtime->inputs.size();++i)
-                setFallback(i,static_cast<const BakedInput&>(*p.runtime->graph.nodes[p.runtime->inputs[i]].processor).fallback);
+            for(std::size_t i=0;i<runtime->inputs.size();++i){
+                const auto& input=static_cast<const BakedInput&>(*p.runtime->graph.nodes[p.runtime->inputs[i]].processor);setFallback(i,input.fallback);setVectorFallback(i,input.vectorFallback,input.hasVectorFallback);
+            }
     }
     std::string parameterStructure()const override{
         if(!runtime)return {};
@@ -240,6 +251,11 @@ struct BakedGraphProcessor : NodeProcessor {
         runtime->graph.crossChannel=true;
         runtime->graph.directChannelOutputs=true;
         for(int index:runtime->graph.order){auto& n=runtime->graph.nodes[index];for(std::size_t v=0;v<n.voiceCount();v++)n.voice(v).allocateChannels(n.stereo);}
+    }
+    void setVectorFallback(std::size_t port,Vector3 value,bool enabled=true){
+        auto& node=runtime->graph.nodes[runtime->inputs[port]];
+        static_cast<BakedInput&>(*node.processor).vectorFallback=value;static_cast<BakedInput&>(*node.processor).hasVectorFallback=enabled;
+        if(node.rightProcessor){static_cast<BakedInput&>(*node.rightProcessor).vectorFallback=value;static_cast<BakedInput&>(*node.rightProcessor).hasVectorFallback=enabled;}
     }
     void setFallback(std::size_t port,float value){
         auto& node=runtime->graph.nodes[runtime->inputs[port]];
