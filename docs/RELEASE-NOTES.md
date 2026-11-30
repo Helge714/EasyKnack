@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Preserve automatic input rates and output-boundary rates in compiled groups. Audio-rate position resources and interpolated manual Vector controls now retain sample-wise motion through exported plugins; explicitly selected Control inputs remain held per block. Re-export existing source plugins to acquire the input-policy metadata.
+
 - Initialize ordinary groups in Routing, persist stable category IDs, recognize legacy/localized category names and retain categories in source exports. Plugins can declare their own menu categories independently of node colors.
 - Inherit Vector editors for unconfigured legacy group ports and include their XYZ controls/units in generated plugins. Respect explicit None selections. Previously exported packages require re-export/reinstallation to update their Java definitions.
 

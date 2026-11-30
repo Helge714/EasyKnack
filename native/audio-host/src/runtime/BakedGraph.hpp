@@ -108,7 +108,7 @@ struct BakedGraphProcessor : NodeProcessor {
         AudioGraph graph;
         std::vector<int> inputs,outputs;
         std::vector<int> autoNodes;
-        std::vector<std::string> outputPolicies;
+        std::vector<std::string> outputPolicies,inputPolicies;
         std::vector<std::vector<char>> rateScratch;
         std::vector<char> inferredRates;
         std::size_t voices=1;
@@ -210,6 +210,7 @@ struct BakedGraphProcessor : NodeProcessor {
         for(int input:runtime->inputs)out<<','<<input;
         out<<" outputs";for(int output:runtime->outputs)out<<','<<output;
         out<<" policies";for(const auto& policy:runtime->outputPolicies)out<<','<<policy;
+        out<<" input policies";for(const auto& policy:runtime->inputPolicies)out<<','<<policy;
         return out.str();
     }
     std::size_t parameterResourceSlots()const noexcept override{
@@ -240,7 +241,7 @@ struct BakedGraphProcessor : NodeProcessor {
         runtime->inferredRates.resize(runtime->inputs.size());runtime->rateScratch.resize(runtime->graph.nodes.size());
         for(std::size_t i=0;i<runtime->graph.nodes.size();i++)runtime->rateScratch[i].resize(runtime->graph.nodes[i].processor->sources.size());
         runtime->autoNodes=std::move(autoNodes);
-        runtime->outputPolicies.resize(runtime->graph.nodes.size());
+        runtime->outputPolicies.resize(runtime->graph.nodes.size());runtime->inputPolicies.resize(runtime->graph.nodes.size());
         int domain=-1;bool midi=false;
         for(int index:runtime->outputs){const auto& n=runtime->graph.nodes[index];
             midi=midi||n.processor->producesMidi();
@@ -279,7 +280,11 @@ struct BakedGraphProcessor : NodeProcessor {
     void resolveAuto(int index)noexcept {
         auto& node=runtime->graph.nodes[index];auto& inputs=runtime->rateScratch[index];
         const auto& policy=runtime->outputPolicies[index];
-        for(std::size_t p=0;p<node.processor->sources.size();p++)inputs[p]=!policy.empty()&&node.inputRates[p]=='c'&&!node.processor->inputUsesBlockData(p)?'c':sourceRate(node.processor->sources[p]);
+        const auto& inputPolicy=runtime->inputPolicies[index];
+        for(std::size_t p=0;p<node.processor->sources.size();p++){
+            inputs[p]=!inputPolicy.empty()?(inputPolicy[p]=='?'?sourceRate(node.processor->sources[p]):inputPolicy[p]):!policy.empty()&&node.inputRates[p]=='c'&&!node.processor->inputUsesBlockData(p)?'c':sourceRate(node.processor->sources[p]);
+            if(!inputPolicy.empty())node.inputRates[p]=inputs[p];
+        }
         char rate=node.processor->resolveAutoRate(inputs.data(),node.processor->sources.size());
         if(policy.empty()){
             setRate(node,rate); // Older generated source packages.
@@ -311,7 +316,7 @@ struct BakedGraphProcessor : NodeProcessor {
             if(!changed)break;
         }
         char rate='c';for(int index:runtime->outputs){char source=sourceRate(runtime->graph.nodes[index].processor->sources[0]);if(source=='a'){rate='a';break;}if(source=='e')rate='e';}
-        for(int index:runtime->outputs){auto& node=runtime->graph.nodes[index];setRate(node,node.processor->producesMidi()?'e':sourceRate(node.processor->sources[0]));}
+        for(int index:runtime->outputs){auto& node=runtime->graph.nodes[index];char outputRate=node.processor->producesMidi()?'e':sourceRate(node.processor->sources[0]);setRate(node,outputRate);std::fill(node.inputRates.begin(),node.inputRates.end(),outputRate);}
         return rate;
     }
     static void setRate(Node& node,char rate)noexcept{
@@ -325,8 +330,20 @@ struct BakedGraphProcessor : NodeProcessor {
         if(c.channelIndex==0&&(voiceIndex==0||voices()==1)){
             resolveChannels(c);
             auto& inferred=runtime->inferredRates;
-            for(std::size_t p=0;p<inferred.size();p++)inferred[p]=c.input(p)?'a':'c';
-            resolveAutoRate(c.sourceRates?c.sourceRates:inferred.data(),c.sourceRates?c.inputCount:inferred.size());
+            for(std::size_t p=0;p<inferred.size();p++){
+                inferred[p]=c.sourceRates&&p<c.inputCount?c.sourceRates[p]:c.input(p)?'a':'c';
+                const auto& boundary=static_cast<const BakedInput&>(*runtime->graph.nodes[runtime->inputs[p]].processor);
+                const auto& boundaryPolicy=runtime->inputPolicies[runtime->inputs[p]];
+                if(boundary.resourceKind==ResourceKind::vector&&boundary.hasVectorFallback&&c.controls){
+                    if(c.resource(p)){for(std::size_t axis=0;axis<3;axis++)c.controls->connected(32+p*3+axis);}
+                    else for(std::size_t axis=0;axis<3;axis++){
+                        auto slot=32+p*3+axis;c.numericInput(slot,float(boundary.vectorFallback[axis]));
+                        if(c.controls->stride(slot)&&boundaryPolicy!="c")inferred[p]='a';
+                    }
+                }
+                if(boundaryPolicy=="c"||boundaryPolicy=="a")inferred[p]=boundaryPolicy[0];
+            }
+            resolveAutoRate(inferred.data(),inferred.size());
             for(int index:runtime->inputs){auto& n=runtime->graph.nodes[index];
                 auto& input=static_cast<BakedInput&>(*n.processor);input.external=&c;static_cast<BakedInput&>(*n.rightProcessor).external=&c;
             }

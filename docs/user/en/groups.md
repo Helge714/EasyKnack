@@ -52,3 +52,5 @@ Documents save the IDs and versions of used plugins, without embedding their cod
 EasyKnack also warns for a different major product version, or a different minor version during 0.x development. This does not bypass unreadable or unsupported file formats.
 
 New ordinary groups appear under **Routing**. Group-General selects their Add-menu category independently of the title color; export retains that category. Plugin authors can also define their own categories in Java. Vector editors retain their XYZ controls and units after export. To update an older exported package, export and install it again; rebuilding its existing sources does not add missing editor definitions.
+
+Compiled groups preserve automatic input rates. For continuous spatial motion, connect an Audio-rate Vector signal or use an interpolated unconnected Vector editor. An explicitly selected Control rate still supplies one value per block. Older exported plugins need re-export and reinstallation to acquire corrected rate metadata; rebuilding old generated sources does not regenerate it.

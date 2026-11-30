@@ -235,6 +235,11 @@ final class GroupSourceExporter {
             .map(r->r.adaptive()||r.rates()==null&&state.text("rate","").equals("auto")
                     &&r.dataType()==PortDataType.SIGNAL&&r.rate()!=ProcessingRate.EVENT?"?":String.valueOf(r.rate().code())).toList());
     }
+    static String inputPolicy(GLGraphNode node){
+        var definition=NodeRegistry.require(node.typeId());var state=new NodeState(node.properties());var rows=definition.layout(state).rows();
+        return definition.processor().inputs(state).stream().map(id->{var row=rows.stream().filter(r->r.key().equals(id)).findFirst().orElse(null);return row==null||row.adaptive()?"?":String.valueOf(row.rate().code());}).collect(java.util.stream.Collectors.joining());
+    }
+    private static boolean dynamicRates(GLGraphNode node){return outputPolicy(node).contains("?")||inputPolicy(node).contains("?");}
     private static String quote(String text){return "\""+text.replace("\\","\\\\").replace("\"","\\\"").replace("\r","\\r").replace("\n","\\n")+"\"";}
     private static String choiceEditor(ChoiceParameter p){
         java.util.function.Function<GroupChoices.Option,String> item=o->"new Choice("+quote(o.id())+","+quote(o.label())+")";
@@ -488,9 +493,15 @@ final class GroupSourceExporter {
         s.append("            throw std::runtime_error(\"Unknown baked processor\");}, {")
             .append(String.join(",",java.util.stream.IntStream.range(0,inputs.size()).mapToObj(Integer::toString).toList())).append("}, {")
             .append(String.join(",",outputIndices.stream().map(Object::toString).toList())).append("}, {")
-            .append(String.join(",",java.util.stream.IntStream.range(0,nodes.size()).filter(i->outputPolicy(nodes.get(i)).contains("?")).mapToObj(i->Integer.toString(inputs.size()+i)).toList())).append("});\n");
-        for(int i=0;i<nodes.size();i++)if(outputPolicy(nodes.get(i)).contains("?"))
+            .append(String.join(",",java.util.stream.IntStream.range(0,nodes.size()).filter(i->dynamicRates(nodes.get(i))).mapToObj(i->Integer.toString(inputs.size()+i)).toList())).append("});\n");
+        for(int i=0;i<nodes.size();i++)if(dynamicRates(nodes.get(i))){
             s.append("        runtime->outputPolicies[").append(inputs.size()+i).append("]=").append(quote(outputPolicy(nodes.get(i)))).append(";\n");
+            s.append("        runtime->inputPolicies[").append(inputs.size()+i).append("]=").append(quote(inputPolicy(nodes.get(i)))).append(";\n");
+        }
+        for(int i=0;i<inputs.size();i++)if(inputRates(inputs.get(i))!=null){
+            var requested=GroupInputSettings.selectedRate(inputs.get(i).mapping);
+            s.append("        runtime->inputPolicies[").append(i).append("]=").append(quote(requested==ProcessingRate.AUTO?"?":String.valueOf(requested.code()))).append(";\n");
+        }
         for(int i=0;i<inputs.size();i++){
             var p=inputs.get(i);if(p.editor==null||p.editor instanceof Editor.Trigger)continue;
             if(p.editor instanceof VectorEditor){s.append("        setVectorFallback(").append(i).append(",{vectorParameter(p.").append(p.id.value()).append("_x_value),vectorParameter(p.").append(p.id.value()).append("_y_value),vectorParameter(p.").append(p.id.value()).append("_z_value)});\n");continue;}
