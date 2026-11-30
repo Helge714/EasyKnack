@@ -50,7 +50,7 @@ final class DocumentCompatibility {
     static String missingReason(String type,Map<String,GLNodeValue> saved){
         var known=PluginManager.current().requirements().get(base(type));var entry=map(saved.get(type));
         String name=known==null?text(entry,"name"):known.name(),id=known==null?text(entry,"id"):known.id();
-        return AppText.format("plugins.missingProcessor",name.isBlank()?type:name,id.isBlank()?type:id);
+        return AppText.format(PluginManager.current().isDisabled(id)?"plugins.disabledProcessor":"plugins.missingProcessor",name.isBlank()?type:name,id.isBlank()?type:id);
     }
     static GLNodeGraphDocument withDependencies(GLNodeGraphDocument document,Map<String,GLNodeValue> archive){
         var root=document.root();var metadata=new LinkedHashMap<>(root.metadata());var merged=new LinkedHashMap<>(archive);merged.putAll(dependencies(document));

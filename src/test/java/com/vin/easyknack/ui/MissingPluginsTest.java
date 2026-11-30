@@ -49,4 +49,20 @@ class MissingPluginsTest {
    var saved=c.snapshotDocument();NodeRegistry.installPlugins(List.of());c.openDocument("Missing nested",saved);assertDoesNotThrow(c::audioGraph);assertEquals(1,c.snapshotDocument().embeddedAssets().size());
   }finally{NodeRegistry.installPlugins(List.of());}});
  }
+ @org.junit.jupiter.api.io.TempDir java.nio.file.Path pluginHome;
+ @Test void disableAndEnableImmediatelyReprojectsAllWorkspacesWithoutRecompiling()throws Exception{
+  var dir=pluginHome.resolve("sources/test_plugin");java.nio.file.Files.createDirectories(dir);
+  java.nio.file.Files.writeString(dir.resolve("plugin.properties"),new com.vin.easyknack.plugins.PluginManifest("test_plugin","1",List.of(Source.class.getName())).text());
+  var manager=new com.vin.easyknack.plugins.PluginManager(pluginHome);
+  SwingUtilities.invokeAndWait(()->{try(var a=new WorkspaceController();var b=new WorkspaceController()){
+   manager.activate(new com.vin.easyknack.plugins.PluginManager.Build(pluginHome,List.of(new Source()),Map.of("test_plugin","cached"),true));
+   var doc=document();a.openDocument("A",doc);b.openDocument("B",doc);WorkspaceController.rememberPluginContracts();
+   assertNull(manager.changeEnabled("test_plugin",false,p->fail("Disabling must not compile")));manager.applyEnabled(null);WorkspaceController.refreshPluginAvailability();
+   assertTrue(manager.isDisabled("test_plugin"));assertTrue(NodeRegistry.find("test.plugin.source").isEmpty());
+   for(var c:List.of(a,b)){var view=c.workspace().editor().getNodes().stream().filter(n->AudioNodeFactory.idOf(n).filter(doc.root().graph().nodes().get(0).id()::equals).isPresent()).findFirst().orElseThrow();assertTrue(view.isMuted());assertFalse(view instanceof BasicNodeView);assertFalse(c.workspace().editor().getConnections().stream().filter(w->w.getOutput().getNode()==view).findFirst().orElseThrow().isActive());assertDoesNotThrow(c::audioGraph);assertEquals(doc.root().graph().nodes().get(0),c.snapshotDocument().root().graph().nodes().get(0));}
+   assertNull(manager.changeEnabled("test_plugin",true,p->fail("Cached definitions must not compile")));manager.applyEnabled(null);WorkspaceController.refreshPluginAvailability();
+   assertFalse(manager.isDisabled("test_plugin"));assertTrue(NodeRegistry.find("test.plugin.source").isPresent());
+   for(var c:List.of(a,b)){var view=c.workspace().editor().getNodes().stream().filter(n->AudioNodeFactory.idOf(n).filter(doc.root().graph().nodes().get(0).id()::equals).isPresent()).findFirst().orElseThrow();assertInstanceOf(BasicNodeView.class,view);assertFalse(view.isMuted());assertTrue(c.workspace().editor().getConnections().stream().filter(w->w.getOutput().getNode()==view).findFirst().orElseThrow().isActive());assertEquals(doc.root().graph().connections(),c.snapshotDocument().root().graph().connections());}
+  }catch(Exception e){throw new AssertionError(e);}finally{NodeRegistry.installPlugins(List.of());}});
+ }
 }

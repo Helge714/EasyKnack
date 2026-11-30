@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Apply plugin enable/disable immediately in every open workspace. Disabled processors leave the Add menu and become lossless muted placeholders; re-enabling reuses loaded code or prepares a cached/native build without restarting the application. Remove redundant plugin hints and move rebuild/compiler tools to Advanced.
+
 - Mark plugin deletions reversibly in Settings. Saving Settings removes unreferenced plugins and asks before deleting plugins still used by open documents or any retained Undo/Redo scope. Cancelling leaves referenced deletion marks available for undo; unreferenced removals still complete.
 - Preserve unavailable plugin nodes, properties and wires as locked, forced-muted error placeholders, with named missing-plugin diagnostics. Ignore their outputs during DSP without pausing unrelated audio. Reinstallation restores their original editable/mute state in all open workspaces. No document, host protocol or plugin ABI change.
 
@@ -17,7 +19,7 @@
 - Save used plugin identities, versions and port contracts. Warn before opening documents with missing plugins, different plugin versions or incompatible product versions; retain missing nodes and wiring as non-executable placeholders. Older documents can identify unknown types but lack plugin names/versions.
 
 - Export vector editors on wired group inputs, preserve XYZ defaults/units in plugins and Bakes, and use the default again when a connection is removed.
-- Manage installed plugins in Preferences: list names/versions, enable or disable for the next startup, and confirm source deletion. Loaded cached code remains usable until restart. Replace the plugin-source folder shortcut with Manage Plugins.
+- Manage installed plugins in Preferences: list names/versions, toggle live availability, and mark deletions for Settings Save. Replace the plugin-source folder shortcut with Manage Plugins.
 
 - Forward coupled numeric/vector settings into compiled Instance, Spectral and Partial programs, including nested Instance programs. Compile-time parameter addresses retain independent controls and outer Bake updates; rewriting occurs only during configuration. Custom mappings without an explicit addressable parameter contract still produce an error.
 

@@ -54,6 +54,12 @@ class PluginIntegrationTest {
         var startup=new PluginManager(directory.resolve("plugins")).startup(System.out::println);
         assertTrue(startup.cached());assertEquals(built.directory(),startup.directory());
         assertEquals(built.definitions().get(0).processor().id(),startup.definitions().get(0).processor().id());
+        // A plugin disabled at startup can be enabled live from the existing matched cache.
+        String pluginId=built.sources().keySet().iterator().next();manager.setEnabled(pluginId,false);
+        var disabledStart=new PluginManager(directory.resolve("plugins"));assertNull(disabledStart.startup(p->fail("Disabled startup must not build")));
+        var enabled=disabledStart.changeEnabled(pluginId,true,p->{});assertNotNull(enabled);assertTrue(enabled.cached());
+        try{disabledStart.applyEnabled(enabled);assertTrue(com.vin.easyknack.nodes.NodeRegistry.find(definition.registration().id()).isPresent());}
+        finally{com.vin.easyknack.nodes.NodeRegistry.installPlugins(java.util.List.of());}
         // A local bake of an already installed export must have its own native/Java identity.
         var local=GroupSourceExporter.create(document,document.root().graph().findNode(GroupUnitsTest.GROUP).orElseThrow(),true);
         var combined=manager.buildEphemeral(local.files(),s->{});

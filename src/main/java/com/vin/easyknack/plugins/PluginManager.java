@@ -34,6 +34,7 @@ public final class PluginManager {
     private final Path home;
     private Build active;
     private final Set<String> retired=new HashSet<>();
+    private volatile Set<String> inactive=Set.of();
     public record Requirement(String id,String version,String name){}
     private volatile Map<String,Requirement> requirements=Map.of();
     /** Immutable inventory of the definitions actually loaded, including pending disabled plugins. */
@@ -58,7 +59,20 @@ public final class PluginManager {
     }
     /** EDT publication: cached classes remain alive, but retired definitions leave all catalogs. */
     public synchronized void retire(Set<String> ids){retired.addAll(ids);publishDefinitions();}
-    private void publishDefinitions(){if(active!=null)NodeRegistry.installPlugins(active.definitions().stream().filter(n->{var r=requirements.get(n.registration().id());return r==null||!retired.contains(r.id());}).toList());}
+    private void publishDefinitions(){if(active!=null)NodeRegistry.installPlugins(active.definitions().stream().filter(n->{var r=requirements.get(n.registration().id());return r==null||!retired.contains(r.id())&&!inactive.contains(r.id());}).toList());}
+    public boolean isDisabled(String id){return inactive.contains(id);}
+    /** Prepare on a worker; publication of definitions and workspace views stays on the EDT. */
+    public synchronized Build changeEnabled(String id,boolean enabled,Consumer<String> progress)throws Exception{
+        var source=installedSource(id);var ids=disabled();Build prepared=null;
+        if(enabled&&(active==null||!active.sources().containsKey(id))){
+            var candidates=new TreeMap<String,Path>();
+            if(active==null)candidates.putAll(installed(readIfPresent(home.resolve("active.properties"))));
+            else for(String loaded:active.sources().keySet())if(!ids.contains(loaded)&&!retired.contains(loaded))candidates.put(loaded,active.directory().resolve("sources").resolve(loaded));
+            candidates.put(id,source);prepared=build(candidates,progress);publishState(prepared);
+        }
+        if(enabled)ids.remove(id);else ids.add(id);saveDisabled(ids);inactive=Set.copyOf(ids);return prepared;
+    }
+    public synchronized void applyEnabled(Build prepared){if(prepared!=null)activate(prepared);else publishDefinitions();}
 
     public List<Entry> entries()throws IOException{
         if(!Files.isDirectory(sourcesDirectory()))return List.of();
@@ -116,6 +130,7 @@ public final class PluginManager {
         }
     }
     public synchronized Build startup(Consumer<String> progress) throws Exception {
+        inactive=Set.copyOf(disabled());
         var state = readIfPresent(home.resolve("active.properties"));
         var candidates = installed(state);
         if(candidates.isEmpty()){Files.deleteIfExists(home.resolve("active.properties"));active=null;if(this==DEFAULT)activeHost=null;return null;}
@@ -159,10 +174,11 @@ public final class PluginManager {
         finally{control.detach();}
     }
     private boolean requiresRestart(Build next) {
-        return active != null && active.sources().entrySet().stream().anyMatch(e -> !retired.contains(e.getKey()) && !e.getValue().equals(next.sources().get(e.getKey())));
+        return active != null && active.sources().entrySet().stream().anyMatch(e -> !retired.contains(e.getKey()) && !inactive.contains(e.getKey()) && !e.getValue().equals(next.sources().get(e.getKey())));
     }
     /** Activate on the EDT before refreshing catalogs; the host service then reopens this executable. */
     public synchronized void activate(Build build) {
+        try{inactive=Set.copyOf(disabled());}catch(IOException e){throw new UncheckedIOException(e);}
         var requirements=new LinkedHashMap<String,Requirement>();
         try{for(var source:directories(build.directory().resolve("sources"))){
             var manifest=PluginManifest.read(source);

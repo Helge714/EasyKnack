@@ -15,7 +15,8 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
     private static final com.vingame.glswing.rendering.GLIcon RESTORE=com.vingame.glswing.rendering.GLIcon.fromSvgResource("/easyknack/icons/restore.svg",com.vingame.glswing.rendering.GLIcon.Format.RGBA);
     final List<Row> rows=new ArrayList<>();
     final GLButton install=new GLButton(AppText.literal("Install source plugin …")),rebuild=new GLButton(AppText.literal("Rebuild plugins")),compiler=new GLButton(AppText.literal("Configure C++ compiler …"));
-    private final GLLabel hint=new GLLabel(AppText.text("plugins.deletionHint")),status=new GLLabel("");
+    private final GLLabel status=new GLLabel("");
+    final GLButton advanced=new GLButton(AppText.text("plugins.advanced"));
     private final Rows list=new Rows();
     private final class Rows extends GLContainer {
         protected void record(GLContext2D c){}
@@ -51,7 +52,8 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
 
     PluginSettingsPanel(){this(PluginManager.current());}
     PluginSettingsPanel(PluginManager manager){
-        this.manager=manager;for(var c:List.of(hint,scroll,install,rebuild,compiler,status))addGL(c);
+        this.manager=manager;for(var c:List.of(scroll,install,advanced,status))addGL(c);
+        advanced.addActionListener(e->{var menu=new GLPopupMenu();menu.addItem(AppText.literal("Rebuild plugins"),a->rebuild.doClick());menu.addItem(AppText.literal("Configure C++ compiler …"),a->compiler.doClick());menu.show(this,advanced.getX(),advanced.getY()+advanced.getHeight());});
         scroll.setContentTracksViewportWidth(true);refresh();
     }
     final class Row extends GLControl {
@@ -70,7 +72,7 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
             enabled.setVisible(!pending);delete.setIcon(pending?STOP:entry.pendingDeletion()?RESTORE:TRASH);
             delete.setToolTipText(AppText.text(pending?"plugins.cancelInstall":entry.pendingDeletion()?"plugins.undoDeletion":"plugins.delete"));delete.setName(AppText.text(pending?"plugins.cancelInstall":entry.pendingDeletion()?"plugins.undoDeletion":"plugins.delete")+": "+entry.name());
             for(var c:List.of(label,enabled,delete))addGL(c);
-            enabled.addActionListener(e->{boolean selected=enabled.isSelected();change(()->manager.setEnabled(entry.id(),selected));});
+            enabled.addActionListener(e->changeEnabled(entry,enabled.isSelected()));
             delete.addActionListener(e->{if(pending){delete.setEnabled(false);boolean accepted=cancelInstallation.getAsBoolean();installationProgress(AppText.text(accepted?"plugins.cancelling":"plugins.finishing"));}else change(()->manager.markForDeletion(entry.id(),!entry.pendingDeletion()));});
             styleActions();
         }
@@ -83,7 +85,7 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
             var check=theme.checkBoxStyle();float contentHeight=Math.max(glyph,getGLFont(check.font()).getLineHeight());
             enabled.setGLStyle(check.withBoxSize(glyph).withPadding(new com.vingame.glswing.layout.GLInsets(Math.max(0,(size-contentHeight)/2),padding,0,padding)));
         }
-        private void selectionChanged(){if(label==null)return;var style=GLListStyle.fromTheme(getGLTheme());label.setGLStyle(getGLTheme().labelStyle().withTextColor(entry.pendingDeletion()?style.disabledTextColor():entry.id().equals(selectedId)?style.selectedTextColor():style.textColor()));invalidateRecording();repaintGL();}
+        private void selectionChanged(){if(label==null)return;var style=GLListStyle.fromTheme(getGLTheme());label.setGLStyle(getGLTheme().labelStyle().withTextColor(entry.pendingDeletion()||!entry.enabled()?style.disabledTextColor():entry.id().equals(selectedId)?style.selectedTextColor():style.textColor()));invalidateRecording();repaintGL();}
         @Override protected void themeChangedAfterChildren(){styleActions();selectionChanged();resized(getWidth(),getHeight());invalidateRecording();}
         @Override protected void controlStateChanged(GLControlState before,GLControlState after){invalidateRecording();}
         @Override protected void controlMousePressed(com.vingame.glswing.input.GLMouseEvent event){
@@ -117,10 +119,20 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
         if(installationRow!=null)list.addGL(installationRow);updateListGeometry();
         rows.forEach(Row::selectionChanged);updateEnabled();repaintGL();
     }catch(Exception e){status.setText(e.getMessage());}}
-    private void updateEnabled(){for(var row:rows){row.enabled.setEnabled(!busy&&!row.entry.pendingDeletion());row.delete.setEnabled(!busy);}install.setEnabled(!busy);rebuild.setEnabled(!busy);compiler.setEnabled(!busy);}
+    private void updateEnabled(){for(var row:rows){row.enabled.setEnabled(!busy&&!row.entry.pendingDeletion());row.delete.setEnabled(!busy);}install.setEnabled(!busy);advanced.setEnabled(!busy);rebuild.setEnabled(!busy);compiler.setEnabled(!busy);}
     private interface Operation{void run()throws Exception;}
-    private void change(Operation action){if(busy)return;busy=true;updateEnabled();CompletableFuture.runAsync(()->{try{action.run();}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((v,e)->EventQueue.invokeLater(()->{if(closed)return;busy=false;refresh();status.setText(e==null?AppText.text("plugins.deletionHint"):e.getCause().getMessage());}));}
+    private void change(Operation action){if(busy)return;busy=true;updateEnabled();CompletableFuture.runAsync(()->{try{action.run();}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((v,e)->EventQueue.invokeLater(()->{if(closed)return;busy=false;refresh();status.setText(e==null?"":e.getCause().getMessage());}));}
+    private void changeEnabled(PluginManager.Entry entry,boolean enabled){
+        if(busy)return;busy=true;updateEnabled();WorkspaceController.rememberPluginContracts();
+        status.setText(enabled?AppText.text("plugins.activating"):"");
+        CompletableFuture.supplyAsync(()->{try{return manager.changeEnabled(entry.id(),enabled,p->EventQueue.invokeLater(()->{if(!closed)status.setText(p);}));}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}})
+            .whenComplete((prepared,failure)->EventQueue.invokeLater(()->{
+                Throwable problem=failure;
+                try{if(problem==null){manager.applyEnabled(prepared);WorkspaceController.refreshPluginAvailability();}}catch(RuntimeException e){problem=e;}
+                finally{busy=false;if(!closed){refresh();status.setText(problem==null?"":problem.getCause()==null?problem.getMessage():problem.getCause().getMessage());}}
+            }));
+    }
     protected void record(GLContext2D c){}
-    protected void resized(float w,float h){hint.setBounds(0,0,w,54);scroll.setBounds(0,62,w,Math.max(1,h-190));install.setBounds(0,h-118,w,28);rebuild.setBounds(0,h-82,Math.max(1,(w-12)/2),28);compiler.setBounds((w+12)/2,h-82,Math.max(1,(w-12)/2),28);status.setBounds(0,h-44,w,36);}
+    protected void resized(float w,float h){scroll.setBounds(0,0,w,Math.max(1,h-90));install.setBounds(0,h-80,Math.max(1,w-150),28);advanced.setBounds(w-138,h-80,138,28);status.setBounds(0,h-44,w,36);}
     public void close(){closed=true;animation.stop();}
 }
