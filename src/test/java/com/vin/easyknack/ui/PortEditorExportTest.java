@@ -20,11 +20,33 @@ class PortEditorExportTest {
         var changed=f.instance().withExplicitProperty(GroupUnits.key("Position"),VectorEditor.value(7,8,9,UnitFormat.METRE));var root=f.document().root();var doc=new GLNodeGraphDocument(new GLNodeGraphAsset(root.id(),root.version(),root.kind(),new GLNodeGraphSnapshot(root.graph().graphId(),root.graph().revision(),List.of(changed),List.of()),root.viewState()),f.document().embeddedAssets(),List.of());assertEquals(GroupBakes.key(f.document(),f.instance().id()),GroupBakes.key(doc,changed.id()));assertEquals(GroupSourceExporter.create(f.document(),f.instance(),true).files(),GroupSourceExporter.create(doc,changed,true).files());
 
     }
+    @Test void unconfiguredVectorPortInheritsEditorButExplicitNoneIsPreserved()throws Exception{
+        for(boolean explicitNone:List.of(false,true)){
+            var fixture=vector();var original=fixture.document().embeddedAssets().values().iterator().next();var d=original.compositeDescriptor();
+            var mappings=d.portMappings().stream().map(p->p.publicPort().direction()==GLPortDirection.INPUT?new GLCompositePortMapping(p.publicPort(),p.internalEndpoint(),new GLCompositePortPresentation(GLNodeInputEditorRegistry.NONE,true,explicitNone?Map.of(GroupInputSettings.MODE,GLNodeValue.of("NONE")):Map.of())):p).toList();
+            var asset=GroupInputs.descriptor(original,new GLCompositeNodeDescriptor(d.nodeTypeId(),d.assetId(),d.minimumAssetVersion(),mappings,d.properties(),d.propertyMappings()));
+            var document=new GLNodeGraphDocument(fixture.document().root(),Map.of(asset.id(),asset),List.of());var definition=GroupBakeTest.definition(GroupSourceExporter.create(document,fixture.instance()));
+            var input=definition.layout(new NodeState(definition.defaults())).rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.INPUT).findFirst().orElseThrow();
+            if(explicitNone)assertNull(input.editor());else{
+                assertInstanceOf(VectorEditor.class,input.editor());
+                javax.swing.SwingUtilities.invokeAndWait(()->{var model=new GLGraphNode(GLNodeId.random(),definition.registration().id(),definition.defaults());var view=definition.createView(new NodeViewContext((id,key,value)->{},new com.vingame.glswing.history.GLHistoryManager()),model);assertTrue(view.getContents().stream().anyMatch(com.vingame.glswing.ui.GLSliderGroup.class::isInstance));});
+            }
+        }
+    }
+    @Test void vectorEditorLookupWithoutAnOpenGroupKeepsThePort(){
+        var port=new GLCompositePortMapping(GLNodePortDescriptor.input("Position",SignalCategory.VECTOR.valueTypeId(),false,1),new GLNodeEndpoint(GLNodeId.random(),"vector"));
+        assertSame(port,GroupVectorEditors.withDefaultEditor(port,null,new GLCompositeGraphRegistry()));
+    }
     @Test void receiverTravelCheckboxCanBeBaked(){var f=CoupledEditorExportTest.fixture(new SpatialReceiverNode(),SpatialReceiverNode.PROPAGATION.value(),GLNodeValue.of(1.));assertDoesNotThrow(()->GroupSourceExporter.create(f.document(),f.instance(),true));}
     @Test @EnabledIfSystemProperty(named="easyknack.test.pluginSource",matches=".+")
     void installedSourceRetainsVectorEditorsAndExportsTravelCheckbox()throws Exception{
-        var codec=new com.vin.easyknack.document.KnackDocumentCodec();GLNodeGraphDocument doc;try(var in=Files.newInputStream(Path.of(System.getProperty("easyknack.test.pluginSource")))){doc=codec.read(in,codec.currentSchemaVersion());}
-        for(var node:doc.root().graph().nodes())if(doc.embeddedAssets().values().stream().anyMatch(a->a.compositeDescriptor()!=null&&a.compositeDescriptor().nodeTypeId().equals(node.typeId()))){var export=GroupSourceExporter.create(doc,node);assertTrue(export.definition().layout(new NodeState(export.definition().defaults())).rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.INPUT&&r.dataType()==PortDataType.VECTOR).allMatch(r->r.editor() instanceof VectorEditor));export.write(Path.of("target/AudioGroup1-fixed.knackplugin"));}
+        for(String source:System.getProperty("easyknack.test.pluginSource").split(";")){
+            var codec=new com.vin.easyknack.document.KnackDocumentCodec();GLNodeGraphDocument doc;try(var in=Files.newInputStream(Path.of(source))){doc=codec.read(in,codec.currentSchemaVersion());}
+            for(var node:doc.root().graph().nodes())if(doc.embeddedAssets().values().stream().anyMatch(asset->asset.compositeDescriptor()!=null&&asset.compositeDescriptor().nodeTypeId().equals(node.typeId()))){
+                var export=GroupSourceExporter.create(doc,node);var definition=GroupBakeTest.definition(export);var vectors=definition.layout(new NodeState(definition.defaults())).rows().stream().filter(row->row.kind()==NodeBuilder.RowKind.INPUT&&row.dataType()==PortDataType.VECTOR).toList();
+                assertFalse(vectors.isEmpty());assertTrue(vectors.stream().allMatch(row->row.editor() instanceof VectorEditor));export.write(Path.of("target/"+export.className()+"-fixed.knackplugin"));
+            }
+        }
     }
     @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
     void receiverTravelCheckboxConfiguresBothNativeReceivers()throws Exception{

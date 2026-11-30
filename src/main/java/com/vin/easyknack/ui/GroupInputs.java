@@ -34,6 +34,7 @@ final class GroupInputs {
     static boolean editorOnly(GLCompositePortMapping port){return (choice(port)||!GroupEditorCopies.targets(port).isEmpty())&&!port.presentation().socketVisible();}
     static GLCompositePortMapping normalize(GLCompositePortMapping port,GLNodeGraphAsset asset,GLCompositeGraphRegistry groups){
         port=GroupInterfaceValidity.port(port,asset,groups);
+        port=GroupVectorEditors.withDefaultEditor(port,asset,groups);
         if(!GroupEditorCopies.targets(port).isEmpty())port=new GLCompositePortMapping(port.publicPort(),null,new GLCompositePortPresentation(port.presentation().inputEditorId(),false,port.presentation().editorOptions()));
         if(template(port)==null)return port;
         var options=new HashMap<>(port.presentation().editorOptions());options.put(CHOICE,GLNodeValue.of(property(port)));

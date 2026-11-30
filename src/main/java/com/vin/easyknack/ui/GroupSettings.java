@@ -63,7 +63,7 @@ final class GroupSettings extends GLContainer {
         maximumInstances.addActionListener(e->{if(updating)return;try{int n=Integer.parseInt(maximumInstances.getText().strip());if(n<1||n>256)throw new IllegalArgumentException();setMetadata(MultipleGroups.MAXIMUM,Integer.toString(n));}catch(IllegalArgumentException ex){maximumInstances.setToolTipText(com.vin.easyknack.i18n.AppText.literal("Enter an integer from 1 to 256."));}});
         mergeMode.addActionListener(e->{if(mergeMode.getSelectedItem()!=null)setMetadata(MultipleGroups.MERGE,mergeMode.getSelectedItem());});
         kind.addActionListener(e->{if(kind.getSelectedItem()!=null)setMetadata("easyknack.kind",kind.getSelectedItem().name());});
-        category.addActionListener(e->{if(category.getSelectedItem()!=null)setMetadata("easyknack.category",category.getSelectedItem().path());});
+        category.addActionListener(e->{if(category.getSelectedItem()!=null)setMetadata("easyknack.category",category.getSelectedItem().canonical().name());});
         for(int i=0;i<routing.size();i++){int index=i;var box=routing.get(i);general.addGL(routingLabels.get(i));general.addGL(box);box.setItemTextProvider(id->id.isEmpty()?"None":id);box.addActionListener(e->{if(box.getSelectedItem()!=null)setMetadata(ROUTING_KEYS.get(index),box.getSelectedItem());});}
     }
     GLContainer templatesPanel(){return templatesPanel;}
@@ -96,7 +96,7 @@ final class GroupSettings extends GLContainer {
     }
     private void apply(GLNodeGraphAsset asset){
         groups.replaceAsset(asset);var d=asset.compositeDescriptor();
-        catalog.find(d.nodeTypeId()).ifPresent(entry->catalog.replace(new GLNodeCatalogEntry(entry.type(),entry.displayName(),NodeCategory.catalogPath(new NodeState(asset.metadata()).text("easyknack.category","Groups")),entry.keywords(),entry.defaultProperties())));
+        catalog.find(d.nodeTypeId()).ifPresent(entry->catalog.replace(new GLNodeCatalogEntry(entry.type(),entry.displayName(),NodeCategory.catalogPath(new NodeState(asset.metadata()).text("easyknack.category","ROUTING")),entry.keywords(),entry.defaultProperties())));
         refresh();changed.run();
     }
     void refresh(){

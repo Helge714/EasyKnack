@@ -50,3 +50,5 @@ Click a plugin row to select it; Up/Down moves the selection. The checkbox and t
 Documents save the IDs and versions of used plugins, without embedding their code. Opening warns if a plugin is missing or has a different version. **Open anyway** retains missing nodes as placeholders with their settings and connections; they cannot process audio until the plugin is available again. Older files may only identify an unknown node type. Save a copy when inspecting an incompatible document. Different plugin versions are not assumed compatible.
 
 EasyKnack also warns for a different major product version, or a different minor version during 0.x development. This does not bypass unreadable or unsupported file formats.
+
+New ordinary groups appear under **Routing**. Group-General selects their Add-menu category independently of the title color; export retains that category. Plugin authors can also define their own categories in Java. Vector editors retain their XYZ controls and units after export. To update an older exported package, export and install it again; rebuilding its existing sources does not add missing editor definitions.

@@ -84,7 +84,7 @@ final class FormulaGroups {
         var in=normalize(new GLCompositePortMapping(GLNodePortDescriptor.input("signal",SignalCategory.VALUE.valueTypeId(),false,1),null,new GLCompositePortPresentation(GLNodeInputEditorRegistry.SLIDER,true,Map.of("default",GLNodeValue.of(0.),"minimumEnabled",GLNodeValue.of(false),"maximumEnabled",GLNodeValue.of(false)))));
         var out=normalize(new GLCompositePortMapping(GLNodePortDescriptor.output("result",SignalCategory.VALUE.valueTypeId()),null));
         var d=new GLCompositeNodeDescriptor("easyknack.group."+id,id,1,List.of(out,in));
-        var a=new GLNodeGraphAsset(id,1,GLNodeGraphAssetKind.COMPOSITE,new GLNodeGraph().snapshot(),GLNodeEditorViewState.empty(),Map.of(MARKER+".version",GLNodeValue.of(3),MARKER,GLNodeValue.of(true),RATE,GLNodeValue.of("auto"),LIVE,GLNodeValue.of(true),"easyknack.title",GLNodeValue.of("Formula"),"easyknack.category",GLNodeValue.of(NodeCategory.MATH.path()),"easyknack.kind",GLNodeValue.of("VALUE")),d);
+        var a=new GLNodeGraphAsset(id,1,GLNodeGraphAssetKind.COMPOSITE,new GLNodeGraph().snapshot(),GLNodeEditorViewState.empty(),Map.of(MARKER+".version",GLNodeValue.of(3),MARKER,GLNodeValue.of(true),RATE,GLNodeValue.of("auto"),LIVE,GLNodeValue.of(true),"easyknack.title",GLNodeValue.of("Formula"),"easyknack.category",GLNodeValue.of(NodeCategory.MATH.name()),"easyknack.kind",GLNodeValue.of("VALUE")),d);
         return accept(a,"result = signal;\n");
     }
     static GLNodeGraphAsset materialize(GLNodeGraphAsset asset){

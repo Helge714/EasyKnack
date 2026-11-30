@@ -45,7 +45,7 @@ final class MultipleGroups {
         var ports=List.of(new GLCompositePortMapping(GLNodePortDescriptor.output("out",SignalCategory.AUDIO.valueTypeId()),new GLNodeEndpoint(combine.id(),"out")),countPort("Count"),
             new GLCompositePortMapping(GLNodePortDescriptor.input("frequency",SignalCategory.VALUE.valueTypeId(),false,1),new GLNodeEndpoint(frequency.id(),"b"),new GLCompositePortPresentation(GLNodeInputEditorRegistry.SLIDER,true,freqOptions)));
         var d=new GLCompositeNodeDescriptor("easyknack.group."+id,id,1,ports);
-        var metadata=Map.of(EXECUTION,GLNodeValue.of(2.),MARKER,GLNodeValue.of(true),MAXIMUM,GLNodeValue.of("16"),MERGE,GLNodeValue.of("mean"),"easyknack.title",GLNodeValue.of("Instance Group"),"easyknack.category",GLNodeValue.of(NodeCategory.ROUTING.path()),"easyknack.kind",GLNodeValue.of("AUDIO"));
+        var metadata=Map.of(EXECUTION,GLNodeValue.of(2.),MARKER,GLNodeValue.of(true),MAXIMUM,GLNodeValue.of("16"),MERGE,GLNodeValue.of("mean"),"easyknack.title",GLNodeValue.of("Instance Group"),"easyknack.category",GLNodeValue.of(NodeCategory.ROUTING.name()),"easyknack.kind",GLNodeValue.of("AUDIO"));
         return new GLNodeGraphAsset(id,1,GLNodeGraphAssetKind.COMPOSITE,graph.snapshot(),new GLNodeEditorViewState(Map.of(context.id(),new GLNodeViewState(180,100),harmonic.id(),new GLNodeViewState(450,100),frequency.id(),new GLNodeViewState(720,100),oscillator.id(),new GLNodeViewState(990,100),combine.id(),new GLNodeViewState(1260,100))),metadata,d);
     }
     record Expansion(List<GLGraphNode> nodes,List<GLGraphConnection> wires){}

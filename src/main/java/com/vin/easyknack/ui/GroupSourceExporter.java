@@ -62,7 +62,8 @@ final class GroupSourceExporter {
         var inputs=new ArrayList<Port>();var outputs=new ArrayList<Port>();
         var groupChoices=GroupChoices.choices(asset,registry);
         var coupled=ExportCoupledEditors.parameters(asset,instance,registry);
-        for(var mapping:descriptor.portMappings()){
+        for(var originalMapping:descriptor.portMappings()){
+            var mapping=GroupVectorEditors.withDefaultEditor(originalMapping,asset,registry);
             if(GroupInputs.editorOnly(mapping))continue;
             var signal=Arrays.stream(SignalCategory.values()).filter(v->v.valueTypeId().equals(mapping.publicPort().valueTypeId())).findFirst().orElse(SignalCategory.VALUE);
             boolean input=mapping.publicPort().direction()==GLPortDirection.INPUT;
@@ -313,8 +314,10 @@ final class GroupSourceExporter {
     }
     private static String javaSource(String name,String processor,GLNodeGraphAsset asset,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,List<ExportCoupledEditors.Parameter> coupled,String monitorPath,boolean experimental,Map<String,Set<String>> dependencies,boolean sampleFeedback,boolean triggerFeedback){
         String kind=new NodeState(asset.metadata()).text("easyknack.kind","AUDIO");
-        var category=Arrays.stream(NodeCategory.choices()).filter(c->c.matches(new NodeState(asset.metadata()).text("easyknack.category",""))).findFirst().orElse(NodeCategory.EFFECT);
-        var s=new StringBuilder("package com.vin.easyknack.nodes;\n@RegisterNode(id=\"easyknack.baked.").append(processor.replace("_", "")).append("\",title=").append(quote(groupTitle(asset))).append(",category=NodeCategory.").append(category.name()).append(",kind=NodeKind.").append(NodeKind.valueOf(kind).name()).append(",experimental=").append(experimental).append(")\npublic final class ").append(name).append(" extends BasicNode {\n");
+        String category=NodeCategory.catalogPath(new NodeState(asset.metadata()).text("easyknack.category","ROUTING"));
+        var builtIn=Arrays.stream(NodeCategory.choices()).filter(c->c.matches(category)).findFirst();
+        var categorySource=builtIn.map(c->"category=NodeCategory."+c.name()).orElseGet(()->"categoryPath="+quote(category));
+        var s=new StringBuilder("package com.vin.easyknack.nodes;\n@RegisterNode(id=\"easyknack.baked.").append(processor.replace("_", "")).append("\",title=").append(quote(groupTitle(asset))).append(",").append(categorySource).append(",kind=NodeKind.").append(NodeKind.valueOf(kind).name()).append(",experimental=").append(experimental).append(")\npublic final class ").append(name).append(" extends BasicNode {\n");
         s.append("    public boolean supportsSampleFeedback(){return ").append(sampleFeedback).append(";}\n    public boolean supportsTriggerFeedback(){return ").append(triggerFeedback).append(";}\n");
         s.append("    public java.util.Map<String,java.util.Set<String>> currentInputDependencies(NodeState state){return ").append(dependenciesSource(dependencies)).append(";}\n");
         s.append("    private record Choice(String id,String label){public String toString(){return label;}}\n");

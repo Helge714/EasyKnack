@@ -126,7 +126,7 @@ final class WorkspaceController implements AutoCloseable {
             String id = UUID.randomUUID().toString();
             extractedGroupIds.add("easyknack.asset."+id);
             return new GLNodeWorkspace.CompositeExtraction("easyknack.asset." + id,
-                    "easyknack.composite." + id, "Audio Group " + ++compositeNumber, "Audio / Groups");
+                    "easyknack.composite." + id, "Audio Group " + ++compositeNumber, com.vin.easyknack.nodes.NodeCategory.ROUTING.path());
         });
         formulas=new FormulaRuntime(this::syncAudio);
         workspace.setCompositeEditorFactory(asset->FormulaGroups.isFormula(asset)?formulaEditors.computeIfAbsent(asset.id(),id->new FormulaEditorPanel(id,composites,history,formulas,this::syncAudio)):null);
@@ -462,7 +462,7 @@ final class WorkspaceController implements AutoCloseable {
             if(bakes!=null){var saved=bakes.saved(contents);if(!saved.isEmpty())metadata.put(GroupBakes.SAVED,com.vingame.glswing.node.model.GLNodeValue.of(saved));}
             if (asset.compositeDescriptor() != null) catalog.find(asset.compositeDescriptor().nodeTypeId()).ifPresent(entry -> {
                 metadata.put("easyknack.title", com.vingame.glswing.node.model.GLNodeValue.of(entry.displayName()));
-                metadata.put("easyknack.category", com.vingame.glswing.node.model.GLNodeValue.of(entry.category()));
+                metadata.put("easyknack.category", com.vingame.glswing.node.model.GLNodeValue.of(com.vin.easyknack.nodes.NodeCategory.stableId(entry.category())));
             });
             assets.put(asset.id(), new GLNodeGraphAsset(asset.id(), asset.version(), asset.kind(), contents,
                     state, metadata, asset.compositeDescriptor()));
@@ -504,7 +504,7 @@ final class WorkspaceController implements AutoCloseable {
                 types.register(descriptor.nodeType());
                 var metadata = new com.vin.easyknack.nodes.NodeState(asset.metadata());
                 catalog.register(new com.vingame.glswing.node.model.GLNodeCatalogEntry(descriptor.nodeType(),
-                        metadata.text("easyknack.title", "Audio Group"), com.vin.easyknack.nodes.NodeCategory.catalogPath(metadata.text("easyknack.category", "Audio / Groups")), Map.of(), "group"));
+                        metadata.text("easyknack.title", "Audio Group"), com.vin.easyknack.nodes.NodeCategory.catalogPath(metadata.text("easyknack.category", "ROUTING")), Map.of(), "group"));
             }
         }
         // Materialize the oscillator's one-time semantic migration before editors

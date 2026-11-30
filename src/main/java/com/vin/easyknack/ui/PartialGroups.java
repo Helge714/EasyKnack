@@ -18,7 +18,7 @@ final class PartialGroups {
         var graph=new GLNodeGraph();graph.edit("Partial group",e->{e.addNode(a);e.addNode(b);for(String p:List.of("frequency","amplitude","phase"))e.addConnection(wire(a.id(),p,b.id(),p));});
         var ports=List.of(new GLCompositePortMapping(GLNodePortDescriptor.output("out",SignalCategory.PARTIALS.valueTypeId()),new GLNodeEndpoint(b.id(),"partials")),new GLCompositePortMapping(GLNodePortDescriptor.input("partials",SignalCategory.PARTIALS.valueTypeId(),false,1),new GLNodeEndpoint(a.id(),"partials")));
         var d=new GLCompositeNodeDescriptor("easyknack.group."+id,id,1,ports);
-        var meta=Map.of(MARKER,GLNodeValue.of(true),"easyknack.title",GLNodeValue.of("Partial Group"),"easyknack.category",GLNodeValue.of(NodeCategory.SPECTRAL.path()),"easyknack.kind",GLNodeValue.of("PARTIALS"),GroupRouting.INSERT_IN,GLNodeValue.of("partials"),GroupRouting.INSERT_OUT,GLNodeValue.of("out"),GroupRouting.MUTE_IN,GLNodeValue.of("partials"),GroupRouting.MUTE_OUT,GLNodeValue.of("out"));
+        var meta=Map.of(MARKER,GLNodeValue.of(true),"easyknack.title",GLNodeValue.of("Partial Group"),"easyknack.category",GLNodeValue.of(NodeCategory.SPECTRAL.name()),"easyknack.kind",GLNodeValue.of("PARTIALS"),GroupRouting.INSERT_IN,GLNodeValue.of("partials"),GroupRouting.INSERT_OUT,GLNodeValue.of("out"),GroupRouting.MUTE_IN,GLNodeValue.of("partials"),GroupRouting.MUTE_OUT,GLNodeValue.of("out"));
         return new GLNodeGraphAsset(id,1,GLNodeGraphAssetKind.COMPOSITE,graph.snapshot(),new GLNodeEditorViewState(Map.of(a.id(),new GLNodeViewState(200,120),b.id(),new GLNodeViewState(600,120))),meta,d);
     }
     record Compiled(GLGraphNode node,Map<String,String> inputs,String output){}

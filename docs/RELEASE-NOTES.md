@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Initialize ordinary groups in Routing, persist stable category IDs, recognize legacy/localized category names and retain categories in source exports. Plugins can declare their own menu categories independently of node colors.
+- Inherit Vector editors for unconfigured legacy group ports and include their XYZ controls/units in generated plugins. Respect explicit None selections. Previously exported packages require re-export/reinstallation to update their Java definitions.
+
 - Keep plugin rows selectable with persistent selection, keyboard navigation and compact, equally sized actions. Place the Plugins menu between Settings and Help.
 - Show plugin installation/build activity in a temporary list row with a cancellable compiler process tree. Cancellation preserves installed sources; the final publication step completes atomically with respect to cancellation.
 

@@ -70,7 +70,7 @@ public final class NodeRegistry {
             defaultContracts.put(id, signature(layout, mute, insertion, exclusion));
             var descriptor = register(id, layout, mute, insertion, exclusion, definition);
             if(definition.isListedInCatalog()) catalog.register(new GLNodeCatalogEntry(descriptor, definition.title(),
-                    definition.registration().category().path(), definition.defaults(), "audio"));
+                    definition.categoryPath(), definition.defaults(), "audio"));
         }
     }
     public GLNodePropertySchemaRegistry schemas() { return schemas; }
@@ -92,7 +92,7 @@ public final class NodeRegistry {
             for(var definition:DEFINITIONS.values()){
                 var state=new NodeState(definition.defaults());var id=definition.registration().id();
                 var type=register(id,definition.layout(state),routing(definition,state),insertion(definition,state),definition.exclusionInput(state),definition);
-                if(catalog.find(id).isPresent())catalog.replace(new GLNodeCatalogEntry(type,definition.title(),definition.registration().category().path(),definition.defaults(),"audio"));
+                if(catalog.find(id).isPresent())catalog.replace(new GLNodeCatalogEntry(type,definition.title(),definition.categoryPath(),definition.defaults(),"audio"));
             }
             for(var model:models)normalize(model);
         }finally{refreshingLanguage=false;}

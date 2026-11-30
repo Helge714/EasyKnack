@@ -61,6 +61,12 @@ public abstract class BasicNode {
         if (registration == null) throw new IllegalStateException(com.vin.easyknack.i18n.AppText.literal("Missing @RegisterNode: ") + getClass());
         return registration;
     }
+    public String categoryPath(){
+        String custom=registration().categoryPath().strip();
+        if(custom.isEmpty())return registration().category().path();
+        if(java.util.Arrays.stream(custom.split("/",-1)).anyMatch(String::isBlank))throw new IllegalArgumentException("Invalid node category: "+custom);
+        return NodeCategory.catalogPath(custom);
+    }
     public String textPrefix(){return registration().id();}
     public final NodeBuilder layout(NodeState state) {
         state=normalizeState(state);NodeBuilder builder = new NodeBuilder(); define(builder, state); builder.applyInteractionPolicy(manualControlPorts()); builder.applyFormats(state); MidiDriverSettingsEditor.addSettings(builder,state); builder.applyRates(state); builder.translate(textPrefix()); builder.validate(state); return builder;

@@ -16,7 +16,7 @@ final class GroupKinds {
         var kind=asset.compositeDescriptor().portMappings().stream()
             .filter(p->p.publicPort().direction()==GLPortDirection.OUTPUT)
             .map(p->NodeKind.fromPort(p.publicPort().valueTypeId())).findFirst().orElse(NodeKind.VALUE);
-        var metadata=new HashMap<>(asset.metadata());metadata.put("easyknack.kind",GLNodeValue.of(kind.name()));
+        var metadata=new HashMap<>(asset.metadata());metadata.put("easyknack.kind",GLNodeValue.of(kind.name()));metadata.putIfAbsent("easyknack.category",GLNodeValue.of("ROUTING"));
         return new GLNodeGraphAsset(asset.id(),asset.version(),asset.kind(),asset.graph(),asset.viewState(),metadata,asset.compositeDescriptor());
     }
 }
