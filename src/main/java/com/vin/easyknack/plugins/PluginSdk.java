@@ -66,6 +66,7 @@ public final class PluginSdk {
         try (var zip = new ZipInputStream(input)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
+                if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Plugin unpacking cancelled");
                 String name = entry.getName();
                 if (++entries > 4096 || name.contains("\\") || name.contains(":") || name.startsWith("/")
                         || Arrays.stream(name.split("/")).anyMatch(p -> p.equals("..") || p.endsWith(".") || p.endsWith(" ")))
@@ -78,6 +79,7 @@ public final class PluginSdk {
                 try (var out = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)) {
                     byte[] buffer = new byte[16384]; int n;
                     while ((n = zip.read(buffer)) != -1) {
+                        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Plugin unpacking cancelled");
                         total += n; if (total > 64L * 1024 * 1024) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Plugin archive exceeds 64 MiB"));
                         out.write(buffer, 0, n);
                     }

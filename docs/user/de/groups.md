@@ -43,6 +43,8 @@ Um die Oberfläche einer exportierten Gruppe zu aktualisieren, exportiere die Gr
 <a id="aktuellen-graphen-anordnen"></a>
 <a id="gruppen-im-dokument-verwalten"></a>
 
+Klicke eine Pluginzeile an, um sie auszuwählen; Hoch/Runter wechselt die Auswahl. Checkbox und Papierkorb lassen sich unabhängig davon bedienen. Installation und Neubau erscheinen als temporäre Zeile mit der aktuellen Phase und animiertem Hintergrund. Ihr Stopbutton bricht den Bau ab und erhält die bisher installierten Pluginquellen. Hat die abschließende Übernahme bereits begonnen, wird dieser kurze Schritt noch vollständig abgeschlossen.
+
 ### Fehlende Plugins und Versionswarnungen
 
 Dokumente speichern IDs und Versionen der verwendeten Plugins, ohne deren Code einzubetten. Beim Öffnen erscheint eine Warnung, wenn ein Plugin fehlt oder eine andere Version geladen ist. **Dennoch öffnen** erhält fehlende Nodes mit Einstellungen und Verbindungen als Platzhalter; sie können erst mit verfügbarem Plugin wieder Audio verarbeiten. Ältere Dateien können möglicherweise nur den unbekannten Nodetyp nennen. Speichere beim Prüfen inkompatibler Dokumente eine Kopie. Verschiedene Pluginversionen werden nicht automatisch als kompatibel angesehen.

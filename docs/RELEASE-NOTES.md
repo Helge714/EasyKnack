@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Keep plugin rows selectable with persistent selection, keyboard navigation and compact, equally sized actions. Place the Plugins menu between Settings and Help.
+- Show plugin installation/build activity in a temporary list row with a cancellable compiler process tree. Cancellation preserves installed sources; the final publication step completes atomically with respect to cancellation.
+
 - Consolidate plugin installation, rebuilding and compiler configuration in Settings; manage each plugin with an enable checkbox and confirmed deletion. Settings prioritize Audio/MIDI and place Plugins last.
 - Save used plugin identities, versions and port contracts. Warn before opening documents with missing plugins, different plugin versions or incompatible product versions; retain missing nodes and wiring as non-executable placeholders. Older documents can identify unknown types but lack plugin names/versions.
 

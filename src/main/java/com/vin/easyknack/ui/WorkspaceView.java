@@ -172,7 +172,6 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Nodes"), nodes);
         GLPopupMenu plugins=new GLPopupMenu();
         plugins.addItem(AppText.text("plugins.manage"),event->SettingsDialog.show(this,"plugins"));
-        menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Plugins"),plugins);
 
         GLPopupMenu audio = new GLPopupMenu();
         var startAudio=audio.addItem(com.vin.easyknack.i18n.AppText.literal("Start"), event -> controller.startAudio());
@@ -203,6 +202,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Ansicht"), view);
 
         var settings=new GLPopupMenu();settings.addItem(AppText.text("settings.preferences"),e->SettingsDialog.show(this)).setShortcutAction(KeyboardShortcuts.SETTINGS);settings.addItem(AppText.text("document.settings"),e->DocumentSettings.show(this,controller));menuBar.addMenu(AppText.text("settings"),settings);
+        menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Plugins"),plugins);
         menuBar.addMenu(AppText.text("help"), HelpMenu.create(this));
         addGL(workspace);
         addGL(analysisFocus);

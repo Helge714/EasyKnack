@@ -17,6 +17,16 @@ public final class PluginManager {
     public record Build(Path directory, List<BasicNode> definitions, Map<String,String> sources, boolean cached) {
         public Path host() { return directory.resolve(com.vin.easyknack.NativePlatform.current().hostExecutable()); }
     }
+    /** Cancellation is accepted until publication starts; installed files are never interrupted halfway. */
+    public static final class BuildControl {
+        private Thread worker;private boolean cancelled,committing;
+        public synchronized boolean cancel(){if(committing)return false;cancelled=true;if(worker!=null)worker.interrupt();return true;}
+        public synchronized boolean isCancelled(){return cancelled;}
+        synchronized void attach(){check();worker=Thread.currentThread();}
+        synchronized void check(){if(cancelled||Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();}
+        synchronized void beginCommit(){check();committing=true;}
+        synchronized void detach(){worker=null;committing=true;}
+    }
     public record Installation(Build build, boolean restartRequired) { }
     private static final PluginManager DEFAULT = new PluginManager(Path.of(System.getProperty("easyknack.plugins",
             Path.of(System.getProperty("user.home"), ".easyknack", "plugins").toString())));
@@ -105,27 +115,32 @@ public final class PluginManager {
         }
         publishState(result); active = result; return result;
     }
-    public synchronized Installation install(Path archive, Consumer<String> progress) throws Exception {
-        progress.accept(com.vin.easyknack.i18n.AppText.literal("Unpacking and checking plugin"));
-        Files.createDirectories(home.resolve("work"));
-        var staging = Files.createTempDirectory(home.resolve("work"), "import-");
-        try (var input = Files.newInputStream(archive)) { PluginSdk.unpack(input, staging); }
-        var manifest = PluginManifest.read(staging);
-        var candidates = installed(readIfPresent(home.resolve("active.properties")));
-        candidates.put(manifest.id(), staging);
-        var result = build(candidates, progress);
-        // Working sources are separate from immutable cached classes/native artifacts.
-        Files.createDirectories(sourcesDirectory());
-        var destination = sourcesDirectory().resolve(manifest.id());
-        if (Files.exists(destination)) publishDirectory(destination, home.resolve("work").resolve("previous-" + UUID.randomUUID()));
-        publishDirectory(staging, destination);
-        var disabled=disabled();disabled.remove(manifest.id());saveDisabled(disabled);
-        publishState(result);
-        return new Installation(result, requiresRestart(result));
+    public synchronized Installation install(Path archive, Consumer<String> progress) throws Exception {return install(archive,progress,new BuildControl());}
+    public synchronized Installation install(Path archive,Consumer<String> progress,BuildControl control)throws Exception{
+        Path staging=null;
+        try{
+            control.attach();var checked=checkedProgress(progress,control);
+            checked.accept(com.vin.easyknack.i18n.AppText.literal("Unpacking and checking plugin"));
+            Files.createDirectories(home.resolve("work"));staging=Files.createTempDirectory(home.resolve("work"),"import-");
+            try(var input=Files.newInputStream(archive)){PluginSdk.unpack(input,staging);}
+            control.check();var manifest=PluginManifest.read(staging);
+            var candidates=installed(readIfPresent(home.resolve("active.properties")));candidates.put(manifest.id(),staging);
+            var result=build(candidates,checked);control.beginCommit();
+            Files.createDirectories(sourcesDirectory());var destination=sourcesDirectory().resolve(manifest.id());
+            if(Files.exists(destination))publishDirectory(destination,home.resolve("work").resolve("previous-"+UUID.randomUUID()));
+            publishDirectory(staging,destination);staging=null;
+            var disabled=disabled();disabled.remove(manifest.id());saveDisabled(disabled);publishState(result);
+            return new Installation(result,requiresRestart(result));
+        }finally{
+            control.detach();
+            if(staging!=null&&Files.exists(staging))try(var paths=Files.walk(staging)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);}
+        }
     }
-    public synchronized Installation rebuild(Consumer<String> progress) throws Exception {
-        var result = build(installed(readIfPresent(home.resolve("active.properties"))), progress);
-        publishState(result); return new Installation(result, requiresRestart(result));
+    private static Consumer<String> checkedProgress(Consumer<String> progress,BuildControl control){return text->{control.check();progress.accept(text);};}
+    public synchronized Installation rebuild(Consumer<String> progress)throws Exception{return rebuild(progress,new BuildControl());}
+    public synchronized Installation rebuild(Consumer<String> progress,BuildControl control)throws Exception{
+        try{control.attach();var result=build(installed(readIfPresent(home.resolve("active.properties"))),checkedProgress(progress,control));control.beginCommit();publishState(result);return new Installation(result,requiresRestart(result));}
+        finally{control.detach();}
     }
     private boolean requiresRestart(Build next) {
         return active != null && active.sources().entrySet().stream().anyMatch(e -> !e.getValue().equals(next.sources().get(e.getKey())));
@@ -353,7 +368,7 @@ public final class PluginManager {
         registrations.forEach((id, type) -> s.append("if(id==\"").append(id).append("\")return std::make_unique<").append(type).append(">();\n"));
         Files.writeString(generated.resolve("GeneratedNodeRegistry.hpp"), s.append("throw std::runtime_error(\"Unknown processor: \"+id);}}\n").toString());
     }
-    private static void run(List<String> command, Path directory, Path log) throws Exception {
+    static void run(List<String> command, Path directory, Path log) throws Exception {
         run(command,directory,log,null,null);
     }
     private static void run(List<String> command, Path directory, Path log, Consumer<String> progress, String stage) throws Exception {
@@ -367,7 +382,12 @@ public final class PluginManager {
                 if(seconds>=300)throw new IOException(com.vin.easyknack.i18n.AppText.literal("Compiler timed out: ")+(stage==null?command.get(0):stage));
             }
             if (process.exitValue() != 0) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Compiler exited with ") + process.exitValue());
-        } finally { if (process.isAlive()) process.destroyForcibly(); }
+        } finally {
+            if(process.isAlive()){
+                process.descendants().forEach(ProcessHandle::destroyForcibly);process.destroyForcibly();
+                try{process.waitFor(5,TimeUnit.SECONDS);}catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
+            }
+        }
     }
     private static List<Path> files(Path root) throws IOException {
         if (!Files.isDirectory(root)) return List.of();

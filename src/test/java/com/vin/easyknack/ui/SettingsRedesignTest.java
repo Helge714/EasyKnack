@@ -33,6 +33,8 @@ class SettingsRedesignTest {
                 }
                 assertEquals(List.of("general","audio-midi","appearance","shortcuts","plugins"),ids);
 
+                var menu=((com.vingame.glswing.ui.GLMenuBar)field(view,"menuBar")).getItems().stream().map(com.vingame.glswing.ui.GLMenuBarItem::getText).toList();
+                int settings=menu.indexOf(AppText.text("settings"));assertTrue(settings>=0);assertEquals(AppText.literal("Plugins"),menu.get(settings+1));assertEquals(AppText.text("help"),menu.get(settings+2));
                 assertEquals("general",panel.pages.selectedPage());
                 if(Boolean.getBoolean("glswing.test.gl")){
                     panel.setGLTheme(before.theme());

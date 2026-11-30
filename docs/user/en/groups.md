@@ -43,6 +43,8 @@ To update an exported group interface, export the group again and install the ne
 <a id="arrange-the-current-graph"></a>
 <a id="manage-document-groups"></a>
 
+Click a plugin row to select it; Up/Down moves the selection. The checkbox and trash icon operate independently. Installation and rebuilding show a temporary row with the current stage and an animated background. Its Stop button cancels the build and leaves installed plugin sources unchanged. Once final publication has started, that short step completes before returning.
+
 ### Missing plugins and version warnings
 
 Documents save the IDs and versions of used plugins, without embedding their code. Opening warns if a plugin is missing or has a different version. **Open anyway** retains missing nodes as placeholders with their settings and connections; they cannot process audio until the plugin is available again. Older files may only identify an unknown node type. Save a copy when inspecting an incompatible document. Different plugin versions are not assumed compatible.

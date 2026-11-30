@@ -34,6 +34,7 @@ final class DocumentActions implements AutoCloseable {
     private boolean initialViewCheckpointScheduled;
     private Path path;
     private boolean busy, closed;
+    private com.vin.easyknack.plugins.PluginManager.BuildControl pluginBuild;
     private long examplesGeneration;
     private final ExecutorService examplesWorker=Executors.newSingleThreadExecutor(r->{
         var thread=new Thread(r,"EasyKnack examples");thread.setDaemon(true);thread.setPriority(Thread.MIN_PRIORITY);return thread;
@@ -340,19 +341,26 @@ final class DocumentActions implements AutoCloseable {
     void rebuildPlugins(GLParent dialogOwner,Runnable changed) { if(!busy&&!closed){busy=true;buildPlugin(null,dialogOwner,changed);} }
     private void buildPlugin(Path archive,GLParent dialogOwner,Runnable changed) {
         activity=com.vin.easyknack.i18n.AppText.literal("Preparing plugin installation");pluginActivity.accept(activity);updateTitle();
-        onUi(CompletableFuture.supplyAsync(()->{
-            try {
+        var control=new com.vin.easyknack.plugins.PluginManager.BuildControl();pluginBuild=control;
+        var panel=dialogOwner instanceof PluginSettingsPanel p?p:null;
+        if(panel!=null)panel.beginInstallation(archive==null?AppText.literal("Rebuild plugins"):archive.getFileName().toString(),control::cancel);
+        var future=new CompletableFuture<com.vin.easyknack.plugins.PluginManager.Installation>();
+        var worker=new Thread(()->{
+            try{
                 var manager=com.vin.easyknack.plugins.PluginManager.current();
-                java.util.function.Consumer<String> progress=text->EventQueue.invokeLater(()->{if(!closed){activity=text;pluginActivity.accept(text);updateTitle();}});
-                return archive==null?manager.rebuild(progress):manager.install(archive,progress);
-            }catch(Exception e){throw new CompletionException(e);}
-        }),(installation,failure)->{
-            busy=false;activity="";pluginActivity.accept("");updateTitle();
+                java.util.function.Consumer<String> progress=text->EventQueue.invokeLater(()->{if(!closed&&pluginBuild==control){activity=text;pluginActivity.accept(text);updateTitle();if(panel!=null)panel.installationProgress(text);}});
+                future.complete(archive==null?manager.rebuild(progress,control):manager.install(archive,progress,control));
+            }catch(Exception failure){future.completeExceptionally(failure);}
+        },"EasyKnack plugin installation");worker.setDaemon(true);
+        onUi(future,(installation,failure)->{
+            pluginBuild=null;busy=false;activity="";pluginActivity.accept("");updateTitle();
+            if(panel!=null)panel.finishInstallation(control.isCancelled()?AppText.text("plugins.installCancelled"):failure==null?"":failure.getMessage());
+            if(control.isCancelled())return;
             if(failure!=null){error(GLDocumentOperation.OPEN,archive,failure);return;}
             if(!installation.restartRequired())controller.pluginsInstalled(installation.build());
             changed.run();
-            notice(dialogOwner,installation.restartRequired()?com.vin.easyknack.i18n.AppText.literal("Plugin built. Restart EasyKnack to activate the updated nodes."):com.vin.easyknack.i18n.AppText.literal("Plugin installed. Its nodes are available in the Add menu."));
-        });
+            notice(panel!=null&&panel.isClosed()?owner:dialogOwner,installation.restartRequired()?com.vin.easyknack.i18n.AppText.literal("Plugin built. Restart EasyKnack to activate the updated nodes."):com.vin.easyknack.i18n.AppText.literal("Plugin installed. Its nodes are available in the Add menu."));
+        });worker.start();
     }
     void configurePluginCompiler() {configurePluginCompiler(owner);}
     void configurePluginCompiler(GLParent dialogOwner) {
@@ -454,7 +462,7 @@ final class DocumentActions implements AutoCloseable {
     private <T> void onUi(CompletionStage<T> stage, BiConsumer<T, Throwable> action) {
         stage.whenComplete((value, failure) -> EventQueue.invokeLater(() -> { if (!closed) action.accept(value, failure); }));
     }
-    @Override public void close() { closed = true; examplesWorker.shutdownNow(); titleTimer.stop();recoveryTimer.stop(); dialogs.close(); files.close();
+    @Override public void close() { closed = true;if(pluginBuild!=null)pluginBuild.cancel(); examplesWorker.shutdownNow(); titleTimer.stop();recoveryTimer.stop(); dialogs.close(); files.close();
         recoveryWorker.submit(()->{try{recoveryStore.join().close();}catch(Exception e){e.printStackTrace();}});
         recoveryWorker.shutdown();try{recoveryWorker.awaitTermination(3,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();} }
 }
