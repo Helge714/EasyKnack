@@ -65,4 +65,18 @@ class MissingPluginsTest {
    for(var c:List.of(a,b)){var view=c.workspace().editor().getNodes().stream().filter(n->AudioNodeFactory.idOf(n).filter(doc.root().graph().nodes().get(0).id()::equals).isPresent()).findFirst().orElseThrow();assertInstanceOf(BasicNodeView.class,view);assertFalse(view.isMuted());assertTrue(c.workspace().editor().getConnections().stream().filter(w->w.getOutput().getNode()==view).findFirst().orElseThrow().isActive());assertEquals(doc.root().graph().connections(),c.snapshotDocument().root().graph().connections());}
   }catch(Exception e){throw new AssertionError(e);}finally{NodeRegistry.installPlugins(List.of());}});
  }
+ @Test void cancelledPanelDraftDoesNotAffectLivePluginAndSaveDoes()throws Exception{
+  var dir=pluginHome.resolve("sources/test_plugin");java.nio.file.Files.createDirectories(dir);java.nio.file.Files.writeString(dir.resolve("plugin.properties"),new com.vin.easyknack.plugins.PluginManifest("test_plugin","1",List.of(Source.class.getName())).text());
+  var manager=new com.vin.easyknack.plugins.PluginManager(pluginHome);var controller=new java.util.concurrent.atomic.AtomicReference<WorkspaceController>();var panel=new java.util.concurrent.atomic.AtomicReference<PluginSettingsPanel>();var save=new java.util.concurrent.atomic.AtomicReference<java.util.concurrent.CompletionStage<Boolean>>();
+  try{
+   SwingUtilities.invokeAndWait(()->{
+    manager.activate(new com.vin.easyknack.plugins.PluginManager.Build(pluginHome,List.of(new Source()),Map.of("test_plugin","cached"),true));var c=new WorkspaceController();controller.set(c);c.openDocument("Draft",document());
+    var cancelled=new PluginSettingsPanel(manager);cancelled.rows.get(0).enabled.doClick();cancelled.rows.get(0).delete.doClick();cancelled.close();
+    assertTrue(NodeRegistry.find("test.plugin.source").isPresent());assertTrue(c.workspace().editor().getNodes().stream().allMatch(n->n instanceof BasicNodeView));
+    var accepted=new PluginSettingsPanel(manager);panel.set(accepted);accepted.rows.get(0).enabled.doClick();assertTrue(NodeRegistry.find("test.plugin.source").isPresent());save.set(accepted.saveChanges());
+   });
+   assertTrue(save.get().toCompletableFuture().get(10,java.util.concurrent.TimeUnit.SECONDS));assertFalse(manager.entries().get(0).enabled());assertFalse(manager.entries().get(0).pendingDeletion());
+   SwingUtilities.invokeAndWait(()->assertTrue(NodeRegistry.find("test.plugin.source").isEmpty()));
+  }finally{SwingUtilities.invokeAndWait(()->{if(panel.get()!=null)panel.get().close();if(controller.get()!=null)controller.get().close();NodeRegistry.installPlugins(List.of());});}
+ }
 }

@@ -26,6 +26,7 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
     private final GLScrollPane scroll=new GLScrollPane(list);
     private final PluginManager manager;
     private boolean busy,closed,advancedExpanded;
+    private final Map<String,Boolean> enabledDraft=new HashMap<>(),deletionDraft=new HashMap<>();
     private String selectedId;
     Row installationRow;
     private java.util.function.BooleanSupplier cancelInstallation=()->false;
@@ -78,8 +79,8 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
             enabled.setVisible(!pending);delete.setIcon(pending?STOP:entry.pendingDeletion()?RESTORE:TRASH);
             delete.setToolTipText(AppText.text(pending?"plugins.cancelInstall":entry.pendingDeletion()?"plugins.undoDeletion":"plugins.delete"));delete.setName(AppText.text(pending?"plugins.cancelInstall":entry.pendingDeletion()?"plugins.undoDeletion":"plugins.delete")+": "+entry.name());
             for(var c:List.of(label,enabled,delete))addGL(c);
-            enabled.addActionListener(e->changeEnabled(entry,enabled.isSelected()));
-            delete.addActionListener(e->{if(pending){delete.setEnabled(false);boolean accepted=cancelInstallation.getAsBoolean();installationProgress(AppText.text(accepted?"plugins.cancelling":"plugins.finishing"));}else change(()->manager.markForDeletion(entry.id(),!entry.pendingDeletion()));});
+            enabled.addActionListener(e->{enabledDraft.put(entry.id(),enabled.isSelected());refresh();});
+            delete.addActionListener(e->{if(pending){delete.setEnabled(false);boolean accepted=cancelInstallation.getAsBoolean();installationProgress(AppText.text(accepted?"plugins.cancelling":"plugins.finishing"));}else {deletionDraft.put(entry.id(),!entry.pendingDeletion());refresh();}});
             styleActions();
         }
         private void styleActions(){
@@ -120,23 +121,24 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
 
     }
     void refresh(){if(closed)return;try{
-        list.removeAllGL();rows.clear();for(var entry:manager.entries()){var row=new Row(entry);rows.add(row);list.addGL(row);}
+        list.removeAllGL();rows.clear();for(var stored:manager.entries()){var entry=new PluginManager.Entry(stored.id(),stored.version(),stored.name(),enabledDraft.getOrDefault(stored.id(),stored.enabled()),deletionDraft.getOrDefault(stored.id(),stored.pendingDeletion()));var row=new Row(entry);rows.add(row);list.addGL(row);}
         if(selectedPlugin().isEmpty())selectedId=rows.isEmpty()?null:rows.get(0).entry.id();
         if(installationRow!=null)list.addGL(installationRow);updateListGeometry();
         rows.forEach(Row::selectionChanged);updateEnabled();repaintGL();
     }catch(Exception e){status.setText(e.getMessage());}}
     private void updateEnabled(){for(var row:rows){row.enabled.setEnabled(!busy&&!row.entry.pendingDeletion());row.delete.setEnabled(!busy);}install.setEnabled(!busy);advanced.setEnabled(!busy);rebuild.setEnabled(!busy);compiler.setEnabled(!busy);}
-    private interface Operation{void run()throws Exception;}
-    private void change(Operation action){if(busy)return;busy=true;updateEnabled();CompletableFuture.runAsync(()->{try{action.run();}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((v,e)->EventQueue.invokeLater(()->{if(closed)return;busy=false;refresh();status.setText(e==null?"":e.getCause().getMessage());}));}
-    private void changeEnabled(PluginManager.Entry entry,boolean enabled){
-        if(busy)return;busy=true;updateEnabled();WorkspaceController.rememberPluginContracts();
-        status.setText(enabled?AppText.text("plugins.activating"):"");
-        CompletableFuture.supplyAsync(()->{try{return manager.changeEnabled(entry.id(),enabled,p->EventQueue.invokeLater(()->{if(!closed)status.setText(p);}));}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}})
+    java.util.concurrent.CompletionStage<Boolean> saveChanges(){
+        if(busy||closed)return CompletableFuture.completedFuture(false);
+        if(enabledDraft.isEmpty()&&deletionDraft.isEmpty())return CompletableFuture.completedFuture(true);
+        busy=true;updateEnabled();WorkspaceController.rememberPluginContracts();var result=new CompletableFuture<Boolean>();
+        var enabled=Map.copyOf(enabledDraft);var deletions=Map.copyOf(deletionDraft);
+        CompletableFuture.supplyAsync(()->{try{return manager.saveSettings(enabled,deletions,p->EventQueue.invokeLater(()->{if(!closed)status.setText(p);}));}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}})
             .whenComplete((prepared,failure)->EventQueue.invokeLater(()->{
                 Throwable problem=failure;
-                try{if(problem==null){manager.applyEnabled(prepared);WorkspaceController.refreshPluginAvailability();}}catch(RuntimeException e){problem=e;}
-                finally{busy=false;if(!closed){refresh();status.setText(problem==null?"":problem.getCause()==null?problem.getMessage():problem.getCause().getMessage());}}
-            }));
+                try{if(problem==null){manager.applyEnabled(prepared);WorkspaceController.refreshPluginAvailability();enabledDraft.clear();deletionDraft.clear();}}
+                catch(RuntimeException e){problem=e;}
+                finally{busy=false;if(!closed){refresh();status.setText(problem==null?"":problem.getCause()==null?problem.getMessage():problem.getCause().getMessage());}result.complete(problem==null);}
+            }));return result;
     }
     protected void record(GLContext2D c){}
     protected void resized(float w,float h){

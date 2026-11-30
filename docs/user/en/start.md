@@ -48,10 +48,10 @@ and never changes the signal connections.
 
 ## Plugin removal and unavailable nodes
 
-In **Settings → Plugins**, the trash action marks a plugin for removal and greys its row. Use **Undo deletion** in the same row to keep it. Marks persist across restarts; **Save** in Settings finalizes them. Ordinary document Save and autosave do not remove plugins.
+In **Settings → Plugins**, the trash action marks a plugin for removal and greys its row. Use **Undo deletion** in the same row to keep it. Uncommitted marks are discarded with **Cancel**. **Save** in Settings commits and finalizes them. Ordinary document Save and autosave do not remove plugins.
 
 Plugins unused by every open document and its retained Undo/Redo history are removed immediately. For referenced plugins, confirm deletion to keep their nodes and connections as locked, muted error placeholders. Cancel returns to Plugins so you can undo those marks; unused plugins have already been removed.
 
 The same placeholders appear when opening a document with missing plugins. Their outputs are ignored; downstream inputs use their unconnected behavior. Values, connections and the original mute state remain saved. Reinstall the matching plugin to restore its nodes. Older documents without dependency metadata can show only the missing node type, rather than a plugin name.
 
-Enable and disable take effect immediately in all open workspaces. Disabling keeps the plugin installed, hides its Add-menu entries and turns its nodes into the same locked, muted placeholders. Enable restores them; previously loaded code is reused. A plugin excluded at startup may need a build or cache load first, whose progress appears in the list. The collapsible **Advanced** section below the plugin list contains source rebuild and C++ compiler configuration; neither is needed for routine activation.
+Enable and disable are staged in the dialog; **Cancel** discards them. **Save** applies them without restart in all open workspaces. Disabling keeps the plugin installed, hides its Add-menu entries and turns its nodes into the same locked, muted placeholders. Enable restores them; previously loaded code is reused. A plugin excluded at startup may need a build or cache load first, whose progress appears in the list. The collapsible **Advanced** section below the plugin list contains source rebuild and C++ compiler configuration; neither is needed for routine activation.

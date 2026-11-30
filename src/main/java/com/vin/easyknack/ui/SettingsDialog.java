@@ -107,7 +107,7 @@ final class SettingsDialog {
         private void save(){
             if(pluginSettings.isBusy()){message.setText(AppText.text("plugins.wait"));return;}
             save.setEnabled(false);cancel.setEnabled(false);
-            owner.finishPluginDeletions(this,()->{pages.selectPage("plugins");pluginSettings.refresh();}).whenComplete((accepted,failure)->java.awt.EventQueue.invokeLater(()->{
+            pluginSettings.saveChanges().thenCompose(saved->Boolean.TRUE.equals(saved)?owner.finishPluginDeletions(this,()->{pages.selectPage("plugins");pluginSettings.refresh();}):java.util.concurrent.CompletableFuture.completedFuture(false)).whenComplete((accepted,failure)->java.awt.EventQueue.invokeLater(()->{
                 if(disposed)return;save.setEnabled(true);cancel.setEnabled(true);
                 if(failure!=null){message.setText(failure.getMessage());return;}
                 if(Boolean.TRUE.equals(accepted))persistSettings();else {pages.selectPage("plugins");pluginSettings.refresh();}

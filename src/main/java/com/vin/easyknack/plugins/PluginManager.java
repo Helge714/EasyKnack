@@ -73,6 +73,19 @@ public final class PluginManager {
         if(enabled)ids.remove(id);else ids.add(id);saveDisabled(ids);inactive=Set.copyOf(ids);return prepared;
     }
     public synchronized void applyEnabled(Build prepared){if(prepared!=null)activate(prepared);else publishDefinitions();}
+    /** Commit a settings draft. A failed preparation leaves activation preferences unchanged. */
+    public synchronized Build saveSettings(Map<String,Boolean> enabled,Map<String,Boolean> deletions,Consumer<String> progress)throws Exception{
+        var ids=disabled();for(var e:enabled.entrySet()){installedSource(e.getKey());if(e.getValue())ids.remove(e.getKey());else ids.add(e.getKey());}
+        var pending=pendingDeletions();for(var e:deletions.entrySet()){installedSource(e.getKey());if(e.getValue())pending.add(e.getKey());else pending.remove(e.getKey());}
+        var candidates=new TreeMap<String,Path>();boolean needsBuild=false;
+        for(var entry:entries())if(!ids.contains(entry.id())){
+            boolean loaded=active!=null&&active.sources().containsKey(entry.id())&&!retired.contains(entry.id());
+            candidates.put(entry.id(),loaded?active.directory().resolve("sources").resolve(entry.id()):installedSource(entry.id()));needsBuild|=!loaded&&Boolean.TRUE.equals(enabled.get(entry.id()));
+        }
+        Build prepared=needsBuild?build(candidates,progress):null;
+        if(prepared!=null)publishState(prepared);
+        savePending(pending);saveDisabled(ids);inactive=Set.copyOf(ids);return prepared;
+    }
 
     public List<Entry> entries()throws IOException{
         if(!Files.isDirectory(sourcesDirectory()))return List.of();
@@ -101,7 +114,7 @@ public final class PluginManager {
     public synchronized void remove(String id)throws IOException{
         var source=installedSource(id);Files.createDirectories(home.resolve("work"));var removed=home.resolve("work").resolve("removed-"+UUID.randomUUID());Files.move(source,removed);
         try(var paths=Files.walk(removed)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}
-        var ids=disabled();ids.remove(id);saveDisabled(ids);var pending=pendingDeletions();pending.remove(id);savePending(pending);
+        var ids=disabled();ids.remove(id);saveDisabled(ids);inactive=Set.copyOf(ids);var pending=pendingDeletions();pending.remove(id);savePending(pending);
     }
     public com.vin.easyknack.formula.FormulaNativeCompiler formulaCompiler()throws IOException {
         return new com.vin.easyknack.formula.FormulaNativeCompiler(Path.of(compiler(readIfPresent(home.resolve("toolchain.properties")))),home.resolve("formula-cache"));

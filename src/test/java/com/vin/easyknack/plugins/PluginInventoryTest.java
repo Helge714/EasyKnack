@@ -28,4 +28,9 @@ class PluginInventoryTest {
         reloaded.markForDeletion("test_plugin",false);assertFalse(m.entries().get(0).pendingDeletion());
         reloaded.markForDeletion("test_plugin",true);reloaded.remove("test_plugin");assertTrue(m.pendingDeletions().isEmpty());
     }
+    @Test void failedSettingsPreparationDoesNotPersistFlags()throws Exception{
+        var m=manager();m.setEnabled("test_plugin",false);
+        assertThrows(Exception.class,()->m.saveSettings(Map.of("test_plugin",true),Map.of("test_plugin",true),p->{}));
+        assertFalse(m.entries().get(0).enabled());assertFalse(m.entries().get(0).pendingDeletion());
+    }
 }
