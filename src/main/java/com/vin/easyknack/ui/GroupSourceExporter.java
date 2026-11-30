@@ -134,7 +134,7 @@ final class GroupSourceExporter {
         var ratePlan=ratePlan(order,sources,inputIds,outputIds,outputs);
         var choices=new ArrayList<ChoiceParameter>();
         for(var choice:groupChoices)choices.add(new ChoiceParameter(choice.id(),choice.label(),inputs.stream().filter(p->GroupInputs.choice(p.mapping)&&GroupInputs.property(p.mapping).equals(choice.id())).map(Port::id).findFirst().orElse(new PropertyId("choice_"+choices.size())),GroupChoices.copy(choice.editor(),GroupChoices.selection(asset,choice,instance.properties().getOrDefault(choice.id(),choice.editor().defaultValue())))));
-        var dynamic=choiceTokens(root,registry,instance,choices,graph,order,sources,inputIds);
+        var dynamic=choiceTokens(root,registry,instance,choices,graph,order,sources,inputIds,!coupled.isEmpty());
         coupled=ExportCoupledEditors.bind(coupled,instance,prepared.registry(),prepared.registry().findComposite(instance.typeId()).orElseThrow(),result,order,dynamic);
         boolean experimental=ExperimentalFeatures.requiresOptIn(instance.typeId(),registry.assets());
         var dependencies=feedbackDependencies(graph,inputs,outputs,inputIds,outputIds,validationTypes);
@@ -243,7 +243,7 @@ final class GroupSourceExporter {
         for(var id:dynamic.values().stream().flatMap(m->m.values().stream()).distinct().toList())expression=expression.replace("__"+id+"__","\" + ("+new String(Base64.getUrlDecoder().decode(id),StandardCharsets.UTF_8)+") + \"");
         return expression;
     }
-    private static Map<GLNodeId,Map<Integer,String>> choiceTokens(GLNodeGraphAsset root,GLCompositeGraphRegistry registry,GLGraphNode instance,List<ChoiceParameter> choices,GLNodeGraphSnapshot graph,List<GLGraphNode> order,Map<GLNodeEndpoint,GLNodeEndpoint> sources,List<GLNodeId> external){
+    private static Map<GLNodeId,Map<Integer,String>> choiceTokens(GLNodeGraphAsset root,GLCompositeGraphRegistry registry,GLGraphNode instance,List<ChoiceParameter> choices,GLNodeGraphSnapshot graph,List<GLGraphNode> order,Map<GLNodeEndpoint,GLNodeEndpoint> sources,List<GLNodeId> external,boolean stableAddresses){
         var result=new HashMap<GLNodeId,Map<Integer,String>>();var indices=new HashMap<GLNodeId,Integer>();
         for(int i=0;i<external.size();i++)indices.put(external.get(i),i);for(int i=0;i<order.size();i++)indices.put(order.get(i).id(),external.size()+i);
         for(var choice:choices){
@@ -258,6 +258,7 @@ final class GroupSourceExporter {
             var encoded=new LinkedHashMap<GLNodeId,String[]>();variants.put(option.id(),encoded);
             for(var node:order){
                 var def=NodeRegistry.require(node.typeId());var changed=variant.findNode(node.id()).orElseThrow();
+                if(stableAddresses&&!com.vin.easyknack.compiler.CompiledParameterTargets.read(node).equals(com.vin.easyknack.compiler.CompiledParameterTargets.read(changed)))throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Choice changes parameter layout: ")+choice.property);
                 java.util.function.ToIntFunction<PropertyId> input=k->reference(sources.get(new GLNodeEndpoint(node.id(),k.value())),order,indices,external);
                 var before=choicePayload(def,node,input);var after=choicePayload(def,changed,input);
                 if(before.length!=after.length)throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Choice changes parameter layout: ")+choice.property);

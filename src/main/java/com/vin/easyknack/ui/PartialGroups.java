@@ -49,7 +49,8 @@ final class PartialGroups {
         var indices=new HashMap<GLNodeId,Integer>();for(int i=0;i<order.size();i++)indices.put(order.get(i).id(),i);
         var wires=new HashMap<GLNodeEndpoint,GLNodeEndpoint>();source.connections().forEach(w->wires.put(w.input(),w.output()));
         var program=new StringBuilder("PAR1 ").append(order.size());
-        for(var n:order){var def=NodeRegistry.require(n.typeId());if(!supports(def))throw new IllegalArgumentException(def.title()+" is not supported inside Partial Group");
+        var parameterStarts=new HashMap<GLNodeId,Integer>();
+        for(var n:order){parameterStarts.put(n.id(),program.toString().split(" ").length+2);var def=NodeRegistry.require(n.typeId());if(!supports(def))throw new IllegalArgumentException(def.title()+" is not supported inside Partial Group");
             if(def instanceof FormulaNode&&(new NodeState(n.properties()).number("bufferInputs",0)!=0||new NodeState(n.properties()).number("triggerInputs",0)!=0||new NodeState(n.properties()).number("triggerOutputs",0)!=0))throw new IllegalArgumentException("Partial formulas accept numeric inputs only");
             program.append(' ').append(def.processor().id()).append(" !").append(NativeContractGenerator.fingerprint(def)).append(' ').append(def.encode(new NodeState(n.properties()),p->{
                 if(def instanceof PartialContextNode)return -1;var upstream=wires.get(new GLNodeEndpoint(n.id(),p.value()));if(upstream==null)return -1;
@@ -60,6 +61,7 @@ final class PartialGroups {
         }
         var names=new LinkedHashMap<String,String>();names.put(resources.get(0).publicPort().id(),"partials");for(int i=0;i<inputs.size();i++)names.put(inputs.get(i).publicPort().id(),PartialGraphNode.external(i).value());
         var values=new HashMap<String,GLNodeValue>();values.put("program",GLNodeValue.of(SpectralGraphNode.hex(program.toString())));values.put("inputs",GLNodeValue.of(inputs.size()));
+        values.put(com.vin.easyknack.compiler.CompiledParameterTargets.PROPERTY,GLNodeValue.of(com.vin.easyknack.compiler.CompiledParameterTargets.collect(order,flat,parameterStarts,instance.id())));
         for(String key:List.of(GLNodeState.MUTED,GLNodeState.HIDDEN))if(instance.properties().containsKey(key))values.put(key,instance.properties().get(key));
         return new Compiled(new GLGraphNode(instance.id(),new PartialGraphNode().registration().id(),values),names,outputs.get(0).publicPort().id());
     }

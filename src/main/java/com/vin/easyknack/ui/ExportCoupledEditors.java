@@ -38,7 +38,7 @@ final class ExportCoupledEditors {
     }
     static List<Parameter> bind(List<Parameter> parameters,GLGraphNode instance,GLCompositeGraphRegistry groups,
             GLCompositeNodeDescriptor descriptor,GLCompositeFlattenResult flat,List<GLGraphNode> order,Map<GLNodeId,Map<Integer,String>> dynamic){
-        var result=new ArrayList<Parameter>();
+        var result=new ArrayList<Parameter>();var patched=new HashSet<String>();
         for(var parameter:parameters){
             if(parameter.editor() instanceof Editor.Trigger){
                 var targets=new LinkedHashSet<String>();var leaves=new ArrayList<Leaf>();
@@ -64,7 +64,8 @@ final class ExportCoupledEditors {
             var leaves=new ArrayList<Leaf>();propertyLeaves(groups,descriptor,parameter.property(),List.of(instance.id()),leaves,new HashSet<>());
             if(leaves.isEmpty())throw new IllegalArgumentException(AppText.format("group.editor.exportNoTargets",parameter.label()));
             for(var leaf:leaves){
-                var node=order.stream().filter(n->matches(flat.origins().get(n.id()),leaf)).findFirst().orElseThrow(()->new IllegalArgumentException(AppText.format("group.editor.exportDomain",parameter.label())));
+                var node=order.stream().filter(n->matches(flat.origins().get(n.id()),leaf)).findFirst().orElse(null);
+                if(node==null){bindCompiled(parameter,leaf,flat,order,dynamic,patched);continue;}
                 var definition=NodeRegistry.require(node.typeId());var state=new NodeState(node.properties());var key=new PropertyId(leaf.property());
                 if(parameter.editor() instanceof VectorEditor){
                     var target=definition.processor().contract();var fields=target.vectorFields(key);
@@ -90,6 +91,30 @@ final class ExportCoupledEditors {
             result.add(parameter);
         }
         return List.copyOf(result);
+    }
+    private static void bindCompiled(Parameter parameter,Leaf leaf,GLCompositeFlattenResult flat,List<GLGraphNode> order,Map<GLNodeId,Map<Integer,String>> dynamic,Set<String> patched){
+        int axes=parameter.editor() instanceof VectorEditor?3:1;
+        for(int axis=0;axis<axes;axis++){
+            boolean found=false;
+            for(var node:order){
+                var origin=flat.origins().get(node.id());
+                if(origin==null||leaf.path().size()<origin.instances().size()||!leaf.path().subList(0,origin.instances().size()).equals(origin.instances().stream().map(v->v.nodeId()).toList()))continue;
+                var parts=new ArrayList<String>();leaf.path().subList(origin.instances().size(),leaf.path().size()).forEach(id->parts.add(id.toString()));parts.add(leaf.node().toString());
+                if(parts.isEmpty()||!parts.get(0).equals(origin.sourceNodeId().toString()))continue;parts.remove(0);
+                String key=String.join("/",parts)+":"+leaf.property()+(axes==3?"#"+axis:"");
+                var paths=com.vin.easyknack.compiler.CompiledParameterTargets.read(node).getOrDefault(key,List.of());if(paths.isEmpty())continue;
+                var contract=NodeRegistry.require(node.typeId()).processor().contract();int token=contract.scalarTokenOffsets(NodeRegistry.require(node.typeId()),new NodeState(node.properties())).get(new PropertyId("program"));
+                var changes=dynamic.computeIfAbsent(node.id(),id->new HashMap<>());
+                String expression=changes.containsKey(token)?new String(Base64.getUrlDecoder().decode(changes.get(token)),StandardCharsets.UTF_8):"std::string(\""+new NodeState(node.properties()).text("program","")+"\")";
+                String value=axes==3?"p."+parameter.id().value()+"_"+"xyz".charAt(axis)+"_value":"parameterNumber(p."+parameter.id().value()+"_value)";
+                for(var path:paths){
+                    if(!patched.add(node.id()+":"+path))throw new IllegalArgumentException(AppText.format("group.editor.exportOverlap",parameter.label()));
+                    expression="replaceProgramToken("+expression+",{"+String.join(",",path.stream().map(Object::toString).toList())+"},"+value+")";
+                }
+                changes.put(token,Base64.getUrlEncoder().withoutPadding().encodeToString(expression.getBytes(StandardCharsets.UTF_8)));found=true;
+            }
+            if(!found)throw new IllegalArgumentException(AppText.format("group.editor.exportDomain",parameter.label()));
+        }
     }
     private static boolean matches(GLCompositeOrigin origin,Leaf leaf){
         return origin!=null&&origin.sourceNodeId().equals(leaf.node())&&origin.instances().stream().map(v->v.nodeId()).toList().equals(leaf.path());

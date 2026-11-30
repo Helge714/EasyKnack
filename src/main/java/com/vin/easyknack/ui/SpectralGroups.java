@@ -80,6 +80,7 @@ final class SpectralGroups {
             for(var p:ports)renamed.put(new GLNodeEndpoint(node.id(),p.publicPort().id()),p.publicPort().direction()==GLPortDirection.OUTPUT?compiled.outputs().get(p.publicPort().id()):compiled.inputs().getOrDefault(p.publicPort().id(),new GLNodeEndpoint(node.id(),inputs.contains(p)?SpectralGraphNode.external(inputs.indexOf(p)).value():"spectrum")));
             nodes.addAll(compiled.shared());extraWires.addAll(compiled.wires());
             var values=new HashMap<String,GLNodeValue>();values.put("program",GLNodeValue.of(compiled.program()));values.put("audioOutputs",GLNodeValue.of(compiled.audioOutputs()));values.put("spectrumOutputs",GLNodeValue.of(compiled.spectrumOutputs()));values.put("inputs",GLNodeValue.of(inputs.size()));
+            values.put(com.vin.easyknack.compiler.CompiledParameterTargets.PROPERTY,GLNodeValue.of(compiled.parameterTargets()));
             values.put(CompiledManualTargets.PROPERTY,GLNodeValue.of(compiled.manualTargets()));values.put("triggerSlots",GLNodeValue.of(java.util.stream.IntStream.range(0,inputs.size()).filter(i->GroupInputSettings.selectedRate(inputs.get(i))==ProcessingRate.EVENT||inputs.get(i).publicPort().valueTypeId().equals(SignalCategory.TRIGGER.valueTypeId())).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(","))));
             for(String key:List.of(GLNodeState.MUTED,GLNodeState.HIDDEN))if(node.properties().containsKey(key))values.put(key,node.properties().get(key));
             nodes.add(new GLGraphNode(node.id(),new SpectralGraphNode().registration().id(),values));
@@ -87,7 +88,7 @@ final class SpectralGroups {
         var wires=new ArrayList<>(graph.connections().stream().filter(w->(!renamed.containsKey(w.output())||renamed.get(w.output())!=null)&&(!renamed.containsKey(w.input())||renamed.get(w.input())!=null)).map(w->new GLGraphConnection(w.id(),renamed.getOrDefault(w.output(),w.output()),renamed.getOrDefault(w.input(),w.input()))).toList());wires.addAll(extraWires);
         return new GLCompositeFlattenResult(Optional.of(new GLNodeGraphSnapshot(graph.graphId(),graph.revision(),nodes,wires)),flat.origins(),flat.diagnostics());
     }
-    private record Program(String program,Map<String,GLNodeEndpoint> outputs,int audioOutputs,int spectrumOutputs,List<GLGraphNode> shared,List<GLGraphConnection> wires,Map<String,GLNodeEndpoint> inputs,Map<String,List<String>> manualTargets){}
+    private record Program(String program,Map<String,GLNodeEndpoint> outputs,int audioOutputs,int spectrumOutputs,List<GLGraphNode> shared,List<GLGraphConnection> wires,Map<String,GLNodeEndpoint> inputs,Map<String,List<String>> manualTargets,Map<String,List<List<Integer>>> parameterTargets){}
     private static Program program(GLGraphNode instance,GLCompositeGraphRegistry registry,GLCompositeExpansionLimits limits,List<GLCompositePortMapping> inputs,Set<String> connected,int flags){
         var graph=new GLNodeGraph();graph.edit("Compile bins",e->e.addNode(instance.withoutProperty(GLNodeState.MUTED).withoutProperty(GLNodeState.HIDDEN)));
         // A boundary sentinel exposes the actual group wiring during flattening; it is never a bin instruction.
@@ -117,7 +118,7 @@ final class SpectralGroups {
         }
         if(roots.isEmpty()){
             var out=new BinOutputNode();
-            return new Program(SpectralGraphNode.hex("BIN1 1 binoutput !"+NativeContractGenerator.fingerprint(out)+" "+out.encode(new NodeState(out.defaults()),p->-1)),Map.of(),0,1,List.of(),List.of(),Map.of(),Map.of());
+            return new Program(SpectralGraphNode.hex("BIN1 1 binoutput !"+NativeContractGenerator.fingerprint(out)+" "+out.encode(new NodeState(out.defaults()),p->-1)),Map.of(),0,1,List.of(),List.of(),Map.of(),Map.of(),Map.of());
         }
         var needed=new HashSet<GLNodeId>();for(var endpoint:roots.values())ancestors(endpoint.nodeId(),source,Set.of(),needed);
         var boundaries=source.nodes().stream().filter(n->needed.contains(n.id())&&(NodeRegistry.require(n.typeId()) instanceof InstanceCombineNode||NodeRegistry.require(n.typeId()) instanceof BinOutputNode)).map(GLGraphNode::id).collect(java.util.stream.Collectors.toSet());
@@ -160,14 +161,15 @@ final class SpectralGroups {
         }
         if(!combines.isEmpty()&&order.size()>64)throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("A spectral audio program supports up to 64 per-bin nodes"));
         var result=new StringBuilder(flags!=0?"BIN2 ":"BIN1 ").append(order.size());if(flags!=0)result.append(' ').append(flags);
-        for(var node:order){var def=NodeRegistry.require(node.typeId());if(def instanceof FormulaNode&&FormulaNode.oversampling(new NodeState(node.properties()))>1)throw new IllegalArgumentException("Oversampling applies to audio formulas, not spectral-bin formulas");if(def instanceof FormulaNode&&new NodeState(node.properties()).number("bufferInputs",0)!=0)throw new IllegalArgumentException("Spectral formulas accept numeric and trigger inputs, not file/delay buffers");if(!supports(def))throw new IllegalArgumentException(def.title()+" is not a stateless bin operation. Use nodes supporting independent spectral-bin evaluation.");
+        var parameterStarts=new HashMap<GLNodeId,Integer>();
+        for(var node:order){parameterStarts.put(node.id(),result.toString().split(" ").length+2);var def=NodeRegistry.require(node.typeId());if(def instanceof FormulaNode&&FormulaNode.oversampling(new NodeState(node.properties()))>1)throw new IllegalArgumentException("Oversampling applies to audio formulas, not spectral-bin formulas");if(def instanceof FormulaNode&&new NodeState(node.properties()).number("bufferInputs",0)!=0)throw new IllegalArgumentException("Spectral formulas accept numeric and trigger inputs, not file/delay buffers");if(!supports(def))throw new IllegalArgumentException(def.title()+" is not a stateless bin operation. Use nodes supporting independent spectral-bin evaluation.");
             result.append(' ').append(def.processor().id()).append(" !").append(NativeContractGenerator.fingerprint(def)).append(' ').append(def.encode(new NodeState(node.properties(),wires.containsKey(new GLNodeEndpoint(node.id(),"spectrum"))?Set.of(BinReadNode.SPECTRUM):Set.of()),port->{
                 var endpoint=wires.get(new GLNodeEndpoint(node.id(),port.value()));if(endpoint==null||def instanceof BinContextNode||def instanceof BinReadNode&&port.equals(BinReadNode.SPECTRUM))return -1;
                 var upstream=source.findNode(endpoint.nodeId()).orElseThrow();var layout=NodeRegistry.require(upstream.typeId()).layout(new NodeState(upstream.properties()));
                 var ports=layout.rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.OUTPUT).toList();int index=0;while(index<ports.size()&&!ports.get(index).id().equals(endpoint.portId()))index++;
                 if(index==ports.size())throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Missing spectral output ")+endpoint.portId()+" on "+upstream.typeId());return Math.addExact(indices.get(endpoint.nodeId()),Math.multiplyExact(256,index));
             }));
-        }return new Program(SpectralGraphNode.hex(result.toString()),outputNames,combines.size(),Math.max(1,spectra.size()),shared,sharedWires,sharedInputs,CompiledManualTargets.collect(order,flat,n->Integer.toString(indices.get(n.id()))));
+        }return new Program(SpectralGraphNode.hex(result.toString()),outputNames,combines.size(),Math.max(1,spectra.size()),shared,sharedWires,sharedInputs,CompiledManualTargets.collect(order,flat,n->Integer.toString(indices.get(n.id()))),com.vin.easyknack.compiler.CompiledParameterTargets.collect(order,flat,parameterStarts,instance.id()));
     }
     private static void ancestors(GLNodeId id,GLNodeGraphSnapshot graph,Set<GLNodeId> boundaries,Set<GLNodeId> result){
         if(!result.add(id)||boundaries.contains(id))return;

@@ -165,8 +165,10 @@ bug reports are preserved in [the October archive](docs/development/history/TODO
   parameter updates without invalidating compilation.
 - [x] Export coupled vector editors with explicit XYZ parameter contracts, unit
   selections, nested bindings and local Bake updates.
-- [ ] Extend coupled editor export to scalar targets inside separately compiled
-  Instance/Spectral/Partial domains. Retain explicit errors until represented.
+- [x] Address explicit scalar/vector parameters inside compiled Instance, Spectral
+  and Partial programs, including nested Instance programs; verify live/exported
+  native values and keep outer edits outside the Bake identity. Unsupported custom
+  mapped parameter contracts still fail explicitly.
 - [ ] Extend spectral-group boundaries and shared effects deliberately, with defined
   frame timing and resource ownership. Keep spectral execution a distinct domain.
 - [ ] Support precompiled plugin installation as an optional future distribution
