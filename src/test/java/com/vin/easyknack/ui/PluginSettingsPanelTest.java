@@ -65,4 +65,14 @@ class PluginSettingsPanelTest {
         while(busy.get()&&System.nanoTime()<end){SwingUtilities.invokeAndWait(()->busy.set(panel.isBusy()));if(busy.get())Thread.sleep(10);}
         assertFalse(busy.get());
     }
+    @Test void advancedActionsExpandInlineAndCollapseAgain()throws Exception{
+        SwingUtilities.invokeAndWait(()->{var panel=new PluginSettingsPanel(new PluginManager(home));try{
+            panel.setBounds(0,0,640,400);assertFalse(panel.rebuild.isVisible());assertFalse(panel.compiler.isVisible());
+            float collapsedY=panel.install.getY();panel.advanced.doClick();
+            assertTrue(panel.rebuild.isVisible());assertTrue(panel.compiler.isVisible());assertTrue(panel.install.getY()<collapsedY);
+            assertTrue(panel.rebuild.getY()>=panel.advanced.getY()+panel.advanced.getHeight());assertTrue(panel.compiler.getY()>=panel.rebuild.getY()+panel.rebuild.getHeight());
+            if(Boolean.getBoolean("glswing.test.gl"))try{javax.imageio.ImageIO.write(com.vingame.glswing.rendering.GLComponentImageCapture.capture(panel,640,400,640,400,false),"png",new java.io.File("target/settings-plugin-advanced.png"));}catch(java.io.IOException e){throw new AssertionError(e);}
+            panel.advanced.doClick();assertFalse(panel.rebuild.isVisible());assertFalse(panel.compiler.isVisible());assertEquals(collapsedY,panel.install.getY());
+        }finally{panel.close();}});
+    }
 }

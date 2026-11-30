@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Show advanced plugin maintenance actions in a collapsible inline section beneath the list, without a popup menu.
+
 - Apply plugin enable/disable immediately in every open workspace. Disabled processors leave the Add menu and become lossless muted placeholders; re-enabling reuses loaded code or prepares a cached/native build without restarting the application. Remove redundant plugin hints and move rebuild/compiler tools to Advanced.
 
 - Mark plugin deletions reversibly in Settings. Saving Settings removes unreferenced plugins and asks before deleting plugins still used by open documents or any retained Undo/Redo scope. Cancelling leaves referenced deletion marks available for undo; unreferenced removals still complete.
