@@ -10,24 +10,49 @@ import com.vingame.glswing.rendering.GLContext2D;
 
 /** Explicit persistent operations; loaded definitions are retained until restart. */
 final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
-    final GLList<PluginManager.Entry> plugins=new GLList<>();
-    final GLButton toggle=new GLButton(""),delete=new GLButton(AppText.text("plugins.delete"));
+    private static final com.vingame.glswing.rendering.GLIcon TRASH=com.vingame.glswing.rendering.GLIcon.fromSvgResource("/easyknack/icons/trash.svg",com.vingame.glswing.rendering.GLIcon.Format.RGBA);
+    final List<Row> rows=new ArrayList<>();
+    final GLButton install=new GLButton(AppText.literal("Install source plugin …")),rebuild=new GLButton(AppText.literal("Rebuild plugins")),compiler=new GLButton(AppText.literal("Configure C++ compiler …"));
     private final GLLabel hint=new GLLabel(AppText.text("plugins.restart")),status=new GLLabel("");
-    private final GLScrollPane scroll=new GLScrollPane(plugins);
+    private final GLContainer list=new GLContainer(){
+        protected void record(GLContext2D c){}
+        protected void resized(float w,float h){for(int i=0;i<rows.size();i++)rows.get(i).setBounds(0,i*52,w,48);}
+    };
+    private final GLScrollPane scroll=new GLScrollPane(list);
     private final PluginManager manager;
     private boolean busy,closed;
     PluginSettingsPanel(){this(PluginManager.current());}
     PluginSettingsPanel(PluginManager manager){
-        this.manager=manager;for(var c:List.of(hint,scroll,toggle,delete,status))addGL(c);
-        plugins.setItemTextProvider(p->p.name()+" — "+p.version()+" ["+AppText.text(p.enabled()?"plugins.enabled":"plugins.disabled")+"] ("+p.id()+")");
-        plugins.getSelectionModel().addSelectionListener((m,o,n)->selectionChanged());
-        toggle.addActionListener(e->{var p=plugins.getSelectedValue();if(p!=null)change(()->manager.setEnabled(p.id(),!p.enabled()));});
-        delete.addActionListener(e->{var p=plugins.getSelectedValue();if(p!=null)confirmDelete(p);});refresh();
+        this.manager=manager;for(var c:List.of(hint,scroll,install,rebuild,compiler,status))addGL(c);
+        scroll.setContentTracksViewportWidth(true);refresh();
     }
-    void refresh(){try{var old=plugins.getSelectedValue();var entries=manager.entries();plugins.setItems(entries);if(!entries.isEmpty()){int index=0;for(int i=0;i<entries.size();i++)if(old!=null&&old.id().equals(entries.get(i).id()))index=i;plugins.setSelectedIndex(index);}selectionChanged();}catch(Exception e){status.setText(e.getMessage());}}
-    private void selectionChanged(){var p=plugins.getSelectedValue();toggle.setText(AppText.text(p!=null&&p.enabled()?"plugins.disable":"plugins.enable"));toggle.setEnabled(!busy&&p!=null);delete.setEnabled(!busy&&p!=null);}
+    final class Row extends GLContainer {
+        final PluginManager.Entry entry;
+        final GLCheckBox enabled;
+        final GLButton delete=new GLButton("");
+        final GLLabel label;
+        Row(PluginManager.Entry entry){
+            this.entry=entry;label=new GLLabel(entry.name()+" — "+entry.version()+" ("+entry.id()+")");
+            enabled=new GLCheckBox("",entry.enabled());enabled.setHistoryEnabled(false);
+            enabled.setName(entry.name()+": "+AppText.text("plugins.enabled"));
+            enabled.setToolTipText(AppText.text(entry.enabled()?"plugins.disable":"plugins.enable"));
+            delete.setIcon(TRASH);
+            delete.setToolTipText(AppText.text("plugins.delete"));delete.setName(AppText.text("plugins.delete")+": "+entry.name());
+            for(var c:List.of(label,enabled,delete))addGL(c);
+            enabled.addActionListener(e->{boolean selected=enabled.isSelected();change(()->manager.setEnabled(entry.id(),selected));});
+            delete.addActionListener(e->confirmDelete(entry));
+        }
+        protected void record(GLContext2D c){}
+        protected void resized(float w,float h){label.setBounds(4,4,Math.max(1,w-88),40);enabled.setBounds(w-76,10,28,28);delete.setBounds(w-38,10,28,28);}
+    }
+    void refresh(){if(closed)return;try{
+        list.removeAllGL();rows.clear();for(var entry:manager.entries()){var row=new Row(entry);rows.add(row);list.addGL(row);}
+        list.setPreferredGLSize(0,Math.max(1,rows.size()*52));list.setSize(list.getWidth(),Math.max(1,rows.size()*52));
+        updateEnabled();repaintGL();
+    }catch(Exception e){status.setText(e.getMessage());}}
+    private void updateEnabled(){for(var row:rows){row.enabled.setEnabled(!busy);row.delete.setEnabled(!busy);}install.setEnabled(!busy);rebuild.setEnabled(!busy);compiler.setEnabled(!busy);}
     private interface Operation{void run()throws Exception;}
-    private void change(Operation action){if(busy)return;busy=true;selectionChanged();CompletableFuture.runAsync(()->{try{action.run();}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((v,e)->EventQueue.invokeLater(()->{if(closed)return;busy=false;refresh();status.setText(e==null?AppText.text("plugins.restart"):e.getCause().getMessage());}));}
+    private void change(Operation action){if(busy)return;busy=true;updateEnabled();CompletableFuture.runAsync(()->{try{action.run();}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((v,e)->EventQueue.invokeLater(()->{if(closed)return;busy=false;refresh();status.setText(e==null?AppText.text("plugins.restart"):e.getCause().getMessage());}));}
     private void confirmDelete(PluginManager.Entry plugin){
         var ref=new GLDialog[1];var content=new GLContainer(){
             final GLLabel text=new GLLabel(AppText.format("plugins.confirmDelete",plugin.name()));final GLButton yes=new GLButton(AppText.text("plugins.delete")),no=new GLButton(AppText.text("cancel"));
@@ -36,6 +61,6 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
         };ref[0]=new GLDialog(AppText.text("plugins.manage"),content);ref[0].setDecoration(GLDialog.Decoration.THEMED);ref[0].setSize(620,150);ref[0].show(this);
     }
     protected void record(GLContext2D c){}
-    protected void resized(float w,float h){hint.setBounds(0,0,w,54);scroll.setBounds(0,62,w,Math.max(1,h-158));toggle.setBounds(0,h-84,180,28);delete.setBounds(192,h-84,150,28);status.setBounds(0,h-44,w,36);}
+    protected void resized(float w,float h){hint.setBounds(0,0,w,54);scroll.setBounds(0,62,w,Math.max(1,h-190));install.setBounds(0,h-118,w,28);rebuild.setBounds(0,h-82,Math.max(1,(w-12)/2),28);compiler.setBounds((w+12)/2,h-82,Math.max(1,(w-12)/2),28);status.setBounds(0,h-44,w,36);}
     public void close(){closed=true;}
 }

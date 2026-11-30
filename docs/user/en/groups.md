@@ -34,7 +34,7 @@ Ungroup preserves input values and connections. Redundant generated unit adapter
 
 ### Manage plugins
 
-**Plugins → Manage Plugins …** opens the Plugins page in Preferences. Select an installed plugin to enable, disable or delete it. These actions are saved immediately and take effect at the next startup. Deleting removes the installed source files; already loaded cached code remains available to the running application.
+**Plugins → Manage Plugins …** opens the Plugins page in Preferences. Use the checkbox on each plugin row to enable or disable it, or the trash icon to delete it after confirmation. Installation, rebuilding and C++ compiler configuration are available on this page. These actions are saved immediately and take effect at the next startup. Deleting removes the installed source files; already loaded cached code remains available to the running application.
 
 To update an exported group interface, export the group again and install the new package. Rebuilding plugins compiles the installed source files; it does not regenerate their interfaces from a group.
 
@@ -42,3 +42,9 @@ To update an exported group interface, export the group again and install the ne
 
 <a id="arrange-the-current-graph"></a>
 <a id="manage-document-groups"></a>
+
+### Missing plugins and version warnings
+
+Documents save the IDs and versions of used plugins, without embedding their code. Opening warns if a plugin is missing or has a different version. **Open anyway** retains missing nodes as placeholders with their settings and connections; they cannot process audio until the plugin is available again. Older files may only identify an unknown node type. Save a copy when inspecting an incompatible document. Different plugin versions are not assumed compatible.
+
+EasyKnack also warns for a different major product version, or a different minor version during 0.x development. This does not bypass unreadable or unsupported file formats.

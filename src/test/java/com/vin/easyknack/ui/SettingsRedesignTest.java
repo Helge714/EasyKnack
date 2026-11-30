@@ -27,10 +27,16 @@ class SettingsRedesignTest {
             var before=ApplicationTheme.current();var old=view.shortcuts.overrides();
             try{
                 var panel=new SettingsDialog.Panel(view,()->{});panel.setBounds(0,0,920,610);
+                var navigation=(com.vingame.glswing.ui.GLList<?>)field(panel.pages,"navigation");
+                var ids=new ArrayList<String>();for(int i=0;i<navigation.getModel().getSize();i++){
+                    var page=navigation.getModel().getElementAt(i);try{var method=page.getClass().getDeclaredMethod("id");method.setAccessible(true);ids.add((String)method.invoke(page));}catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
+                }
+                assertEquals(List.of("general","audio-midi","appearance","shortcuts","plugins"),ids);
+
                 assertEquals("general",panel.pages.selectedPage());
                 if(Boolean.getBoolean("glswing.test.gl")){
                     panel.setGLTheme(before.theme());
-                    for(String page:List.of("appearance","shortcuts")){
+                    for(String page:List.of("appearance","shortcuts","plugins")){
                         panel.pages.selectPage(page);
                         try{javax.imageio.ImageIO.write(com.vingame.glswing.rendering.GLComponentImageCapture.capture(panel,920,610,920,610,false),"png",new java.io.File("target/settings-"+page+".png"));}
                         catch(java.io.IOException failure){throw new AssertionError(failure);}

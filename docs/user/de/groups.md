@@ -33,7 +33,7 @@ Ungroup erhält Eingangswerte und Verbindungen. Überflüssige automatisch erzeu
 **Bake** kompiliert lokal und lässt den Graphen bearbeitbar. Interne Rechenänderungen können Neukompilation erfordern; Bake garantiert keinen Geschwindigkeitsgewinn. Der lokale Binärcache ist nicht im Dokument. Gruppenexport erzeugt ein Source-Plugin; Installation kompiliert es. Gekoppelte eigenständige skalare Slider, Vektoreditoren, Checkboxen, Comboboxen und Triggerbuttons bleiben nach dem Export bedienbar, auch in normalen verschachtelten Gruppen. Änderungen am äußeren skalaren Regler oder Vektoreditor verwerfen seinen Bake nicht. Gekoppelte Zahlen- und Vektoreinstellungen erreichen auch unterstützte Prozessoren innerhalb kompilierter Instance-, Spectral- und Partial-Gruppen, einschließlich verschachtelter Instance-Gruppen. Eigene Prozessoren benötigen einen adressierbaren Parametervertrag; nicht unterstützte Kopplungen führen zu einer Fehlermeldung. Prüfe die Oberfläche vor Weitergabe; externe Medien bleiben externe Dateien.
 ### Plugins verwalten
 
-**Plugins → Plugins verwalten …** öffnet die Plugin-Seite der Einstellungen. Wähle ein installiertes Plugin zum Aktivieren, Deaktivieren oder Löschen. Diese Aktionen werden sofort gespeichert und nach dem nächsten Programmstart wirksam. Löschen entfernt die installierten Quelldateien; bereits geladener Cache-Code bleibt für die laufende Anwendung verfügbar.
+**Plugins → Plugins verwalten …** öffnet die Plugin-Seite der Einstellungen. Die Checkbox jeder Pluginzeile aktiviert oder deaktiviert das Plugin. Das Papierkorbsymbol löscht es nach Bestätigung. Installation, Neubau und C++-Compiler-Konfiguration stehen auf derselben Seite. Diese Aktionen werden sofort gespeichert und nach dem nächsten Programmstart wirksam. Löschen entfernt die installierten Quelldateien; bereits geladener Cache-Code bleibt für die laufende Anwendung verfügbar.
 
 Um die Oberfläche einer exportierten Gruppe zu aktualisieren, exportiere die Gruppe erneut und installiere das neue Paket. Ein Plugin-Neubau kompiliert die installierten Quellen; er erzeugt deren Oberfläche nicht erneut aus der Gruppe.
 
@@ -42,3 +42,9 @@ Um die Oberfläche einer exportierten Gruppe zu aktualisieren, exportiere die Gr
 
 <a id="aktuellen-graphen-anordnen"></a>
 <a id="gruppen-im-dokument-verwalten"></a>
+
+### Fehlende Plugins und Versionswarnungen
+
+Dokumente speichern IDs und Versionen der verwendeten Plugins, ohne deren Code einzubetten. Beim Öffnen erscheint eine Warnung, wenn ein Plugin fehlt oder eine andere Version geladen ist. **Dennoch öffnen** erhält fehlende Nodes mit Einstellungen und Verbindungen als Platzhalter; sie können erst mit verfügbarem Plugin wieder Audio verarbeiten. Ältere Dateien können möglicherweise nur den unbekannten Nodetyp nennen. Speichere beim Prüfen inkompatibler Dokumente eine Kopie. Verschiedene Pluginversionen werden nicht automatisch als kompatibel angesehen.
+
+EasyKnack warnt auch bei einer anderen Hauptversion beziehungsweise einer anderen Nebenversion während der 0.x-Entwicklung. Unlesbare oder nicht unterstützte Dateiformate können dadurch nicht geöffnet werden.

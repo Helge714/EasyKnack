@@ -20,7 +20,9 @@ final class AudioNodeFactory implements GLNodeViewFactory {
         context=new NodeViewContext(writer,history); this.observe=observe; this.definitions=definitions;
     }
     @Override public GLNode createNode(GLGraphNode model,GLNodeTypeDescriptor type) {
-        observe.run();var view=definitions.apply(model.typeId()).createView(context,model);
+        observe.run();BasicNode definition;
+        try{definition=definitions.apply(model.typeId());}catch(IllegalArgumentException missing){if(NodeRegistry.find(model.typeId()).isEmpty())return new MissingNodeView(model,type);throw missing;}
+        var view=definition.createView(context,model);
         NodeDocumentation.attach(view,model.typeId());return view;
     }
     @Override public void transferViewState(GLNode previous,GLNode view,GLGraphNode model,GLNodeTypeDescriptor type){
@@ -29,11 +31,22 @@ final class AudioNodeFactory implements GLNodeViewFactory {
             if(control instanceof MeasurementRecorderPanel panel&&old instanceof MeasurementRecorderPanel prior)panel.adoptViewState(prior,new NodeState(model.properties()));
         }
     }
-    @Override public void updateNode(GLNode view,GLGraphNode model,GLNodeTypeDescriptor type) { ((BasicNodeView)view).update(model); }
+    @Override public void updateNode(GLNode view,GLGraphNode model,GLNodeTypeDescriptor type) { if(view instanceof BasicNodeView basic)basic.update(model); }
     @Override public boolean isViewCurrent(GLNode view,GLGraphNode model,GLNodeTypeDescriptor type) {
-        return ((BasicNodeView)view).isCurrent(model,type);
+        return view instanceof MissingNodeView?NodeRegistry.find(model.typeId()).isEmpty():((BasicNodeView)view).isCurrent(model,type);
     }
-    static Optional<GLNodeId> idOf(GLNode view) { return view instanceof BasicNodeView basic?Optional.of(basic.nodeId()):Optional.empty(); }
+    static Optional<GLNodeId> idOf(GLNode view) { return view instanceof BasicNodeView basic?Optional.of(basic.nodeId()):view instanceof MissingNodeView missing?Optional.of(missing.id):Optional.empty(); }
+
+    private static final class MissingNodeView extends GLNode {
+        final GLNodeId id;
+        MissingNodeView(GLGraphNode model,GLNodeTypeDescriptor type){
+            super(AppText.format("document.compatibility.placeholder",model.typeId()));id=model.id();
+            for(var port:type.ports()){
+                var label=new com.vingame.glswing.ui.GLLabel(port.id());label.setPreferredGLSize(120,28);
+                if(port.direction()==GLPortDirection.INPUT)addInput(port.id(),label);else addOutput(port.id(),label);
+            }
+        }
+    }
 
 }
 

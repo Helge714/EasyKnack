@@ -471,7 +471,7 @@ final class WorkspaceController implements AutoCloseable {
         var root = assets.remove(source.root().id());
         var rootMetadata=new HashMap<>(root.metadata());rootMetadata.put(ControlInterpolationSettings.KEY,controlInterpolation.value());rootMetadata.put(DocumentSettings.PRESERVE,com.vingame.glswing.node.model.GLNodeValue.of(preserveUnusedGroups));rootMetadata.put(DocumentSettings.EXPERIMENTAL,com.vingame.glswing.node.model.GLNodeValue.of(experimentalFeatures));if(!editorTemplates.all().isEmpty())rootMetadata.put(EditorTemplates.KEY,editorTemplates.snapshot());else rootMetadata.remove(EditorTemplates.KEY);
         root=new GLNodeGraphAsset(root.id(),root.version(),root.kind(),root.graph(),root.viewState(),rootMetadata,root.compositeDescriptor());
-        return new com.vingame.glswing.node.document.GLNodeGraphDocument(root, assets, source.externalAssets());
+        return DocumentCompatibility.stamp(new com.vingame.glswing.node.document.GLNodeGraphDocument(root, assets, source.externalAssets()),types);
     }
 
     /** Uses an isolated registry so background persistence never reads the live graph. */
@@ -519,6 +519,7 @@ final class WorkspaceController implements AutoCloseable {
             if(asset.id().equals(document.root().id()))migratedRoot=replacement;else if(migratedAssets.containsKey(asset.id()))migratedAssets.put(asset.id(),replacement);
         }
         document=new GLNodeGraphDocument(migratedRoot,migratedAssets,document.externalAssets());
+        DocumentCompatibility.registerMissing(document,types);
         workspace.openDocument(title, document);
         graph = workspace.currentGraph();
         if(measurementRecorders!=null)measurementRecorders.documentChanged();

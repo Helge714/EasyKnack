@@ -78,6 +78,9 @@ final class DocumentActions implements AutoCloseable {
     void openInitial(Path source) {
         if (window.isShowing()) throw new IllegalStateException("Initial document must load before showing the workspace");
         var document = files.read(source).toCompletableFuture().join();
+        if(!DocumentCompatibility.warnings(document).isEmpty()){
+            EventQueue.invokeLater(()->{busy=true;onUi(confirmCompatibility(document),(accepted,failure)->{busy=false;if(Boolean.TRUE.equals(accepted)){try{controller.openDocument(source.getFileName().toString(),document);path=source;checkpoint=NodeDocuments.comparable(controller.snapshotDocument());updateTitle();}catch(RuntimeException invalid){error(GLDocumentOperation.OPEN,source,invalid);}}});});return;
+        }
         controller.openDocument(source.getFileName().toString(), document);
         path = source;
         checkpoint = NodeDocuments.comparable(controller.snapshotDocument());
@@ -90,6 +93,10 @@ final class DocumentActions implements AutoCloseable {
         onUi(files.read(source), (document, failure) -> {
             busy = false;
             if (failure != null) { error(GLDocumentOperation.OPEN, source, failure); result.complete(false); return; }
+            busy=true;
+            onUi(confirmCompatibility(document), (accepted, warningFailure) -> {
+            busy=false;
+            if(!Boolean.TRUE.equals(accepted)){result.complete(false);return;}
             onUi(requestClose(), (proceed, closeFailure) -> {
                 if (!Boolean.TRUE.equals(proceed)) { result.complete(false); return; }
                 try {
@@ -97,6 +104,7 @@ final class DocumentActions implements AutoCloseable {
                     path = source; checkpoint = NodeDocuments.comparable(controller.snapshotDocument()); updateTitle();
                     result.complete(true);
                 } catch (RuntimeException invalid) { error(GLDocumentOperation.OPEN, source, invalid); result.complete(false); }
+            });
             });
         });
         return result;
@@ -245,17 +253,7 @@ final class DocumentActions implements AutoCloseable {
             if (failure != null) { busy = false; error(GLDocumentOperation.OPEN, null, failure); return; }
             if (!selection.approved()) { busy = false; return; }
             var selected = selection.selectedPath();
-            onUi(files.read(selected), (document, readFailure) -> {
-                busy = false;
-                if (readFailure != null) { error(GLDocumentOperation.OPEN, selected, readFailure); return; }
-                onUi(requestClose(), (proceed, closeFailure) -> {
-                    if (!Boolean.TRUE.equals(proceed)) return;
-                    try {
-                        controller.openDocument(selected.getFileName().toString(), document);
-                        path = selected; checkpoint = NodeDocuments.comparable(controller.snapshotDocument()); updateTitle();
-                    } catch (RuntimeException invalid) { error(GLDocumentOperation.OPEN, selected, invalid); }
-                });
-            });
+            busy=false;openExternal(selected);
         });
     }
     CompletionStage<Boolean> save(boolean saveAs) {
@@ -317,12 +315,13 @@ final class DocumentActions implements AutoCloseable {
             });
         });
     }
-    void importPlugin() {
+    void importPlugin() {importPlugin(owner,()->{});}
+    void importPlugin(GLParent dialogOwner,Runnable changed) {
         if(busy||closed)return;busy=true;
         var request=GLFileDialogRequest.open().title(com.vin.easyknack.i18n.AppText.literal("Install source plugin")).filter(com.vin.easyknack.i18n.AppText.literal("EasyKnack source plugin"), "knackplugin", "zip");
-        onUi(dialogs.show("plugin.install",request.build(),owner),(selection,failure)->{
+        onUi(dialogs.show("plugin.install",request.build(),dialogOwner),(selection,failure)->{
             if(failure!=null||!selection.approved()){busy=false;if(failure!=null)error(GLDocumentOperation.OPEN,null,failure);return;}
-            buildPlugin(selection.selectedPath());
+            buildPlugin(selection.selectedPath(),dialogOwner,changed);
         });
     }
     void importGroups(){
@@ -337,8 +336,9 @@ final class DocumentActions implements AutoCloseable {
             });
         });
     }
-    void rebuildPlugins() { if(!busy&&!closed){busy=true;buildPlugin(null);} }
-    private void buildPlugin(Path archive) {
+    void rebuildPlugins() {rebuildPlugins(owner,()->{});}
+    void rebuildPlugins(GLParent dialogOwner,Runnable changed) { if(!busy&&!closed){busy=true;buildPlugin(null,dialogOwner,changed);} }
+    private void buildPlugin(Path archive,GLParent dialogOwner,Runnable changed) {
         activity=com.vin.easyknack.i18n.AppText.literal("Preparing plugin installation");pluginActivity.accept(activity);updateTitle();
         onUi(CompletableFuture.supplyAsync(()->{
             try {
@@ -350,14 +350,16 @@ final class DocumentActions implements AutoCloseable {
             busy=false;activity="";pluginActivity.accept("");updateTitle();
             if(failure!=null){error(GLDocumentOperation.OPEN,archive,failure);return;}
             if(!installation.restartRequired())controller.pluginsInstalled(installation.build());
-            notice(installation.restartRequired()?com.vin.easyknack.i18n.AppText.literal("Plugin built. Restart EasyKnack to activate the updated nodes."):com.vin.easyknack.i18n.AppText.literal("Plugin installed. Its nodes are available in the Add menu."));
+            changed.run();
+            notice(dialogOwner,installation.restartRequired()?com.vin.easyknack.i18n.AppText.literal("Plugin built. Restart EasyKnack to activate the updated nodes."):com.vin.easyknack.i18n.AppText.literal("Plugin installed. Its nodes are available in the Add menu."));
         });
     }
-    void configurePluginCompiler() {
+    void configurePluginCompiler() {configurePluginCompiler(owner);}
+    void configurePluginCompiler(GLParent dialogOwner) {
         if(busy||closed)return;busy=true;
         var request=GLFileDialogRequest.open().title(com.vin.easyknack.i18n.AppText.literal("Select C++ compiler"));
         if(com.vin.easyknack.NativePlatform.current().windows())request.filter(com.vin.easyknack.i18n.AppText.literal("C++ compiler"), "exe");
-        onUi(dialogs.show("compiler.select",request.build(),owner),(selection,failure)->{
+        onUi(dialogs.show("compiler.select",request.build(),dialogOwner),(selection,failure)->{
             busy=false;
             if(failure!=null){error(GLDocumentOperation.OPEN,null,failure);return;}
             if(!selection.approved())return;
@@ -370,7 +372,8 @@ final class DocumentActions implements AutoCloseable {
             }catch(Exception e){error(GLDocumentOperation.SAVE,null,e);}
         });
     }
-    private void notice(String text) {
+    private void notice(String text) {notice(owner,text);}
+    private void notice(GLParent dialogOwner,String text) {
         var reference=new GLDialog[1];
         var content=new GLContainer(){
             final GLLabel label=new GLLabel(text);final GLButton ok=new GLButton(com.vin.easyknack.i18n.AppText.literal("OK"));
@@ -378,7 +381,7 @@ final class DocumentActions implements AutoCloseable {
             protected void record(GLContext2D context){}
             protected void resized(float w,float h){label.setBounds(20,20,w-40,32);ok.setBounds(w-100,h-50,80,30);}
         };
-        var dialog=new GLDialog(com.vin.easyknack.i18n.AppText.literal("Plugins"),content);reference[0]=dialog;dialog.setDecoration(GLDialog.Decoration.THEMED);dialog.setSize(760,135);dialog.show(owner);
+        var dialog=new GLDialog(com.vin.easyknack.i18n.AppText.literal("Plugins"),content);reference[0]=dialog;dialog.setDecoration(GLDialog.Decoration.THEMED);dialog.setSize(760,135);dialog.show(dialogOwner);
     }
     CompletionStage<Boolean> requestClose() {
         if (closeDecision != null) return closeDecision;
@@ -421,6 +424,19 @@ final class DocumentActions implements AutoCloseable {
     private void error(GLDocumentOperation operation, Path file, Throwable failure) {
         while (failure instanceof CompletionException && failure.getCause() != null) failure = failure.getCause();
         GLDocumentDialogs.showFailure(owner, GLDocumentFailure.of(operation, file, failure));
+    }
+    private CompletionStage<Boolean> confirmCompatibility(GLNodeGraphDocument document){
+        var warnings=DocumentCompatibility.warnings(document);if(warnings.isEmpty())return CompletableFuture.completedFuture(true);
+        var result=new CompletableFuture<Boolean>();var ref=new GLDialog[1];
+        var content=new GLContainer(){
+            final GLList<String> details=new GLList<>();final GLScrollPane scroll=new GLScrollPane(details);
+            final GLLabel hint=new GLLabel(AppText.text("document.compatibility.hint"));
+            final GLButton yes=new GLButton(AppText.text("document.compatibility.open")),no=new GLButton(AppText.text("cancel"));
+            {details.setItems(warnings);for(var c:java.util.List.of(scroll,hint,yes,no))addGL(c);yes.addActionListener(e->{result.complete(true);ref[0].close();});no.addActionListener(e->ref[0].close());}
+            protected void record(GLContext2D c){}
+            protected void resized(float w,float h){scroll.setBounds(16,16,w-32,Math.max(1,h-132));hint.setBounds(16,h-108,w-32,56);no.setBounds(w-316,h-42,120,28);yes.setBounds(w-184,h-42,168,28);}
+        };
+        ref[0]=new GLDialog(AppText.text("document.compatibility.title"),content);ref[0].setDecoration(GLDialog.Decoration.THEMED);ref[0].setSize(900,330);ref[0].closedFuture().thenRun(()->result.complete(false));ref[0].show(owner);return result;
     }
     private void bufferMigrationWarning(){
         if(closed)return;

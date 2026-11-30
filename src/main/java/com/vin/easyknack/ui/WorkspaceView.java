@@ -171,10 +171,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         nodes.addItem(com.vin.easyknack.i18n.AppText.literal("Export group as plugin …"), event -> documents.exportGroup());
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Nodes"), nodes);
         GLPopupMenu plugins=new GLPopupMenu();
-        plugins.addItem(com.vin.easyknack.i18n.AppText.literal("Install source plugin …"),event->documents.importPlugin());
-        plugins.addItem(com.vin.easyknack.i18n.AppText.literal("Rebuild plugins"),event->documents.rebuildPlugins());
         plugins.addItem(AppText.text("plugins.manage"),event->SettingsDialog.show(this,"plugins"));
-        plugins.addItem(com.vin.easyknack.i18n.AppText.literal("Configure C++ compiler …"),event->documents.configurePluginCompiler());
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Plugins"),plugins);
 
         GLPopupMenu audio = new GLPopupMenu();
@@ -311,4 +308,8 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
 
     public java.util.concurrent.CompletionStage<Boolean> requestClose() { return documents.requestClose(); }
     @Override public void close() { com.vin.easyknack.audio.AudioProcessing.removeFormatListener(audioFormatListener);backgroundPreparation.close(); if (launchTimer != null) launchTimer.stop(); volumeOverlay.close(); com.vin.easyknack.audio.FileAudition.stop(); documents.close(); pluginActivity.close(); controller.close(); }
+    void installPlugin(com.vingame.glswing.component.GLParent parent,Runnable changed){documents.importPlugin(parent,changed);}
+    void rebuildPlugins(com.vingame.glswing.component.GLParent parent,Runnable changed){documents.rebuildPlugins(parent,changed);}
+    void configurePluginCompiler(com.vingame.glswing.component.GLParent parent){documents.configurePluginCompiler(parent);}
+
 }

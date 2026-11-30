@@ -71,8 +71,10 @@ class NodeDocumentsTest {
         try {
             edt(() -> {
                 var before = controller.snapshotDocument(); var root = before.root();
+                var id=GLNodeId.random();var math=new MathNode();
                 var bad = new GLNodeGraphSnapshot(root.graph().graphId(), 0,
-                        List.of(new GLGraphNode(GLNodeId.random(), "missing.plugin.node", Map.of())), List.of());
+                        List.of(new GLGraphNode(id, math.registration().id(), math.defaults())),
+                        List.of(new GLGraphConnection(GLNodeConnectionId.random(),new GLNodeEndpoint(id,"missing-output"),new GLNodeEndpoint(id,"a"))));
                 var document = new GLNodeGraphDocument(new GLNodeGraphAsset(root.id(), root.version(), root.kind(), bad, root.viewState()));
                 assertThrows(IllegalArgumentException.class, () -> controller.openDocument("bad", document));
                 assertEquals(before, controller.snapshotDocument());

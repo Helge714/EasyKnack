@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Consolidate plugin installation, rebuilding and compiler configuration in Settings; manage each plugin with an enable checkbox and confirmed deletion. Settings prioritize Audio/MIDI and place Plugins last.
+- Save used plugin identities, versions and port contracts. Warn before opening documents with missing plugins, different plugin versions or incompatible product versions; retain missing nodes and wiring as non-executable placeholders. Older documents can identify unknown types but lack plugin names/versions.
+
 - Export vector editors on wired group inputs, preserve XYZ defaults/units in plugins and Bakes, and use the default again when a connection is removed.
 - Manage installed plugins in Preferences: list names/versions, enable or disable for the next startup, and confirm source deletion. Loaded cached code remains usable until restart. Replace the plugin-source folder shortcut with Manage Plugins.
 

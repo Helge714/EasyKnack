@@ -86,6 +86,8 @@ final class NodeDocuments implements AutoCloseable {
         var types = new GLNodeTypeRegistry(); var nodes = new NodeRegistry(types, new GLNodeCatalog());
         for (var asset : assets(document)) if (asset.compositeDescriptor() != null)
             types.register(asset.compositeDescriptor().nodeType());
+        DocumentCompatibility.registerMissing(document,types);
+        var unavailable=DocumentCompatibility.missing(document);
         Map<String, GLNodeGraphAsset> prepared = new LinkedHashMap<>();
         for (var asset : assets(document)) {
             var source = asset.graph();
@@ -94,6 +96,7 @@ final class NodeDocuments implements AutoCloseable {
                     source.nodes().stream().map(nodes::normalize).toList(), source.connections());
             var diagnostics = GLNodeGraphValidator.validate(graph, types, GLGraphCyclePolicy.DELAYED_FEEDBACK).diagnostics();
             for (var diagnostic : diagnostics) if (diagnostic.severity() == GLGraphDiagnostic.Severity.ERROR
+                    && diagnostic.nodeIds().stream().noneMatch(unavailable::contains)
                     && !diagnostic.code().equals("port.required") && !diagnostic.code().equals("graph.cycle"))
                 throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Ungültiges Node-Dokument: ") + diagnostic.message());
             prepared.put(asset.id(), new GLNodeGraphAsset(asset.id(), asset.version(), asset.kind(), graph,

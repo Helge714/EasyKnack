@@ -23,6 +23,10 @@ public final class PluginManager {
     private static volatile Path activeHost;
     private final Path home;
     private Build active;
+    public record Requirement(String id,String version,String name){}
+    private volatile Map<String,Requirement> requirements=Map.of();
+    /** Immutable inventory of the definitions actually loaded, including pending disabled plugins. */
+    public Map<String,Requirement> requirements(){return requirements;}
     // Classloaders must remain alive for as long as any workspace/history references their definitions.
     private final List<URLClassLoader> loaders = new ArrayList<>();
     public PluginManager(Path home) { this.home = home.toAbsolutePath().normalize(); }
@@ -128,7 +132,16 @@ public final class PluginManager {
     }
     /** Activate on the EDT before refreshing catalogs; the host service then reopens this executable. */
     public synchronized void activate(Build build) {
+        var requirements=new LinkedHashMap<String,Requirement>();
+        try{for(var source:directories(build.directory().resolve("sources"))){
+            var manifest=PluginManifest.read(source);
+            var definitions=build.definitions().stream().filter(n->manifest.nodes().contains(n.getClass().getName())).toList();
+            String name=definitions.stream().map(BasicNode::title).collect(java.util.stream.Collectors.joining(", "));
+            var requirement=new Requirement(manifest.id(),manifest.version(),name.isBlank()?manifest.id():name);
+            for(var definition:definitions)requirements.put(definition.registration().id(),requirement);
+        }}catch(IOException failure){throw new java.io.UncheckedIOException("Cannot read loaded plugin requirements",failure);}
         NodeRegistry.installPlugins(build.definitions());
+        this.requirements=Map.copyOf(requirements);
         active = build;
         if (this == DEFAULT) activeHost = build.host();
     }

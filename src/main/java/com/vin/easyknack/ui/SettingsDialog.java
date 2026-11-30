@@ -64,6 +64,13 @@ final class SettingsDialog {
                     retentionLabel.setBounds(0,144,250,28);retention.setBounds(270,144,Math.max(1,w-270),28);
                 }
             });
+            pages.addPage("audio-midi",()->AppText.text("settings.audioMidi"),new GLContainer(){
+                final GLLabel info=new GLLabel(AppText.text("settings.audioMidi.document")),rateLabel=new GLLabel(AppText.text("settings.sampleRate")),blockLabel=new GLLabel(AppText.text("settings.blockSize")),restartHint=new GLLabel(AppText.text("settings.audioRestart"));
+                final GLButton document=new GLButton(AppText.text("document.settings")),devices=new GLButton(AppText.text("settings.refreshDevices"));
+                {for(var c:List.of(info,document,devices,rateLabel,blockLabel,restartHint,sampleRate,blockFrames))addGL(c);document.addActionListener(e->owner.showDocumentSettings());devices.addActionListener(e->owner.refreshDevices());}
+                protected void record(GLContext2D c){}
+                protected void resized(float w,float h){rateLabel.setBounds(0,0,170,28);sampleRate.setBounds(180,0,Math.max(1,w-180),28);blockLabel.setBounds(0,44,170,28);blockFrames.setBounds(180,44,Math.max(1,w-180),28);restartHint.setBounds(0,84,w,36);info.setBounds(0,140,w,48);document.setBounds(0,204,w,28);devices.setBounds(0,252,w,28);}
+            });
             pages.addPage("appearance",()->AppText.text("settings.appearance"),new GLContainer(){
                 {for(var c:List.of(themeLabel,theme,curvature,nodeRounding,editorRounding))addGL(c);}
                 protected void record(GLContext2D c){}
@@ -72,15 +79,11 @@ final class SettingsDialog {
                     curvature.setBounds(0,64,w,32);nodeRounding.setBounds(0,112,w,32);editorRounding.setBounds(0,160,w,32);
                 }
             });
-            pages.addPage("plugins",()->AppText.text("plugins.manage"),pluginSettings);
             pages.addPage("shortcuts",()->AppText.text("settings.shortcuts"),shortcuts);
-            pages.addPage("audio-midi",()->AppText.text("settings.audioMidi"),new GLContainer(){
-                final GLLabel info=new GLLabel(AppText.text("settings.audioMidi.document")),rateLabel=new GLLabel(AppText.text("settings.sampleRate")),blockLabel=new GLLabel(AppText.text("settings.blockSize")),restartHint=new GLLabel(AppText.text("settings.audioRestart"));
-                final GLButton document=new GLButton(AppText.text("document.settings")),devices=new GLButton(AppText.text("settings.refreshDevices"));
-                {for(var c:List.of(info,document,devices,rateLabel,blockLabel,restartHint,sampleRate,blockFrames))addGL(c);document.addActionListener(e->owner.showDocumentSettings());devices.addActionListener(e->owner.refreshDevices());}
-                protected void record(GLContext2D c){}
-                protected void resized(float w,float h){rateLabel.setBounds(0,0,170,28);sampleRate.setBounds(180,0,Math.max(1,w-180),28);blockLabel.setBounds(0,44,170,28);blockFrames.setBounds(180,44,Math.max(1,w-180),28);restartHint.setBounds(0,84,w,36);info.setBounds(0,140,w,48);document.setBounds(0,204,w,28);devices.setBounds(0,252,w,28);}
-            });
+            pages.addPage("plugins",()->AppText.literal("Plugins"),pluginSettings);
+            pluginSettings.install.addActionListener(e->owner.installPlugin(pluginSettings,pluginSettings::refresh));
+            pluginSettings.rebuild.addActionListener(e->owner.rebuildPlugins(pluginSettings,pluginSettings::refresh));
+            pluginSettings.compiler.addActionListener(e->owner.configurePluginCompiler(pluginSettings));
             for(var c:List.of(pages,save,cancel,message))addGL(c);
             curvature.addChangeListener(e->owner.previewCurvature(curvature.getValue()));
             nodeRounding.addChangeListener(e->previewRounding());editorRounding.addChangeListener(e->previewRounding());
