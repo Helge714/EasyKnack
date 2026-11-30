@@ -83,6 +83,26 @@ class SettingsRedesignTest {
             }catch(ReflectiveOperationException e){throw new AssertionError(e);}finally{view.close();frame.dispose();}
         });
     }
+    @Test void shortcutsSaveFromPluginEntryEvenWhileDocumentServiceIsBusy()throws Exception{
+        var frame=new JFrame[1];var view=new WorkspaceView[1];var panel=new SettingsDialog.Panel[1];var finished=new java.util.concurrent.CountDownLatch(1);
+        var old=com.vin.easyknack.app.ApplicationSettings.shortcutOverrides();double nodes=com.vin.easyknack.app.ApplicationSettings.nodeRounding(),controls=com.vin.easyknack.app.ApplicationSettings.editorRounding();
+        var temp=java.nio.file.Files.createTempDirectory("settings-plugin-save-");var manager=new com.vin.easyknack.plugins.PluginManager(temp);
+        var binding=new GLKeyBinding(KeyEvent.VK_9,InputEvent.CTRL_DOWN_MASK|InputEvent.ALT_DOWN_MASK|InputEvent.SHIFT_DOWN_MASK);
+        try{
+            SwingUtilities.invokeAndWait(()->{
+                frame[0]=new JFrame();view[0]=new WorkspaceView(frame[0]);var documents=(DocumentActions)field(view[0],"documents");
+                try{var busy=DocumentActions.class.getDeclaredField("busy");busy.setAccessible(true);busy.setBoolean(documents,true);}catch(ReflectiveOperationException e){throw new AssertionError(e);}
+                panel[0]=new SettingsDialog.Panel(view[0],finished::countDown,(parent,cancelled)->documents.finishPluginDeletions(parent,cancelled,manager));panel[0].setBounds(0,0,920,610);panel[0].pages.selectPage("plugins");panel[0].pages.selectPage("shortcuts");
+                view[0].shortcuts.setBindings(KeyboardShortcuts.INSPECTOR,List.of(binding));panel[0].save.doClick();
+            });
+            assertTrue(finished.await(10,java.util.concurrent.TimeUnit.SECONDS),"Settings Save should complete without plugin work");
+            assertEquals(List.of(binding),KeyboardShortcuts.create().bindings(KeyboardShortcuts.INSPECTOR));
+            SwingUtilities.invokeAndWait(()->assertEquals("shortcuts",panel[0].pages.selectedPage()));
+        }finally{
+            SwingUtilities.invokeAndWait(()->{if(panel[0]!=null)panel[0].closed();if(view[0]!=null)view[0].close();if(frame[0]!=null)frame[0].dispose();});
+            com.vin.easyknack.app.ApplicationSettings.saveCornerRadiiAndShortcuts(nodes,controls,old);
+        }
+    }
     private static Object field(Object o,String name){try{var f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(ReflectiveOperationException e){throw new AssertionError(e);}}
     private static GLKeyEvent key(int code){return new GLKeyEvent(new KeyEvent(new java.awt.Canvas(),KeyEvent.KEY_PRESSED,0,0,code,(char)code));}
     private static GLKeyEvent key(int code,int modifiers){return new GLKeyEvent(new KeyEvent(new java.awt.Canvas(),KeyEvent.KEY_PRESSED,0,modifiers,code,KeyEvent.CHAR_UNDEFINED));}

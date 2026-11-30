@@ -18,6 +18,7 @@ final class SettingsDialog {
     static final class Panel extends GLContainer {
         private final WorkspaceView owner;
         private final Runnable close;
+        private final java.util.function.BiFunction<GLParent,Runnable,java.util.concurrent.CompletionStage<Boolean>> finishPlugins;
         private final java.util.Locale oldLocale=ApplicationSettings.locale();
         private final ApplicationTheme oldTheme=ApplicationTheme.current();
         private final double oldCurvature=ApplicationSettings.connectionCurvature();
@@ -42,8 +43,9 @@ final class SettingsDialog {
         final GLComboBox<Integer> blockFrames=new GLComboBox<>(List.of(32,64,128,256,512,1024,2048));
         final GLLabel message=new GLLabel("");
         final GLShortcutEditor shortcuts;
-        Panel(WorkspaceView owner,Runnable close){
-            this.owner=owner;this.close=close;oldShortcuts=owner.shortcuts.overrides();
+        Panel(WorkspaceView owner,Runnable close){this(owner,close,owner::finishPluginDeletions);}
+        Panel(WorkspaceView owner,Runnable close,java.util.function.BiFunction<GLParent,Runnable,java.util.concurrent.CompletionStage<Boolean>> finishPlugins){
+            this.owner=owner;this.close=close;this.finishPlugins=finishPlugins;oldShortcuts=owner.shortcuts.overrides();
             shortcuts=new GLShortcutEditor(owner.shortcuts,()->{owner.applyShortcutBindings();setGLInputMap(owner.getGLInputMap());});
             language.setSelectedItem(oldLocale.getLanguage().equals("de")?"Deutsch":"English");
             documentation.setSelectedItem(DocumentationViewer.Language.read(ApplicationSettings.documentationLanguage()));
@@ -107,10 +109,10 @@ final class SettingsDialog {
         private void save(){
             if(pluginSettings.isBusy()){message.setText(AppText.text("plugins.wait"));return;}
             save.setEnabled(false);cancel.setEnabled(false);
-            pluginSettings.saveChanges().thenCompose(saved->Boolean.TRUE.equals(saved)?owner.finishPluginDeletions(this,()->{pages.selectPage("plugins");pluginSettings.refresh();}):java.util.concurrent.CompletableFuture.completedFuture(false)).whenComplete((accepted,failure)->java.awt.EventQueue.invokeLater(()->{
+            pluginSettings.saveChanges().thenCompose(saved->Boolean.TRUE.equals(saved)?finishPlugins.apply(this,()->{pages.selectPage("plugins");pluginSettings.refresh();}):java.util.concurrent.CompletableFuture.completedFuture(false)).whenComplete((accepted,failure)->java.awt.EventQueue.invokeLater(()->{
                 if(disposed)return;save.setEnabled(true);cancel.setEnabled(true);
                 if(failure!=null){message.setText(failure.getMessage());return;}
-                if(Boolean.TRUE.equals(accepted))persistSettings();else {pages.selectPage("plugins");pluginSettings.refresh();}
+                if(Boolean.TRUE.equals(accepted))persistSettings();
             }));
         }
         private void persistSettings(){

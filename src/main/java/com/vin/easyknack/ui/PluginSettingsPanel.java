@@ -16,7 +16,11 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
     final List<Row> rows=new ArrayList<>();
     final GLButton install=new GLButton(AppText.literal("Install source plugin …")),rebuild=new GLButton(AppText.literal("Rebuild plugins")),compiler=new GLButton(AppText.literal("Configure C++ compiler …"));
     private final GLLabel status=new GLLabel("");
-    final GLButton advanced=new GLButton(AppText.text("plugins.advanced"));
+    private final GLContainer advancedContent=new GLContainer(){
+        protected void record(GLContext2D c){}
+        protected void resized(float w,float h){rebuild.setBounds(0,8,w,28);compiler.setBounds(0,44,w,28);}
+    };
+    final GLCollapsiblePanel advanced=new GLCollapsiblePanel(AppText.text("plugins.advanced"),advancedContent);
     private final Rows list=new Rows();
     private final class Rows extends GLContainer {
         protected void record(GLContext2D c){}
@@ -25,7 +29,7 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
     }
     private final GLScrollPane scroll=new GLScrollPane(list);
     private final PluginManager manager;
-    private boolean busy,closed,advancedExpanded;
+    private boolean busy,closed;
     private final Map<String,Boolean> enabledDraft=new HashMap<>(),deletionDraft=new HashMap<>();
     private String selectedId;
     Row installationRow;
@@ -53,14 +57,9 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
 
     PluginSettingsPanel(){this(PluginManager.current());}
     PluginSettingsPanel(PluginManager manager){
-        this.manager=manager;for(var c:List.of(scroll,install,advanced,rebuild,compiler,status))addGL(c);
-        rebuild.setVisible(false);compiler.setVisible(false);
-        advanced.setIcon(com.vingame.glswing.rendering.GLBuiltinIcons.MOVE_DOWN.icon());
-        advanced.addActionListener(e->{
-            advancedExpanded=!advancedExpanded;rebuild.setVisible(advancedExpanded);compiler.setVisible(advancedExpanded);
-            advanced.setIcon((advancedExpanded?com.vingame.glswing.rendering.GLBuiltinIcons.MOVE_UP:com.vingame.glswing.rendering.GLBuiltinIcons.MOVE_DOWN).icon());
-            resized(getWidth(),getHeight());repaintGL();
-        });
+        this.manager=manager;advancedContent.setPreferredGLSize(240,80);advancedContent.addGL(rebuild);advancedContent.addGL(compiler);
+        for(var c:List.of(scroll,install,advanced,status))addGL(c);
+        advanced.addChangeListener(e->{resized(getWidth(),getHeight());repaintGL();});
         scroll.setContentTracksViewportWidth(true);refresh();
     }
     final class Row extends GLControl {
@@ -126,7 +125,7 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
         if(installationRow!=null)list.addGL(installationRow);updateListGeometry();
         rows.forEach(Row::selectionChanged);updateEnabled();repaintGL();
     }catch(Exception e){status.setText(e.getMessage());}}
-    private void updateEnabled(){for(var row:rows){row.enabled.setEnabled(!busy&&!row.entry.pendingDeletion());row.delete.setEnabled(!busy);}install.setEnabled(!busy);advanced.setEnabled(!busy);rebuild.setEnabled(!busy);compiler.setEnabled(!busy);}
+    private void updateEnabled(){for(var row:rows){row.enabled.setEnabled(!busy&&!row.entry.pendingDeletion());row.delete.setEnabled(!busy);}install.setEnabled(!busy);advanced.header().setEnabled(!busy);rebuild.setEnabled(!busy);compiler.setEnabled(!busy);}
     java.util.concurrent.CompletionStage<Boolean> saveChanges(){
         if(busy||closed)return CompletableFuture.completedFuture(false);
         if(enabledDraft.isEmpty()&&deletionDraft.isEmpty())return CompletableFuture.completedFuture(true);
@@ -142,10 +141,10 @@ final class PluginSettingsPanel extends GLContainer implements AutoCloseable {
     }
     protected void record(GLContext2D c){}
     protected void resized(float w,float h){
-        float header=h-80-(advancedExpanded?72:0);
+        float details=advanced.isExpanded()?advancedContent.getPreferredGLSize().height():0;
+        float header=h-52-advanced.headerHeight()-details;
         scroll.setBounds(0,0,w,Math.max(1,header-46));install.setBounds(0,header-36,w,28);
-        advanced.setBounds(0,header,w,28);
-        rebuild.setBounds(16,header+36,Math.max(1,w-16),28);compiler.setBounds(16,header+72,Math.max(1,w-16),28);
+        advanced.setBounds(0,header,w,advanced.headerHeight()+details);
         status.setBounds(0,h-44,w,36);
     }
     public void close(){closed=true;animation.stop();}

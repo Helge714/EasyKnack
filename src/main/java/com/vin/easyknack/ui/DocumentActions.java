@@ -301,13 +301,19 @@ final class DocumentActions implements AutoCloseable {
             clearRecovery();path = saved; checkpoint = NodeDocuments.comparable(snapshot); updateTitle(); result.complete(true);
         });
     }
-    CompletionStage<Boolean> finishPluginDeletions(GLParent dialogOwner,Runnable cancelled){
-        if(busy||closed)return CompletableFuture.completedFuture(false);
-        var result=new CompletableFuture<Boolean>();finishPluginDeletions(result,false,dialogOwner,cancelled);return result;
+    CompletionStage<Boolean> finishPluginDeletions(GLParent dialogOwner,Runnable cancelled){return finishPluginDeletions(dialogOwner,cancelled,com.vin.easyknack.plugins.PluginManager.current());}
+    CompletionStage<Boolean> finishPluginDeletions(GLParent dialogOwner,Runnable cancelled,com.vin.easyknack.plugins.PluginManager manager){
+        if(closed)return CompletableFuture.failedFuture(new IllegalStateException(AppText.text("plugins.wait")));
+        var result=new CompletableFuture<Boolean>();
+        onUi(CompletableFuture.supplyAsync(()->{try{return manager.pendingDeletions().isEmpty();}catch(java.io.IOException e){throw new CompletionException(e);}}),(empty,failure)->{
+            if(failure!=null)result.completeExceptionally(failure);
+            else if(Boolean.TRUE.equals(empty))result.complete(true);
+            else if(busy)result.completeExceptionally(new IllegalStateException(AppText.text("plugins.wait")));
+            else finishPluginDeletions(result,false,dialogOwner,cancelled,manager);
+        });return result;
     }
-    private void finishPluginDeletions(CompletableFuture<Boolean> result,boolean confirmed,GLParent dialogOwner,Runnable cancelled){
+    private void finishPluginDeletions(CompletableFuture<Boolean> result,boolean confirmed,GLParent dialogOwner,Runnable cancelled,com.vin.easyknack.plugins.PluginManager manager){
         busy=true;WorkspaceController.rememberPluginContracts();var references=WorkspaceController.referencedPlugins();
-        var manager=com.vin.easyknack.plugins.PluginManager.current();
         onUi(CompletableFuture.supplyAsync(()->{try{return PluginDeletions.process(manager,references,confirmed);}catch(java.io.IOException e){throw new CompletionException(e);}}),(deletions,failure)->{
             busy=false;
             if(failure!=null){error(GLDocumentOperation.SAVE,path,failure);result.complete(false);return;}
@@ -327,7 +333,7 @@ final class DocumentActions implements AutoCloseable {
             };
             Runnable cancel=()->{if(decided[0])return;decided[0]=true;busy=false;result.complete(false);cancelled.run();};
             no.addActionListener(e->{ref[0].close();cancel.run();});
-            yes.addActionListener(e->{decided[0]=true;ref[0].close();busy=false;finishPluginDeletions(result,true,dialogOwner,cancelled);});
+            yes.addActionListener(e->{decided[0]=true;ref[0].close();busy=false;finishPluginDeletions(result,true,dialogOwner,cancelled,manager);});
             ref[0]=new GLDialog(AppText.text("plugins.manage"),content);ref[0].setDecoration(GLDialog.Decoration.THEMED);ref[0].setSize(760,340);ref[0].closedFuture().thenRun(()->EventQueue.invokeLater(cancel));ref[0].show(dialogOwner);
         });
     }

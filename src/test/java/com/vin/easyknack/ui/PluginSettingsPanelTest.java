@@ -60,12 +60,12 @@ class PluginSettingsPanelTest {
     }
     @Test void advancedActionsExpandInlineAndCollapseAgain()throws Exception{
         SwingUtilities.invokeAndWait(()->{var panel=new PluginSettingsPanel(new PluginManager(home));try{
-            panel.setBounds(0,0,640,400);assertFalse(panel.rebuild.isVisible());assertFalse(panel.compiler.isVisible());
-            float collapsedY=panel.install.getY();panel.advanced.doClick();
-            assertTrue(panel.rebuild.isVisible());assertTrue(panel.compiler.isVisible());assertTrue(panel.install.getY()<collapsedY);
-            assertTrue(panel.rebuild.getY()>=panel.advanced.getY()+panel.advanced.getHeight());assertTrue(panel.compiler.getY()>=panel.rebuild.getY()+panel.rebuild.getHeight());
+            panel.setBounds(0,0,640,400);assertFalse(panel.advanced.content().isVisible());
+            float collapsedY=panel.install.getY();panel.advanced.header().doClick();
+            assertTrue(panel.advanced.content().isVisible());assertTrue(panel.install.getY()<collapsedY);
+            assertTrue(panel.advanced.content().getY()>=panel.advanced.headerHeight());assertTrue(panel.compiler.getY()>=panel.rebuild.getY()+panel.rebuild.getHeight());
             if(Boolean.getBoolean("glswing.test.gl"))try{javax.imageio.ImageIO.write(com.vingame.glswing.rendering.GLComponentImageCapture.capture(panel,640,400,640,400,false),"png",new java.io.File("target/settings-plugin-advanced.png"));}catch(java.io.IOException e){throw new AssertionError(e);}
-            panel.advanced.doClick();assertFalse(panel.rebuild.isVisible());assertFalse(panel.compiler.isVisible());assertEquals(collapsedY,panel.install.getY());
+            panel.advanced.header().doClick();assertFalse(panel.advanced.content().isVisible());assertEquals(collapsedY,panel.install.getY());
         }finally{panel.close();}});
     }
     @Test void cancelDiscardsPluginDraftAndSaveCommitsBothFlags()throws Exception{
