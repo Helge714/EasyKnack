@@ -30,7 +30,7 @@ Import copies selected definitions, dependencies and editor templates without a 
 
 Ungroup preserves input values and connections. Redundant generated unit adapters are removed; real conversions and adapters needed for control behavior remain. Authored Unit Converter nodes are retained.
 
-**Bake** compiles locally while keeping the graph editable. Internal processing changes can require recompilation; Bake does not guarantee a speedup. Its local binary cache is not embedded in the document. Group export writes a source plugin; installation compiles it. Export of coupled standalone sliders, checkboxes and triggers is limited. Test the interface before sharing; external media remain external files.
+**Bake** compiles locally while keeping the graph editable. Internal processing changes can require recompilation; Bake does not guarantee a speedup. Its local binary cache is not embedded in the document. Group export writes a source plugin; installation compiles it. Coupled standalone scalar sliders, checkboxes, choices and trigger buttons remain usable after export, including ordinary nested groups. Editing an outer scalar control does not invalidate its Bake. Coupled vectors and scalar targets inside separately compiled Instance/Spectral domains are not yet exportable; unsupported bindings produce an error. Test the interface before sharing; external media remain external files.
 
 [Manual](index.md) · [Node index](../../nodes/en/index.md) · [Deutsch](../de/groups.md)
 

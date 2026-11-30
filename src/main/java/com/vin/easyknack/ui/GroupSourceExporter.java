@@ -57,17 +57,11 @@ final class GroupSourceExporter {
         var registry=new GLCompositeGraphRegistry();NodeDocuments.assets(document).forEach(registry::registerAsset);
         var descriptor=registry.findComposite(instance.typeId()).orElseThrow(()->new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Select one group to export.")));
         var asset=registry.findAsset(descriptor.assetId()).orElseThrow();
-        var pending=new ArrayDeque<GLNodeGraphAsset>();var checked=new HashSet<String>();pending.add(asset);
-        while(!pending.isEmpty()){
-            var candidate=pending.removeFirst();if(!checked.add(candidate.id()))continue;
-            for(var port:candidate.compositeDescriptor().portMappings())if(!GroupEditorCopies.targets(port).isEmpty()&&!GroupInputs.choice(port))
-                throw new IllegalArgumentException(AppText.text("group.editor.exportUnsupported"));
-            for(var node:candidate.graph().nodes())registry.findComposite(node.typeId()).flatMap(d->registry.findAsset(d.assetId())).ifPresent(pending::add);
-        }
         String suffix=UUID.nameUUIDFromBytes((asset.id()+instance.id()).getBytes(StandardCharsets.UTF_8)).toString().replace("-","").substring(0,12);
         String className=(local?"LocalBakedGroup":"BakedGroup")+suffix,processor=(local?"local_baked_":"baked_")+suffix;
         var inputs=new ArrayList<Port>();var outputs=new ArrayList<Port>();
         var groupChoices=GroupChoices.choices(asset,registry);
+        var coupled=ExportCoupledEditors.parameters(asset,instance,registry);
         for(var mapping:descriptor.portMappings()){
             if(GroupInputs.editorOnly(mapping))continue;
             var signal=Arrays.stream(SignalCategory.values()).filter(v->v.valueTypeId().equals(mapping.publicPort().valueTypeId())).findFirst().orElse(SignalCategory.VALUE);
@@ -141,19 +135,20 @@ final class GroupSourceExporter {
         var choices=new ArrayList<ChoiceParameter>();
         for(var choice:groupChoices)choices.add(new ChoiceParameter(choice.id(),choice.label(),inputs.stream().filter(p->GroupInputs.choice(p.mapping)&&GroupInputs.property(p.mapping).equals(choice.id())).map(Port::id).findFirst().orElse(new PropertyId("choice_"+choices.size())),GroupChoices.copy(choice.editor(),GroupChoices.selection(asset,choice,instance.properties().getOrDefault(choice.id(),choice.editor().defaultValue())))));
         var dynamic=choiceTokens(root,registry,instance,choices,graph,order,sources,inputIds);
+        coupled=ExportCoupledEditors.bind(coupled,instance,prepared.registry(),prepared.registry().findComposite(instance.typeId()).orElseThrow(),result,order,dynamic);
         boolean experimental=ExperimentalFeatures.requiresOptIn(instance.typeId(),registry.assets());
         var dependencies=feedbackDependencies(graph,inputs,outputs,inputIds,outputIds,validationTypes);
         boolean sampleFeedback=order.stream().allMatch(n->NodeRegistry.require(n.typeId()).supportsSampleFeedback());
         boolean triggerFeedback=order.stream().allMatch(n->NodeRegistry.require(n.typeId()).supportsTriggerFeedback());
-        var definition=new ExportDefinition(className,processor,inputs,outputs,ratePlan,choices,editorOrder(asset,inputs,choices),experimental,dependencies,sampleFeedback,triggerFeedback);
+        var definition=new ExportDefinition(className,processor,inputs,outputs,ratePlan,choices,coupled,editorOrder(asset,inputs,choices,coupled),experimental,dependencies,sampleFeedback,triggerFeedback);
         String monitorSource=new NodeState(asset.metadata()).text(PitchReadoutEditor.GROUP_MONITOR,"");
         String monitorPath="";
         for(int i=0;i<order.size();i++){
             var origin=result.origins().get(order.get(i).id());
             if(origin!=null&&origin.sourceNodeId().toString().equals(monitorSource)&&order.get(i).typeId().equals("easyknack.analysis.pitchmonitor"))monitorPath="node"+i;
         }
-        String java=javaSource(className,processor,asset,inputs,outputs,ratePlan,choices,monitorPath,experimental,dependencies,sampleFeedback,triggerFeedback);
-        var nativeSource=nativeSource(className,processor,definition,order,sources,inputIds,outputIds,inputs,outputs,boundaryRate,dynamic,choices.isEmpty());
+        String java=javaSource(className,processor,asset,inputs,outputs,ratePlan,choices,coupled,monitorPath,experimental,dependencies,sampleFeedback,triggerFeedback);
+        var nativeSource=nativeSource(className,processor,definition,order,sources,inputIds,outputIds,inputs,outputs,boundaryRate,dynamic,choices.isEmpty()&&coupled.isEmpty());
         String cpp=nativeSource.code();
         var files=new LinkedHashMap<String,String>();
         files.putAll(com.vin.easyknack.plugins.PluginLicensing.files());
@@ -197,7 +192,8 @@ final class GroupSourceExporter {
                 Internal rates and event timing are preserved; Auto follows the connected input rates. Unmerged public voice outputs must belong
                 to one voice domain, and must not be mixed with MIDI outputs in the same node.
                 External polyphony gets independent state; internal voices are rendered once and cached.
-                Device choices and internal parameters are baked. Export a MIDI input port to choose or
+                Coupled public scalar controls, choices and trigger actions remain editable.
+                Other device choices and internal parameters are baked. Export a MIDI input port to choose or
                 play a keyboard outside the node. An internal keyboard has no focus widget in the export.
                 This is a source package for the current EasyKnack API, not a binary plugin ABI.
                 """);
@@ -300,7 +296,7 @@ final class GroupSourceExporter {
         var expanded=new String[program.length+programToken];System.arraycopy(payload,0,expanded,0,programToken);System.arraycopy(program,0,expanded,programToken,program.length);return expanded;
     }
     private static String editor(Editor value){
-        if(value instanceof Editor.Trigger)return "new Editor.Trigger()";
+        if(value instanceof Editor.Trigger trigger)return "new Editor.Trigger(java.util.List.of("+String.join(",",trigger.targets().stream().map(GroupSourceExporter::quote).toList())+"))";
         if(value instanceof Editor.ComboBox<?> c)return choiceEditor(new ChoiceParameter("","",new PropertyId("unused"),GroupChoices.copy(c,c.defaultValue())));
         if(value instanceof Editor.Toggle t)return "new Editor.Toggle("+t.value()+")";
         var s=(Editor.Slider)value;
@@ -309,7 +305,7 @@ final class GroupSourceExporter {
     private static String formatsSource(UnitFormats f){
         return "new UnitFormats(UnitFormat."+f.stored().name()+",UnitFormat."+f.initial().name()+",java.util.List.of("+String.join(",",f.choices().stream().map(u->"UnitFormat."+u.name()).toList())+"))";
     }
-    private static String javaSource(String name,String processor,GLNodeGraphAsset asset,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,String monitorPath,boolean experimental,Map<String,Set<String>> dependencies,boolean sampleFeedback,boolean triggerFeedback){
+    private static String javaSource(String name,String processor,GLNodeGraphAsset asset,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,List<ExportCoupledEditors.Parameter> coupled,String monitorPath,boolean experimental,Map<String,Set<String>> dependencies,boolean sampleFeedback,boolean triggerFeedback){
         String kind=new NodeState(asset.metadata()).text("easyknack.kind","AUDIO");
         var category=Arrays.stream(NodeCategory.choices()).filter(c->c.matches(new NodeState(asset.metadata()).text("easyknack.category",""))).findFirst().orElse(NodeCategory.EFFECT);
         var s=new StringBuilder("package com.vin.easyknack.nodes;\n@RegisterNode(id=\"easyknack.baked.").append(processor.replace("_", "")).append("\",title=").append(quote(groupTitle(asset))).append(",category=NodeCategory.").append(category.name()).append(",kind=NodeKind.").append(NodeKind.valueOf(kind).name()).append(",experimental=").append(experimental).append(")\npublic final class ").append(name).append(" extends BasicNode {\n");
@@ -324,14 +320,16 @@ final class GroupSourceExporter {
         s.append("    public void define(NodeBuilder n,NodeState s){\n");
         if(!monitorPath.isEmpty())s.append("        n.addEditor(new PropertyId(\"pitch_readout\"),\"Pitch\",new PitchReadoutEditor(").append(quote(monitorPath)).append(")).keepVisibleOnHide();\n");
         for(var p:outputs)s.append("        n.addOutput(").append(p.id.value()).append(',').append(quote(p.mapping.publicPort().id())).append(")").append(p.outputFormats==null?"":".formats("+formatsSource(p.outputFormats)+")").append(".signal(SignalCategory.").append(p.signal.name()).append(").dataType(PortDataType.").append(p.dataType().name()).append(").rate(").append((p.signal==SignalCategory.MIDI||p.signal==SignalCategory.TRIGGER)?"ProcessingRate.EVENT":"ProcessingRate.fromId(s.text(ProcessingRate.EFFECTIVE+\".output_"+outputs.indexOf(p)+"\",PLAN.resolveOutputs(java.util.Map.of()).get("+outputs.indexOf(p)+").id()))").append(");\n");
-        for(var id:editorOrder(asset,inputs,choices)){
+        for(var id:editorOrder(asset,inputs,choices,coupled)){
             var port=inputs.stream().filter(p->p.id.value().equals(id)).findFirst();
             if(port.isPresent()){var p=port.get();s.append("        n.addInput(").append(p.id.value()).append(',').append(quote(p.mapping.publicPort().id()));if(p.editor!=null)s.append(',').append(editor(p.editor));s.append(").signal(SignalCategory.").append(p.signal.name()).append(')');s.append(".dataType(PortDataType.").append(p.dataType().name()).append(").rate(ProcessingRate.").append((p.signal==SignalCategory.MIDI||p.signal==SignalCategory.TRIGGER)?"EVENT":p.resource()?"CONTROL":"AUDIO").append(").socketVisible(").append(p.mapping.presentation().socketVisible()).append(")").append(inputRates(p)==null?"":".rates(PortRates."+inputRates(p).name()+")").append(";\n");}
+            else if(coupled.stream().anyMatch(p->p.id().value().equals(id))){var parameter=coupled.stream().filter(p->p.id().value().equals(id)).findFirst().orElseThrow();s.append("        n.addEditor(new PropertyId(").append(quote(id)).append("),").append(quote(parameter.label())).append(',').append(editor(parameter.editor())).append(");\n");}
             else {var choice=choices.stream().filter(c->c.id.value().equals(id)).findFirst().orElseThrow();s.append("        n.addEditor(new PropertyId(").append(quote(choice.id.value())).append("),").append(quote(choice.label)).append(',').append(choiceEditor(choice)).append(");\n");}
         }
         s.append("    }\n    public NativeProcessor processor(){return new NativeProcessor(").append(quote(processor)).append(',').append(quote("nodes/"+name+".hpp")).append(",ParameterContract.builder()");
         for(var p:inputs){s.append(".source(").append(p.id.value()).append(')');if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))s.append(".value(").append(p.id.value()).append(')');}
         for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))s.append(".value(new PropertyId(").append(quote(choice.id.value())).append("))");
+        for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger))s.append(".value(new PropertyId(").append(quote(parameter.id().value())).append("))");
         s.append(".build());}\n");
         appendRouting(s,asset,inputs,outputs,GroupRouting.INSERT_IN,GroupRouting.INSERT_OUT,"insert","InsertionRouting");
         appendRouting(s,asset,inputs,outputs,GroupRouting.MUTE_IN,GroupRouting.MUTE_OUT,"mute","MuteRouting");
@@ -341,10 +339,11 @@ final class GroupSourceExporter {
         if(p.dataType()!=PortDataType.SIGNAL&&p.dataType()!=PortDataType.VECTOR)return null;
         return switch(GroupInputSettings.selectedRate(p.mapping)){case CONTROL->PortRates.CONTROL;case AUDIO->PortRates.AUDIO;default->PortRates.AUDIO_CONTROL;};
     }
-    private static List<String> editorOrder(GLNodeGraphAsset asset,List<Port> inputs,List<ChoiceParameter> choices){
+    private static List<String> editorOrder(GLNodeGraphAsset asset,List<Port> inputs,List<ChoiceParameter> choices,List<ExportCoupledEditors.Parameter> coupled){
         var order=new LinkedHashSet<String>();
         for(var mapping:asset.compositeDescriptor().portMappings()){
             inputs.stream().filter(p->p.mapping.publicPort().id().equals(mapping.publicPort().id())).forEach(p->order.add(p.id.value()));
+            coupled.stream().filter(p->p.port().publicPort().id().equals(mapping.publicPort().id())).forEach(p->order.add(p.id().value()));
             if(GroupInputs.choice(mapping))choices.stream().filter(c->c.property.equals(GroupInputs.property(mapping))).forEach(c->order.add(c.id.value()));
         }
         inputs.forEach(p->order.add(p.id.value()));choices.forEach(c->order.add(c.id.value()));return List.copyOf(order);
@@ -359,8 +358,8 @@ final class GroupSourceExporter {
     }
     private static List<Port> concat(List<Port> a,List<Port> b){var result=new ArrayList<>(a);result.addAll(b);return result;}
     static final class ExportDefinition extends BasicNode {
-        final String name,id;final List<Port> inputs,outputs;final BakedRatePlan ratePlan;final List<ChoiceParameter> choices;final List<String> editorOrder;final boolean experimental,sampleFeedback,triggerFeedback;final Map<String,Set<String>> dependencies;
-        ExportDefinition(String name,String id,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,List<String> editorOrder,boolean experimental,Map<String,Set<String>> dependencies,boolean sampleFeedback,boolean triggerFeedback){this.sampleFeedback=sampleFeedback;this.triggerFeedback=triggerFeedback;this.dependencies=dependencies;this.experimental=experimental;this.editorOrder=List.copyOf(editorOrder);this.name=name;this.id=id;this.inputs=inputs;this.outputs=outputs;this.ratePlan=ratePlan;this.choices=List.copyOf(choices);}
+        final String name,id;final List<Port> inputs,outputs;final BakedRatePlan ratePlan;final List<ChoiceParameter> choices;final List<ExportCoupledEditors.Parameter> coupled;final List<String> editorOrder;final boolean experimental,sampleFeedback,triggerFeedback;final Map<String,Set<String>> dependencies;
+        ExportDefinition(String name,String id,List<Port> inputs,List<Port> outputs,BakedRatePlan ratePlan,List<ChoiceParameter> choices,List<ExportCoupledEditors.Parameter> coupled,List<String> editorOrder,boolean experimental,Map<String,Set<String>> dependencies,boolean sampleFeedback,boolean triggerFeedback){this.coupled=List.copyOf(coupled);this.sampleFeedback=sampleFeedback;this.triggerFeedback=triggerFeedback;this.dependencies=dependencies;this.experimental=experimental;this.editorOrder=List.copyOf(editorOrder);this.name=name;this.id=id;this.inputs=inputs;this.outputs=outputs;this.ratePlan=ratePlan;this.choices=List.copyOf(choices);}
         @Override public boolean supportsSampleFeedback(){return sampleFeedback;}
         @Override public boolean supportsTriggerFeedback(){return triggerFeedback;}
         @Override public Map<String,Set<String>> currentInputDependencies(NodeState state){return dependencies;}
@@ -372,6 +371,7 @@ final class GroupSourceExporter {
             for(var id:editorOrder){
                 var port=inputs.stream().filter(p->p.id.value().equals(id)).findFirst();
                 if(port.isPresent()){var p=port.get();decorate((p.editor==null?n.addInput(p.id,p.mapping.publicPort().id()):n.addInput(p.id,p.mapping.publicPort().id(),p.editor)).socketVisible(p.mapping.presentation().socketVisible()),p,s);}
+                else if(coupled.stream().anyMatch(p->p.id().value().equals(id))){var parameter=coupled.stream().filter(p->p.id().value().equals(id)).findFirst().orElseThrow();n.addEditor(parameter.id(),parameter.label(),parameter.editor());}
                 else {var choice=choices.stream().filter(c->c.id.value().equals(id)).findFirst().orElseThrow();n.addEditor(choice.id,choice.label,choice.editor);}
             }
         }
@@ -379,7 +379,7 @@ final class GroupSourceExporter {
         @Override public Map<String,GLNodeValue> defaults(){var values=new HashMap<>(super.defaults());values.put("rate",GLNodeValue.of("auto"));return values;}
         @Override public ProcessingRate resolveAutomaticRate(NodeState state,Map<PropertyId,ProcessingRate> incoming){return ratePlan.resolve(incoming);}
         @Override public List<ProcessingRate> resolveAutomaticOutputRates(NodeState state,Map<PropertyId,ProcessingRate> incoming){return ratePlan.resolveOutputs(incoming);}
-        public NativeProcessor processor(){var b=ParameterContract.builder();for(var p:inputs){b.source(p.id);if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))b.value(p.id);}for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))b.value(choice.id);return new NativeProcessor(id,"nodes/"+name+".hpp",b.build());}
+        public NativeProcessor processor(){var b=ParameterContract.builder();for(var p:inputs){b.source(p.id);if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))b.value(p.id);}for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))b.value(choice.id);for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger))b.value(parameter.id());return new NativeProcessor(id,"nodes/"+name+".hpp",b.build());}
     }
     private static Map<String,Set<String>> feedbackDependencies(GLNodeGraphSnapshot graph,List<Port> inputs,List<Port> outputs,List<GLNodeId> inputIds,List<GLNodeId> outputIds,GLNodeTypeRegistry types){
         var contracts=NodeRegistry.executionContracts();for(var node:graph.nodes())contracts.definitions().normalize(node);
@@ -449,7 +449,7 @@ final class GroupSourceExporter {
                 .append(" ").append(outputs.get(i).nativeKind()).append(" @ ").append(midi?"e e":outputs.get(i).resource()?"c c":boundaryRate.code()+" "+boundaryRate.code());types.add("BakedOutput");
         }
         if(types.size()>256)throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Export exceeds the native graph budget including boundary ports (256)."));
-        var s=new StringBuilder("#pragma once\n#include \"ParameterContracts.hpp\"\n#include \"BakedGraph.hpp\"\n#include \"SimdMath.hpp\"\n#include <sstream>\n");
+        var s=new StringBuilder("#pragma once\n#include \"ParameterContracts.hpp\"\n#include \"BakedGraph.hpp\"\n#include \"SimdMath.hpp\"\n#include \"ParameterText.hpp\"\n#include <sstream>\n");
         for(var header:nodes.stream().map(n->NodeRegistry.require(n.typeId()).processor().header()).distinct().toList())s.append("#include ").append(quote(header)).append('\n');
         boolean specialized=dynamic.isEmpty()&&StatefulChainSpecialization.supports(nodes,sources,inputs.size(),outputs.size()) && reference(sources.get(new GLNodeEndpoint(targets.get(0),"audio-in")),nodes,indices,external)==2;
         if(specialized)s.append("#include \"OscGainFilterKernel.hpp\"\n");

@@ -8,6 +8,10 @@ public final class ManualTriggers {
     public static void receiver(java.util.function.Consumer<String> value){receiver=value;}
     public static void aliases(java.util.Map<String,java.util.List<String>> value){aliases=java.util.Map.copyOf(value);}
     public static void fire(String id,String property){
-        for(String target:new java.util.LinkedHashSet<>(aliases.getOrDefault(id,java.util.List.of(id))))receiver.accept(target+":"+property);
+        String owner=id,suffix="";
+        while(!aliases.containsKey(owner)&&owner.contains("/")){int split=owner.lastIndexOf('/');suffix=owner.substring(split)+suffix;owner=owner.substring(0,split);}
+        var targets=aliases.get(owner);
+        if(targets==null)receiver.accept(id+":"+property);
+        else for(String target:new java.util.LinkedHashSet<>(targets))receiver.accept(target+suffix+":"+property);
     }
 }

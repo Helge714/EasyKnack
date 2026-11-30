@@ -19,8 +19,12 @@ final class GroupInputTriggers {
         for(var endpoint:endpoints){
             var node=asset.graph().findNode(endpoint.nodeId()).orElse(null);if(node==null)continue;
             var nested=groups.findComposite(node.typeId()).orElse(null);
-            if(nested==null)targets.add(path+node.id()+":"+endpoint.portId());
-            else for(var child:nested.portMappings())if(child.publicPort().id().equals(endpoint.portId()))collect(groups,nested,child,path+node.id()+"/",targets,visiting);
+            if(nested==null){
+                var definition=com.vin.easyknack.nodes.NodeRegistry.find(node.typeId()).orElse(null);
+                var row=definition==null?null:definition.layout(new com.vin.easyknack.nodes.NodeState(node.properties())).rows().stream().filter(r->r.id().equals(endpoint.portId())).findFirst().orElse(null);
+                if(row!=null&&row.editor() instanceof com.vin.easyknack.nodes.Editor.Trigger trigger&&!trigger.targets().isEmpty())for(String target:trigger.targets())targets.add(path+node.id()+"/"+target);
+                else targets.add(path+node.id()+":"+endpoint.portId());
+            }else{var child=GroupEditorCopies.groupPort(nested,endpoint.portId());if(child!=null)collect(groups,nested,child,path+node.id()+"/",targets,visiting);}
         }
         visiting.remove(key);
     }

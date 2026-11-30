@@ -67,7 +67,7 @@ public final class SampleFusion {
                 slot++;
             }
             s.append("            const float* inputs").append(i).append("[]={").append(arguments.isEmpty()?"nullptr":String.join(",",arguments)).append("};\n");
-            s.append("            ProcessContext context").append(i).append("{inputs").append(i).append(',').append(arguments.size()).append(",&value").append(i).append(",1,sampleRate,&silence,static_cast<std::size_t>(frames),io,static_cast<std::size_t>(channel)};context").append(i).append(".samplewise=!control").append(i).append(";context").append(i).append(".midiSource=midi;\n");
+            s.append("            ProcessContext context").append(i).append("{inputs").append(i).append(',').append(arguments.size()).append(",&value").append(i).append(",1,static_cast<double>(sampleRate),&silence,static_cast<std::size_t>(frames),io,static_cast<std::size_t>(channel)};context").append(i).append(".samplewise=!control").append(i).append(";context").append(i).append(".midiSource=midi;\n");
             if(d instanceof OscillatorNode){
                 var frequency=sources.get(new GLNodeEndpoint(n.id(),"frequency"));
                 String fixed=frequency==null?"p"+i+".currentFrequency==p"+i+".frequency":"n"+i+".inputRates[0]=='c'||graph.nodes["+(reference.applyAsInt(frequency)%256)+"].outputRate("+(reference.applyAsInt(frequency)/256)+")== 'c'";

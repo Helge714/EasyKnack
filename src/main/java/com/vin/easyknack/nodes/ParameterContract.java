@@ -51,6 +51,20 @@ public final class ParameterContract {
         }
         return out.toString();
     }
+    /** Locations of scalar values in this schema's encoded payload (not guessed from token contents). */
+    public Map<PropertyId,Integer> scalarTokenOffsets(BasicNode owner,NodeState state){
+        var merged=new HashMap<>(owner.defaults());merged.putAll(state.values());
+        var resolved=new NodeState(merged,state.connectedInputs());var result=new LinkedHashMap<PropertyId,Integer>();int offset=0;
+        for(var field:fields){
+            if(field.kind()==Kind.VALUE||field.kind()==Kind.INTEGER)result.put(field.id(),offset);
+            offset+=switch(field.kind()){
+                case SOURCE_LIST->1+field.sourceIds().apply(resolved).size();
+                case CURVE->CurveData.nativePayload((String)merged.get(field.id().value()).toJavaValue()).split(" ").length;
+                default->1;
+            };
+        }
+        return Map.copyOf(result);
+    }
     private static String token(String value){
         if(value==null||!value.matches("[A-Za-z0-9_.:+/-]+"))throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Invalid native token"));
         return value;

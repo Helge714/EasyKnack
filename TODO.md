@@ -160,8 +160,11 @@ bug reports are preserved in [the October archive](docs/development/history/TODO
   entry and stereo live/exported spectral execution. Existing rate/channel contracts
   remain authoritative; unknown plugins and documented exclusions stay disabled.
   See [processor support](docs/development/INSTANCE-SUPPORT.md).
-- [ ] Extend export contracts for coupled standalone sliders, checkboxes and trigger
-  actions. Retain explicit export errors until each binding can be represented.
+- [x] Export coupled standalone scalar sliders, checkboxes and transient trigger
+  actions, including ordinary nested groups; retain editable choices and local Bake
+  parameter updates without invalidating compilation.
+- [ ] Extend coupled editor export to vectors and scalar targets inside separately
+  compiled Instance/Spectral domains. Retain explicit errors until represented.
 - [ ] Extend spectral-group boundaries and shared effects deliberately, with defined
   frame timing and resource ownership. Keep spectral execution a distinct domain.
 - [ ] Support precompiled plugin installation as an optional future distribution

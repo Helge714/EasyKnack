@@ -99,7 +99,7 @@ final class GroupBakes implements AutoCloseable {
         var signature=clean(node);
         var definition=registry.findAsset(descriptor.assetId()).orElse(null);
         if(definition!=null)for(var port:definition.compositeDescriptor().portMappings())
-            if(port.publicPort().direction()==GLPortDirection.INPUT && port.presentation().inputEditorId().equals(GLNodeInputEditorRegistry.SLIDER))
+            if(port.publicPort().direction()==GLPortDirection.INPUT && (port.presentation().inputEditorId().equals(GLNodeInputEditorRegistry.SLIDER)||GroupInputSettings.checkbox(port)||!GroupEditorCopies.targets(port).isEmpty()))
                 signature=signature.withoutProperty(GroupUnits.key(port.publicPort().id()));
         if(definition!=null){
             for(var choice:GroupChoices.choices(definition,registry))signature=signature.withoutProperty(choice.id());}
@@ -234,7 +234,9 @@ final class GroupBakes implements AutoCloseable {
                 var entry=replacements.get(m.internalNodeId());if(entry==null)return m;
                 var definition=(GroupSourceExporter.ExportDefinition)entry.source.definition();
                 var choice=definition.choices.stream().filter(c->c.property().equals(m.internalPropertyId())).findFirst();
-                return choice.isPresent()?new GLCompositePropertyMapping(m.publicPropertyId(),m.internalNodeId(),choice.get().id().value(),m.values()):m;
+                if(choice.isPresent())return new GLCompositePropertyMapping(m.publicPropertyId(),m.internalNodeId(),choice.get().id().value(),m.values());
+                var parameter=definition.coupled.stream().filter(p->p.property().equals(m.internalPropertyId())).findFirst();
+                return parameter.isPresent()?new GLCompositePropertyMapping(m.publicPropertyId(),m.internalNodeId(),parameter.get().id().value(),m.values()):m;
             }).toList());
         return new GLNodeGraphAsset(asset.id(),asset.version(),asset.kind(),new GLNodeGraphSnapshot(graph.graphId(),graph.revision(),nodes,wires),asset.viewState(),asset.metadata(),descriptor);
     }
@@ -252,6 +254,11 @@ final class GroupBakes implements AutoCloseable {
             values.put(port.id().value(),GLNodeValue.of(port.editor() instanceof Editor.Toggle ? (value==0?0.0:1.0) : base.convert(value,((Editor.Slider)port.editor()).formats().stored())));
         }
         for(var choice:definition.choices)values.put(choice.id().value(),node.properties().getOrDefault(choice.property(),choice.editor().defaultValue()));
+        for(var parameter:definition.coupled)if(!(parameter.editor() instanceof Editor.Trigger)){
+            var value=node.properties().getOrDefault(parameter.property(),parameter.editor().defaultValue());
+            if(parameter.editor() instanceof Editor.Toggle)value=GLNodeValue.of(((Number)value.toJavaValue()).doubleValue()==0?0.:1.);
+            values.put(parameter.id().value(),value);
+        }
         return new GLGraphNode(node.id(),entry.definition.registration().id(),values);
     }
     private void refresh(){panels.removeIf(ref->ref.get()==null);for(var ref:panels){var panel=ref.get();if(panel!=null)panel.refresh();}}

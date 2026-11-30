@@ -26,15 +26,20 @@ public interface Editor {
             return new Control(text,v->text.setText((String)v.toJavaValue()));
         }
     }
-    record Trigger() implements Editor {
+    record Trigger(java.util.List<String> targets) implements Editor {
+        public Trigger(){this(java.util.List.of());}
+        public Trigger{targets=java.util.List.copyOf(targets);for(String target:targets)if(!target.matches("[A-Za-z0-9_./-]+:[A-Za-z0-9_.-]+"))throw new IllegalArgumentException("Invalid trigger target: "+target);}
         public GLNodeValue defaultValue(){return GLNodeValue.of(0.0);}
-        public Control create(String label,java.util.function.Consumer<GLNodeValue> ignored){
-            return new Control(new TriggerButton(label),value->{});
-        }
+        public Control create(String label,java.util.function.Consumer<GLNodeValue> ignored){return new Control(new TriggerButton(label,targets),value->{});}
     }
     final class TriggerButton extends com.vingame.glswing.ui.GLButton {
         private String nodeId,propertyId;
-        public TriggerButton(String label){super(label);addActionListener(e->{if(nodeId!=null)com.vin.easyknack.audio.ManualTriggers.fire(nodeId,propertyId);});}
+        public TriggerButton(String label){this(label,java.util.List.of());}
+        public TriggerButton(String label,java.util.List<String> targets){super(label);addActionListener(e->{
+            if(nodeId==null)return;
+            if(targets.isEmpty())com.vin.easyknack.audio.ManualTriggers.fire(nodeId,propertyId);
+            else for(String target:targets){int split=target.lastIndexOf(':');com.vin.easyknack.audio.ManualTriggers.fire(nodeId+"/"+target.substring(0,split),target.substring(split+1));}
+        });}
         public void bind(String id,String property){nodeId=id;propertyId=property;}
     }
     GLNodeValue defaultValue();

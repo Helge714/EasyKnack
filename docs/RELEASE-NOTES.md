@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Preserve coupled standalone scalar sliders, checkboxes, choices and trigger actions in group source exports and local Bakes, including ordinary nested groups. Outer scalar edits retain the compiled definition; transient triggers address every coupled target. Unsupported vector bindings and scalar bindings inside separately compiled domains still fail explicitly. Fix generated sample-kernel sample-rate casts for strict C++ compilation.
+
 - Avoid redundant identity Unit Converters when ungrouping. Preserve defaults, fanout, connections and Undo; retain authored converters and adapters needed for real conversion, forced rate or control behavior.
 
 - Use one shared Instance processor capability/type table for Java validation, the native factory and generated export types. Preserve the existing supported set and deliberate exclusions; reject inconsistent declarations during builds.

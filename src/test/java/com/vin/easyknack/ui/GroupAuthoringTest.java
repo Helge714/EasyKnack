@@ -196,7 +196,7 @@ class GroupAuthoringTest {
         }
     }
     @Test void bakeRejectsUnsupportedCouplingsInsteadOfFreezingTheirValues(){
-        var asset=asset(new FilterNode(),"compensate");var doc=document(asset,GLNodeValue.of(1.));
+        var asset=asset(new VectorNode(),VectorNode.VALUE.value());var doc=document(asset,VectorEditor.value(1,2,3,UnitFormat.METRE));
         var error=assertThrows(IllegalArgumentException.class,()->GroupSourceExporter.create(doc,doc.root().graph().nodes().get(0),true));
         assertEquals(AppText.text("group.editor.exportUnsupported"),error.getMessage());
     }
