@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Mark plugin deletions reversibly in Settings. Saving Settings removes unreferenced plugins and asks before deleting plugins still used by open documents or any retained Undo/Redo scope. Cancelling leaves referenced deletion marks available for undo; unreferenced removals still complete.
+- Preserve unavailable plugin nodes, properties and wires as locked, forced-muted error placeholders, with named missing-plugin diagnostics. Ignore their outputs during DSP without pausing unrelated audio. Reinstallation restores their original editable/mute state in all open workspaces. No document, host protocol or plugin ABI change.
+
 - Preserve automatic input rates and output-boundary rates in compiled groups. Audio-rate position resources and interpolated manual Vector controls now retain sample-wise motion through exported plugins; explicitly selected Control inputs remain held per block. Re-export existing source plugins to acquire the input-policy metadata.
 
 - Initialize ordinary groups in Routing, persist stable category IDs, recognize legacy/localized category names and retain categories in source exports. Plugins can declare their own menu categories independently of node colors.

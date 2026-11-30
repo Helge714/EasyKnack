@@ -45,3 +45,11 @@ A reflection symbol beside the title marks mirrored nodes. Arrange uses the
 actual port sides: same-side connections turn into the next row, and mirrored
 feedback paths can return below the forward path. It preserves node orientation
 and never changes the signal connections.
+
+## Plugin removal and unavailable nodes
+
+In **Settings → Plugins**, the trash action marks a plugin for removal and greys its row. Use **Undo deletion** in the same row to keep it. Marks persist across restarts; **Save** in Settings finalizes them. Ordinary document Save and autosave do not remove plugins.
+
+Plugins unused by every open document and its retained Undo/Redo history are removed immediately. For referenced plugins, confirm deletion to keep their nodes and connections as locked, muted error placeholders. Cancel returns to Plugins so you can undo those marks; unused plugins have already been removed.
+
+The same placeholders appear when opening a document with missing plugins. Their outputs are ignored; downstream inputs use their unconnected behavior. Values, connections and the original mute state remain saved. Reinstall the matching plugin to restore its nodes. Older documents without dependency metadata can show only the missing node type, rather than a plugin name.

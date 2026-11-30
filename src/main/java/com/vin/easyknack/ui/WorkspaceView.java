@@ -308,6 +308,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
 
     public java.util.concurrent.CompletionStage<Boolean> requestClose() { return documents.requestClose(); }
     @Override public void close() { com.vin.easyknack.audio.AudioProcessing.removeFormatListener(audioFormatListener);backgroundPreparation.close(); if (launchTimer != null) launchTimer.stop(); volumeOverlay.close(); com.vin.easyknack.audio.FileAudition.stop(); documents.close(); pluginActivity.close(); controller.close(); }
+    java.util.concurrent.CompletionStage<Boolean> finishPluginDeletions(com.vingame.glswing.component.GLParent parent,Runnable cancelled){return documents.finishPluginDeletions(parent,cancelled);}
     void installPlugin(com.vingame.glswing.component.GLParent parent,Runnable changed){documents.importPlugin(parent,changed);}
     void rebuildPlugins(com.vingame.glswing.component.GLParent parent,Runnable changed){documents.rebuildPlugins(parent,changed);}
     void configurePluginCompiler(com.vingame.glswing.component.GLParent parent){documents.configurePluginCompiler(parent);}

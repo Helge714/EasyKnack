@@ -43,7 +43,8 @@ class DocumentCompatibilityTest {
     @Test void newSnapshotsRecordOnlyUsedPluginIdentitiesAndTheirPorts(){
         var document=missingDocument();var types=new GLNodeTypeRegistry();DocumentCompatibility.registerMissing(document,types);
         var dependencies=Map.of("test.missing",new com.vin.easyknack.plugins.PluginManager.Requirement("test_plugin","3","Test Plugin"),"unused.node",new com.vin.easyknack.plugins.PluginManager.Requirement("unused_plugin","1","Unused"));
-        var stamped=DocumentCompatibility.stamp(document,types,dependencies);
+        var root=document.root();var unstamped=new GLNodeGraphDocument(new GLNodeGraphAsset(root.id(),root.version(),root.kind(),root.graph(),root.viewState()),document.embeddedAssets(),List.of());
+        var stamped=DocumentCompatibility.stamp(unstamped,types,dependencies);
         var saved=(GLNodeValue.MapValue)stamped.root().metadata().get(DocumentCompatibility.PLUGINS);
         assertEquals(Set.of("test.missing"),saved.values().keySet());
         var entry=(GLNodeValue.MapValue)saved.values().get("test.missing");assertEquals(GLNodeValue.of("3"),entry.values().get("version"));
@@ -64,5 +65,10 @@ class DocumentCompatibilityTest {
     @Test void productCompatibilityUsesIndependentDevelopmentMinorLines(){
         assertTrue(DocumentCompatibility.compatible("0.5.0","0.5.1"));assertFalse(DocumentCompatibility.compatible("0.4.9","0.5.0"));
         assertTrue(DocumentCompatibility.compatible("1.2.0","1.3.0"));assertFalse(DocumentCompatibility.compatible("1.2.0","2.0.0"));assertFalse(DocumentCompatibility.compatible("1.3.0","1.2.0"));
+    }
+    @Test void savingUnavailableNodesKeepsOriginalDependencyContractRatherThanPlaceholderRelaxations(){
+        var document=missingDocument();var types=new GLNodeTypeRegistry();DocumentCompatibility.registerMissing(document,types);
+        var retained=Map.of("test.missing",new com.vin.easyknack.plugins.PluginManager.Requirement("test_plugin","9","Changed Name"));
+        assertEquals(document.root().metadata().get(DocumentCompatibility.PLUGINS),DocumentCompatibility.stamp(document,types,retained).root().metadata().get(DocumentCompatibility.PLUGINS));
     }
 }

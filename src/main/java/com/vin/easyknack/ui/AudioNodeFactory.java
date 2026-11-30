@@ -33,14 +33,15 @@ final class AudioNodeFactory implements GLNodeViewFactory {
     }
     @Override public void updateNode(GLNode view,GLGraphNode model,GLNodeTypeDescriptor type) { if(view instanceof BasicNodeView basic)basic.update(model); }
     @Override public boolean isViewCurrent(GLNode view,GLGraphNode model,GLNodeTypeDescriptor type) {
-        return view instanceof MissingNodeView?NodeRegistry.find(model.typeId()).isEmpty():((BasicNodeView)view).isCurrent(model,type);
+        return view instanceof MissingNodeView?NodeRegistry.find(model.typeId()).isEmpty():NodeRegistry.find(model.typeId()).isPresent()&&((BasicNodeView)view).isCurrent(model,type);
     }
     static Optional<GLNodeId> idOf(GLNode view) { return view instanceof BasicNodeView basic?Optional.of(basic.nodeId()):view instanceof MissingNodeView missing?Optional.of(missing.id):Optional.empty(); }
 
     private static final class MissingNodeView extends GLNode {
         final GLNodeId id;
+        @Override public void setMuted(boolean ignored){super.setMuted(true);}
         MissingNodeView(GLGraphNode model,GLNodeTypeDescriptor type){
-            super(AppText.format("document.compatibility.placeholder",model.typeId()));id=model.id();
+            super(AppText.format("document.compatibility.placeholder",model.typeId()));id=model.id();setTitleEditable(false);setMuted(true);
             for(var port:type.ports()){
                 var label=new com.vingame.glswing.ui.GLLabel(port.id());label.setPreferredGLSize(120,28);
                 if(port.direction()==GLPortDirection.INPUT)addInput(port.id(),label);else addOutput(port.id(),label);

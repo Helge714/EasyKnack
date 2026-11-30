@@ -21,4 +21,11 @@ class PluginInventoryTest {
         var m=manager();synchronized(m){var listing=java.util.concurrent.CompletableFuture.supplyAsync(()->{try{return m.entries();}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}});assertEquals(1,listing.get(5,java.util.concurrent.TimeUnit.SECONDS).size());}
     }
     @Test void emptyInstallationHasNoEntries()throws Exception{assertTrue(new PluginManager(home).entries().isEmpty());}
+    @Test void deletionMarksSurviveRestartAndCanBeUndoneWithoutChangingEnabledState()throws Exception{
+        var m=manager();m.markForDeletion("test_plugin",true);var reloaded=new PluginManager(home);
+        assertTrue(reloaded.entries().get(0).pendingDeletion());assertTrue(reloaded.entries().get(0).enabled());
+        assertTrue(Files.exists(home.resolve("sources/test_plugin/plugin.properties")));
+        reloaded.markForDeletion("test_plugin",false);assertFalse(m.entries().get(0).pendingDeletion());
+        reloaded.markForDeletion("test_plugin",true);reloaded.remove("test_plugin");assertTrue(m.pendingDeletions().isEmpty());
+    }
 }

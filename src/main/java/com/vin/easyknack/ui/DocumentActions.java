@@ -301,6 +301,36 @@ final class DocumentActions implements AutoCloseable {
             clearRecovery();path = saved; checkpoint = NodeDocuments.comparable(snapshot); updateTitle(); result.complete(true);
         });
     }
+    CompletionStage<Boolean> finishPluginDeletions(GLParent dialogOwner,Runnable cancelled){
+        if(busy||closed)return CompletableFuture.completedFuture(false);
+        var result=new CompletableFuture<Boolean>();finishPluginDeletions(result,false,dialogOwner,cancelled);return result;
+    }
+    private void finishPluginDeletions(CompletableFuture<Boolean> result,boolean confirmed,GLParent dialogOwner,Runnable cancelled){
+        busy=true;WorkspaceController.rememberPluginContracts();var references=WorkspaceController.referencedPlugins();
+        var manager=com.vin.easyknack.plugins.PluginManager.current();
+        onUi(CompletableFuture.supplyAsync(()->{try{return PluginDeletions.process(manager,references,confirmed);}catch(java.io.IOException e){throw new CompletionException(e);}}),(deletions,failure)->{
+            busy=false;
+            if(failure!=null){error(GLDocumentOperation.SAVE,path,failure);result.complete(false);return;}
+            if(!deletions.removed().isEmpty()){manager.retire(deletions.removed());WorkspaceController.refreshPluginAvailability();}
+            if(!deletions.failures().isEmpty()){
+                error(GLDocumentOperation.SAVE,path,new java.io.IOException(deletions.failures().entrySet().stream().map(e->e.getKey()+": "+e.getValue()).collect(java.util.stream.Collectors.joining("\n"))));result.complete(false);return;
+            }
+            if(deletions.referenced().isEmpty()){result.complete(true);return;}
+            busy=true;
+            var names=deletions.referenced().stream().map(e->e.name()+" ("+e.id()+")").collect(java.util.stream.Collectors.joining("\n"));
+            var ref=new GLDialog[1];var decided=new boolean[1];
+            var text=new GLTextArea(AppText.format("plugins.references",names));text.setEditable(false);text.setLineWrap(true);text.setHistoryEnabled(false);var yes=new GLButton(AppText.text("plugins.deleteAnyway"));var no=new GLButton(AppText.text("cancel"));
+            var content=new GLContainer(){
+                {addGL(text);addGL(yes);addGL(no);}
+                protected void record(GLContext2D c){}
+                protected void resized(float w,float h){text.setBounds(16,12,w-32,h-70);yes.setBounds(w-210,h-44,194,28);no.setBounds(16,h-44,120,28);}
+            };
+            Runnable cancel=()->{if(decided[0])return;decided[0]=true;busy=false;result.complete(false);cancelled.run();};
+            no.addActionListener(e->{ref[0].close();cancel.run();});
+            yes.addActionListener(e->{decided[0]=true;ref[0].close();busy=false;finishPluginDeletions(result,true,dialogOwner,cancelled);});
+            ref[0]=new GLDialog(AppText.text("plugins.manage"),content);ref[0].setDecoration(GLDialog.Decoration.THEMED);ref[0].setSize(760,340);ref[0].closedFuture().thenRun(()->EventQueue.invokeLater(cancel));ref[0].show(dialogOwner);
+        });
+    }
     void exportGroup() {
         if(busy||closed)return;
         final GroupSourceExporter.Export exported;

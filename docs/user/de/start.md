@@ -46,3 +46,11 @@ Ein Spiegel-Symbol neben dem Titel kennzeichnet gespiegelte Nodes. Anordnen
 berücksichtigt die tatsächlichen Portseiten: Verbindungen auf derselben Seite
 wechseln in die nächste Zeile, gespiegelte Rückführungen können unter dem Hinweg
 liegen. Ausrichtung und Signalverbindungen bleiben dabei unverändert.
+
+## Plugins entfernen und fehlende Nodes
+
+Unter **Einstellungen → Plugins** merkt der Papierkorb ein Plugin zum Löschen vor und graut seine Zeile aus. **Löschen zurücknehmen** in derselben Zeile behält das Plugin. Die Markierungen bleiben über Neustarts erhalten; **Speichern** in den Einstellungen führt sie aus. Normales Dokumentspeichern und Autosave entfernen keine Plugins.
+
+Plugins ohne Referenzen in allen offenen Dokumenten und deren Undo-/Redo-History werden sofort entfernt. Bei verwendeten Plugins kannst du das Löschen bestätigen: Nodes und Verbindungen bleiben als schreibgeschützte, stummgeschaltete Fehlerplatzhalter erhalten. Abbrechen führt zurück zu Plugins zum Zurücknehmen der Markierungen; unbenutzte Plugins wurden bereits entfernt.
+
+Dieselben Platzhalter erscheinen beim Öffnen einer Datei mit fehlenden Plugins. Ihre Ausgänge werden ignoriert; folgende Eingänge verhalten sich wie unverbundene Eingänge. Werte, Verbindungen und der ursprüngliche Mutezustand bleiben gespeichert. Die erneute Installation des passenden Plugins stellt seine Nodes wieder her. Alte Dokumente ohne Abhängigkeitsangaben können nur den fehlenden Nodetyp statt des Pluginnamens nennen.

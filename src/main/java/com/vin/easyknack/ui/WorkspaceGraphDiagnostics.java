@@ -15,7 +15,7 @@ final class WorkspaceGraphDiagnostics {
     void refresh(com.vingame.glswing.node.GLNodeWorkspace workspace,GLNodeGraph graph,
             com.vingame.glswing.node.composite.GLCompositeGraphRegistry composites,GLNodeTypeRegistry types,
             java.util.function.Supplier<com.vingame.glswing.node.composite.GLCompositeFlattenResult> flattened,
-            boolean multiple,boolean spectral,Map<com.vingame.glswing.node.GLNode,GLGraphNode> presented){
+            boolean multiple,boolean spectral,java.util.function.Function<String,String> missingReason,Map<com.vingame.glswing.node.GLNode,GLGraphNode> presented){
         var current=workspace.currentGraph();if(current==null)return;
         var snapshot=current.snapshot();
         var locale=ApplicationSettings.locale();
@@ -34,8 +34,9 @@ final class WorkspaceGraphDiagnostics {
             }else if(spectral){combined.addAll(SpectralGroups.diagnostics(snapshot));areas=Map.copyOf(SpectralGroups.executionAreas(snapshot));}
             else areas=Map.of();
             combined.addAll(MutedConnections.diagnostics(snapshot,types));
+            combined.addAll(MissingPlugins.diagnostics(snapshot,composites,missingReason));
             displayDiagnostics=combined.stream().distinct().toList();
-            inactive=displayDiagnostics.stream().filter(d->d.code().equals("feedback.ignored")||d.code().equals("mute.ignored")).flatMap(d->d.connectionIds().stream()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+            inactive=displayDiagnostics.stream().filter(d->d.code().equals("feedback.ignored")||d.code().equals("mute.ignored")||d.code().equals("plugin.missing-connection")).flatMap(d->d.connectionIds().stream()).collect(java.util.stream.Collectors.toUnmodifiableSet());
         }
         if(!locale.equals(areaLocale)){appliedAreas.clear();areaLocale=locale;}
         appliedAreas.keySet().removeIf(view->view.getGLParent()!=workspace.editor());

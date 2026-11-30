@@ -23,7 +23,7 @@ final class SettingsDialog {
         private final double oldCurvature=ApplicationSettings.connectionCurvature();
         private final double oldNodes=oldTheme.theme().values().getFloat("node.cornerRadius",9),oldEditors=oldTheme.theme().sliderStyle().cornerRadius();
         private final Map<String,List<com.vingame.glswing.input.GLKeyBinding>> oldShortcuts;
-        private boolean committed,previewing;
+        private boolean committed,previewing,disposed;
         final PluginSettingsPanel pluginSettings=new PluginSettingsPanel();
         final GLSettingsPane pages=new GLSettingsPane();
         final GLLabel languageLabel=new GLLabel(AppText.text("settings.language")),themeLabel=new GLLabel(AppText.text("settings.theme"));
@@ -105,6 +105,15 @@ final class SettingsDialog {
             }catch(Exception failure){message.setText(failure.getMessage());}finally{previewing=false;}
         }
         private void save(){
+            if(pluginSettings.isBusy()){message.setText(AppText.text("plugins.wait"));return;}
+            save.setEnabled(false);cancel.setEnabled(false);
+            owner.finishPluginDeletions(this,()->{pages.selectPage("plugins");pluginSettings.refresh();}).whenComplete((accepted,failure)->java.awt.EventQueue.invokeLater(()->{
+                if(disposed)return;save.setEnabled(true);cancel.setEnabled(true);
+                if(failure!=null){message.setText(failure.getMessage());return;}
+                if(Boolean.TRUE.equals(accepted))persistSettings();else {pages.selectPage("plugins");pluginSettings.refresh();}
+            }));
+        }
+        private void persistSettings(){
             try{
                 shortcuts.cancelPendingEdits();
                 var selected=ApplicationTheme.loadSelection(theme.getSelectedItem().id());
@@ -119,7 +128,7 @@ final class SettingsDialog {
             }catch(Exception failure){message.setText(failure.getMessage());}
         }
         void closed(){
-            pluginSettings.close();
+            disposed=true;pluginSettings.close();
             shortcuts.cancelPendingEdits();
             if(committed)return;
             owner.shortcuts.restore(oldShortcuts);owner.applyShortcutBindings();

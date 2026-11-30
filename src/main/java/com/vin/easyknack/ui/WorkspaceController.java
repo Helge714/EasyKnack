@@ -44,6 +44,30 @@ import com.vingame.glswing.node.model.GLNodeValueTypeRegistry;
 
 /** Owns the model and registries; editing is delegated entirely to the workspace. */
 final class WorkspaceController implements AutoCloseable {
+    private static final java.util.Set<WorkspaceController> LIVE=java.util.Collections.newSetFromMap(new WeakHashMap<>());
+    private final Map<String,GLNodeValue> pluginContracts=new java.util.LinkedHashMap<>();
+    static java.util.Set<String> referencedPlugins(){
+        var result=new java.util.HashSet<String>();for(var controller:List.copyOf(LIVE)){
+            var references=new java.util.HashSet<>(controller.currentTypeReferences());references.addAll(controller.history.retainedReferences());
+            for(String type:references){var id=DocumentCompatibility.pluginId(type,controller.pluginContracts);if(!id.isBlank())result.add(id);}
+        }return java.util.Set.copyOf(result);
+    }
+    private java.util.Set<String> currentTypeReferences(){
+        var refs=new java.util.HashSet<String>();graph.snapshot().nodes().forEach(n->refs.add(n.typeId()));
+        for(var asset:composites.assets())if(asset.compositeDescriptor()!=null&&!asset.id().equals(workspace.currentAssetId()))asset.graph().nodes().forEach(n->refs.add(n.typeId()));
+        if(workspace.currentGraph()!=null)workspace.currentGraph().snapshot().nodes().forEach(n->refs.add(n.typeId()));return refs;
+    }
+    static void rememberPluginContracts(){for(var controller:List.copyOf(LIVE))controller.pluginContracts.putAll(DocumentCompatibility.dependencies(controller.captureDocument()));}
+    static void refreshPluginAvailability(){for(var controller:List.copyOf(LIVE))controller.pluginAvailabilityChanged();}
+    private String missingPluginReason(String type){return DocumentCompatibility.missingReason(type,pluginContracts);}
+    private void pluginAvailabilityChanged(){
+        bakes.reset();nodes.refreshPlugins(catalog);
+        graph.snapshot().nodes().forEach(nodes::normalize);for(var asset:composites.assets())asset.graph().nodes().forEach(nodes::normalize);
+        if(workspace.currentGraph()!=null)workspace.currentGraph().snapshot().nodes().forEach(nodes::normalize);
+        DocumentCompatibility.registerMissing(captureDocument(),types);
+        for(String type:currentTypeReferences())if(MissingPlugins.missing(type,composites))nodes.schemas().register(type,List.of());
+        presented.clear();rateTopology=null;workspace.refreshNodeViews();groupBindings.refreshInspector();refreshNodePresentation();syncAudio();
+    }
     private final GLNodeTypeRegistry types = new GLNodeTypeRegistry();
     private final GLNodeCatalog catalog = new GLNodeCatalog();
     private final GLCompositeGraphRegistry composites = new GLCompositeGraphRegistry();
@@ -151,6 +175,7 @@ final class WorkspaceController implements AutoCloseable {
         });
         workspace.setChangeListener(this::workspaceChanged);
         history.addListener(rateHistoryListener);
+        history.setReferenceProvider(this::currentTypeReferences);LIVE.add(this);
     }
 
     private void compositePresentationChanged(){
@@ -219,7 +244,7 @@ final class WorkspaceController implements AutoCloseable {
         if (target == null) return;
         var node = target.snapshot().findNode(id).orElse(null);
         if(coupledProperties(id).contains(GroupEditorCopies.controlledKey(property)))return;
-        if (node == null || value.equals(node.properties().get(key)) && !node.isPropertyAutomatic(key)) return;
+        if (node == null || MissingPlugins.missing(node.typeId(),composites) || value.equals(node.properties().get(key)) && !node.isPropertyAutomatic(key)) return;
         var before = target.snapshot();
         var after = nodes.normalize(new GLNodeGraphSnapshot(before.graphId(), before.revision(), before.nodes().stream()
                 .map(n -> n.id().equals(id) ? (key.startsWith(GLGraphNode.AUTOMATIC_PREFIX)?n.withoutProperty(GLGraphNode.AUTOMATIC_DEFAULT_PREFIX+key.substring(GLGraphNode.AUTOMATIC_PREFIX.length())).withProperty(key,value):n.withExplicitProperty(key, value)) : n).toList(), before.connections()),java.util.Set.of(id));
@@ -386,7 +411,7 @@ final class WorkspaceController implements AutoCloseable {
         workspace.editor().setEditingActions(new NodeEditingActions(core, () ->
                 workspace.editor().getSelectedNodes().stream().allMatch(view -> AudioNodeFactory.idOf(view)
                         .flatMap(id -> workspace.currentGraph().snapshot().findNode(id))
-                        .flatMap(n -> NodeRegistry.find(n.typeId())).map(n -> n.isMuteable()).orElse(true)),this::editGroup));
+                        .map(n -> !MissingPlugins.missing(n.typeId(),composites)&&NodeRegistry.find(n.typeId()).map(BasicNode::isMuteable).orElse(true)).orElse(true)),this::editGroup));
     }
 
     private void openExample() {
@@ -471,7 +496,7 @@ final class WorkspaceController implements AutoCloseable {
         var root = assets.remove(source.root().id());
         var rootMetadata=new HashMap<>(root.metadata());rootMetadata.put(ControlInterpolationSettings.KEY,controlInterpolation.value());rootMetadata.put(DocumentSettings.PRESERVE,com.vingame.glswing.node.model.GLNodeValue.of(preserveUnusedGroups));rootMetadata.put(DocumentSettings.EXPERIMENTAL,com.vingame.glswing.node.model.GLNodeValue.of(experimentalFeatures));if(!editorTemplates.all().isEmpty())rootMetadata.put(EditorTemplates.KEY,editorTemplates.snapshot());else rootMetadata.remove(EditorTemplates.KEY);
         root=new GLNodeGraphAsset(root.id(),root.version(),root.kind(),root.graph(),root.viewState(),rootMetadata,root.compositeDescriptor());
-        return DocumentCompatibility.stamp(new com.vingame.glswing.node.document.GLNodeGraphDocument(root, assets, source.externalAssets()),types);
+        return DocumentCompatibility.stamp(DocumentCompatibility.withDependencies(new com.vingame.glswing.node.document.GLNodeGraphDocument(root, assets, source.externalAssets()),pluginContracts),types);
     }
 
     /** Uses an isolated registry so background persistence never reads the live graph. */
@@ -484,6 +509,7 @@ final class WorkspaceController implements AutoCloseable {
 
     void openDocument(String title, com.vingame.glswing.node.document.GLNodeGraphDocument input) {
         var document = NodeDocuments.prepare(input); // Validate with isolated registries before changing the editor.
+        pluginContracts.clear();pluginContracts.putAll(DocumentCompatibility.dependencies(document));
         preserveUnusedGroups=DocumentSettings.preserve(document);
         experimentalFeatures=DocumentSettings.experimental(document);
         controlInterpolation=ControlInterpolationSettings.read(document.root().metadata().get(ControlInterpolationSettings.KEY));
@@ -524,7 +550,7 @@ final class WorkspaceController implements AutoCloseable {
         graph = workspace.currentGraph();
         if(measurementRecorders!=null)measurementRecorders.documentChanged();
         history.reset(); guardActions(); syncAudio();
-        bakes.restore(document);
+        if(DocumentCompatibility.missing(document).isEmpty())bakes.restore(document);
     }
 
     private GLGraphNode exampleNode(GLNodeId id, BasicNode definition) {
@@ -575,7 +601,7 @@ final class WorkspaceController implements AutoCloseable {
     void pluginsInstalled(com.vin.easyknack.plugins.PluginManager.Build build) {
         bakes.reset();
         com.vin.easyknack.plugins.PluginManager.current().activate(build);
-        nodes.refreshCatalog(catalog);
+        refreshPluginAvailability();
         syncAudio();
         if(audio!=null)audio.reloadHost();
     }
@@ -587,7 +613,7 @@ final class WorkspaceController implements AutoCloseable {
 
     private final WorkspaceGraphDiagnostics graphDiagnostics=new WorkspaceGraphDiagnostics();
     private void refreshGraphDiagnostics(){
-        graphDiagnostics.refresh(workspace,graph,composites,types,this::flattenedAudioGraph,isMultipleContext()&&!isSpectralContext(),isSpectralContext(),presented);
+        graphDiagnostics.refresh(workspace,graph,composites,types,this::flattenedAudioGraph,isMultipleContext()&&!isSpectralContext(),isSpectralContext(),this::missingPluginReason,presented);
     }
     void refreshAppearance(){
         workspace.interfaceEditor().valueTypes().replace(new GLNodeValueTypeDescriptor(
@@ -712,7 +738,7 @@ final class WorkspaceController implements AutoCloseable {
     private com.vingame.glswing.node.composite.GLCompositeFlattenResult flattenedAudioGraph(boolean useBakes,boolean volumeTargets) {
         var registry = new GLCompositeGraphRegistry();
         for (var source : GroupCompiler.reachableAssets(graph.snapshot(),composites)) {
-            var preparedSource=ControlMetadata.prepare(source,(id,key)->midiDrivers!=null&&midiDrivers.isExternal(source.id(),id,key));
+            var preparedSource=ControlMetadata.prepare(MissingPlugins.executable(source,composites),(id,key)->midiDrivers!=null&&midiDrivers.isExternal(source.id(),id,key));
             var asset=useBakes?bakes.apply(preparedSource):preparedSource;
             registry.registerAsset(new GLNodeGraphAsset(asset.id(), asset.version(), asset.kind(), volumeTargets?withoutPresentationFlags(asset.graph()):executableCompositeMutes(asset.graph()),
                 asset.viewState(), asset.metadata(), asset.compositeDescriptor()));
@@ -720,7 +746,7 @@ final class WorkspaceController implements AutoCloseable {
         for (var composite : composites.composites())
             if (registry.findComposite(composite.nodeTypeId()).isEmpty()) registry.registerComposite(composite);
         var root = new GLNodeGraphAsset("easyknack.root", 1, GLNodeGraphAssetKind.PROJECT,
-                volumeTargets?withoutPresentationFlags(graph.snapshot()):executableCompositeMutes(graph.snapshot()), GLNodeEditorViewState.empty());
+                volumeTargets?withoutPresentationFlags(MissingPlugins.executable(graph.snapshot(),composites)):executableCompositeMutes(MissingPlugins.executable(graph.snapshot(),composites)), GLNodeEditorViewState.empty());
         root=ControlMetadata.prepare(root,(id,key)->midiDrivers!=null&&midiDrivers.isExternal(MidiDrivers.ROOT,id,key));
         if(useBakes)root=bakes.apply(root);
         var prepared=GroupCompiler.prepare(root,registry);
@@ -906,7 +932,7 @@ final class WorkspaceController implements AutoCloseable {
         }
     }
     @Override public void close() {
-        closed = true; audioUpdateTimer.stop();presented.clear();
+        closed = true; LIVE.remove(this); audioUpdateTimer.stop();presented.clear();
         if(midiDrivers!=null)midiDrivers.close();
         if(measurementRecorders!=null)measurementRecorders.close();
         if(stepSwitchStates!=null)stepSwitchStates.close();

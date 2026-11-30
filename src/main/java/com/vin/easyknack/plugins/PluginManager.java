@@ -33,6 +33,7 @@ public final class PluginManager {
     private static volatile Path activeHost;
     private final Path home;
     private Build active;
+    private final Set<String> retired=new HashSet<>();
     public record Requirement(String id,String version,String name){}
     private volatile Map<String,Requirement> requirements=Map.of();
     /** Immutable inventory of the definitions actually loaded, including pending disabled plugins. */
@@ -43,10 +44,25 @@ public final class PluginManager {
     public static PluginManager current() { return DEFAULT; }
     public static Path activeHost() { return activeHost; }
     public Path sourcesDirectory() { return home.resolve("sources"); }
-    public record Entry(String id,String version,String name,boolean enabled){}
+    public record Entry(String id,String version,String name,boolean enabled,boolean pendingDeletion){
+        public Entry(String id,String version,String name,boolean enabled){this(id,version,name,enabled,false);}
+    }
+    public Set<String> pendingDeletions()throws IOException{return new TreeSet<>(Arrays.stream(readIfPresent(home.resolve("pending-deletions.properties")).getProperty("plugins","").split(",")).filter(v->!v.isBlank()).toList());}
+    public synchronized void markForDeletion(String id,boolean marked)throws IOException{
+        installedSource(id);var ids=pendingDeletions();if(marked)ids.add(id);else ids.remove(id);savePending(ids);
+    }
+    private void savePending(Set<String> ids)throws IOException{
+        Files.createDirectories(home);var properties=new Properties();properties.setProperty("plugins",String.join(",",ids));
+        var temp=Files.createTempFile(home,"deletions-",".tmp");write(temp,properties);
+        Files.move(temp,home.resolve("pending-deletions.properties"),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+    }
+    /** EDT publication: cached classes remain alive, but retired definitions leave all catalogs. */
+    public synchronized void retire(Set<String> ids){retired.addAll(ids);publishDefinitions();}
+    private void publishDefinitions(){if(active!=null)NodeRegistry.installPlugins(active.definitions().stream().filter(n->{var r=requirements.get(n.registration().id());return r==null||!retired.contains(r.id());}).toList());}
+
     public List<Entry> entries()throws IOException{
         if(!Files.isDirectory(sourcesDirectory()))return List.of();
-        var disabled=disabled();var result=new ArrayList<Entry>();
+        var disabled=disabled();var pending=pendingDeletions();var result=new ArrayList<Entry>();
         for(var source:directories(sourcesDirectory())){
             if(!Files.isRegularFile(source.resolve(PluginManifest.FILE)))continue;
             var manifest=PluginManifest.read(source);if(!source.getFileName().toString().equals(manifest.id()))throw new IOException(com.vin.easyknack.i18n.AppText.format("plugins.invalidDirectory",source));
@@ -54,7 +70,7 @@ public final class PluginManager {
                 var file=source.resolve("java").resolve(type.replace('.','/')+".java");if(!Files.isRegularFile(file))continue;
                 try(var reader=Files.newBufferedReader(file)){for(int line=0;line<128;line++){var text=reader.readLine();if(text==null)break;var match=Pattern.compile("title\\s*=\\s*\"([^\"]+)\"").matcher(text);if(match.find()){titles.add(match.group(1));break;}}}
             }
-            result.add(new Entry(manifest.id(),manifest.version(),titles.isEmpty()?manifest.id():String.join(", ",titles),!disabled.contains(manifest.id())));
+            result.add(new Entry(manifest.id(),manifest.version(),titles.isEmpty()?manifest.id():String.join(", ",titles),!disabled.contains(manifest.id()),pending.contains(manifest.id())));
         }
         return List.copyOf(result);
     }
@@ -71,7 +87,7 @@ public final class PluginManager {
     public synchronized void remove(String id)throws IOException{
         var source=installedSource(id);Files.createDirectories(home.resolve("work"));var removed=home.resolve("work").resolve("removed-"+UUID.randomUUID());Files.move(source,removed);
         try(var paths=Files.walk(removed)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}
-        var ids=disabled();ids.remove(id);saveDisabled(ids);
+        var ids=disabled();ids.remove(id);saveDisabled(ids);var pending=pendingDeletions();pending.remove(id);savePending(pending);
     }
     public com.vin.easyknack.formula.FormulaNativeCompiler formulaCompiler()throws IOException {
         return new com.vin.easyknack.formula.FormulaNativeCompiler(Path.of(compiler(readIfPresent(home.resolve("toolchain.properties")))),home.resolve("formula-cache"));
@@ -129,7 +145,7 @@ public final class PluginManager {
             Files.createDirectories(sourcesDirectory());var destination=sourcesDirectory().resolve(manifest.id());
             if(Files.exists(destination))publishDirectory(destination,home.resolve("work").resolve("previous-"+UUID.randomUUID()));
             publishDirectory(staging,destination);staging=null;
-            var disabled=disabled();disabled.remove(manifest.id());saveDisabled(disabled);publishState(result);
+            var disabled=disabled();disabled.remove(manifest.id());saveDisabled(disabled);var pending=pendingDeletions();pending.remove(manifest.id());savePending(pending);publishState(result);
             return new Installation(result,requiresRestart(result));
         }finally{
             control.detach();
@@ -143,7 +159,7 @@ public final class PluginManager {
         finally{control.detach();}
     }
     private boolean requiresRestart(Build next) {
-        return active != null && active.sources().entrySet().stream().anyMatch(e -> !e.getValue().equals(next.sources().get(e.getKey())));
+        return active != null && active.sources().entrySet().stream().anyMatch(e -> !retired.contains(e.getKey()) && !e.getValue().equals(next.sources().get(e.getKey())));
     }
     /** Activate on the EDT before refreshing catalogs; the host service then reopens this executable. */
     public synchronized void activate(Build build) {
@@ -155,9 +171,8 @@ public final class PluginManager {
             var requirement=new Requirement(manifest.id(),manifest.version(),name.isBlank()?manifest.id():name);
             for(var definition:definitions)requirements.put(definition.registration().id(),requirement);
         }}catch(IOException failure){throw new java.io.UncheckedIOException("Cannot read loaded plugin requirements",failure);}
-        NodeRegistry.installPlugins(build.definitions());
-        this.requirements=Map.copyOf(requirements);
-        active = build;
+        var known=new LinkedHashMap<>(this.requirements);known.putAll(requirements);this.requirements=Map.copyOf(known);
+        retired.removeAll(build.sources().keySet());active=build;publishDefinitions();
         if (this == DEFAULT) activeHost = build.host();
     }
     private Map<String,Path> installed(Properties state) throws IOException {

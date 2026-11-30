@@ -19,6 +19,7 @@ final class DocumentCompatibility {
         var metadata=new LinkedHashMap<>(document.root().metadata());
         var old=map(metadata.get(PLUGINS));var saved=new LinkedHashMap<String,GLNodeValue>();
         for(var asset:NodeDocuments.assets(document))for(var node:asset.graph().nodes()){
+            if(old.containsKey(node.typeId())&&NodeRegistry.find(node.typeId()).isEmpty()){saved.put(node.typeId(),old.get(node.typeId()));continue;}
             var dependency=active.get(base(node.typeId()));
             if(dependency==null){if(old.containsKey(node.typeId()))saved.put(node.typeId(),old.get(node.typeId()));continue;}
             var type=types.find(node.typeId()).orElse(null);if(type==null)continue;
@@ -41,6 +42,20 @@ final class DocumentCompatibility {
             else if(!saved.isEmpty()&&loaded!=null&&!loaded.version().equals(text(saved,"version")))result.add(AppText.format("document.compatibility.pluginVersion",text(saved,"name"),text(saved,"version"),loaded.version()));
         }
         return List.copyOf(result);
+    }
+    static Map<String,GLNodeValue> dependencies(GLNodeGraphDocument document){return map(document.root().metadata().get(PLUGINS));}
+    static String pluginId(String type,Map<String,GLNodeValue> saved){
+        var known=PluginManager.current().requirements().get(base(type));return known==null?text(map(saved.get(type)),"id"):known.id();
+    }
+    static String missingReason(String type,Map<String,GLNodeValue> saved){
+        var known=PluginManager.current().requirements().get(base(type));var entry=map(saved.get(type));
+        String name=known==null?text(entry,"name"):known.name(),id=known==null?text(entry,"id"):known.id();
+        return AppText.format("plugins.missingProcessor",name.isBlank()?type:name,id.isBlank()?type:id);
+    }
+    static GLNodeGraphDocument withDependencies(GLNodeGraphDocument document,Map<String,GLNodeValue> archive){
+        var root=document.root();var metadata=new LinkedHashMap<>(root.metadata());var merged=new LinkedHashMap<>(archive);merged.putAll(dependencies(document));
+        if(!merged.isEmpty())metadata.put(PLUGINS,GLNodeValue.of(merged));
+        return new GLNodeGraphDocument(new GLNodeGraphAsset(root.id(),root.version(),root.kind(),root.graph(),root.viewState(),metadata,root.compositeDescriptor()),document.embeddedAssets(),document.externalAssets());
     }
     static boolean compatible(String saved,String current){
         String[] a=saved.split("[.\\-+]"),b=current.split("[.\\-+]");

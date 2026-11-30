@@ -43,4 +43,26 @@ class PluginSettingsPanelTest {
         }finally{panel.close();}});
     }
 
+    @Test void deleteMarksAndUndoRestoresSelectablePluginRow()throws Exception{
+        var source=home.resolve("sources/example");Files.createDirectories(source);Files.writeString(source.resolve("plugin.properties"),new PluginManifest("example","1",List.of("com.example.Plugin")).text());
+        var manager=new PluginManager(home);var ref=new AtomicReference<PluginSettingsPanel>();
+        try{
+            SwingUtilities.invokeAndWait(()->{ref.set(new PluginSettingsPanel(manager));ref.get().rows.get(0).delete.doClick();});
+            awaitMark(manager,ref.get(),true);
+            SwingUtilities.invokeAndWait(()->{ref.get().refresh();var row=ref.get().rows.get(0);assertTrue(row.entry.pendingDeletion());assertFalse(row.enabled.isEnabled());assertTrue(row.delete.isEnabled());assertEquals("example",ref.get().selectedPlugin().orElseThrow().id());
+                if(Boolean.getBoolean("glswing.test.gl"))try{ref.get().setBounds(0,0,640,400);javax.imageio.ImageIO.write(com.vingame.glswing.rendering.GLComponentImageCapture.capture(ref.get(),640,400,640,400,false),"png",new java.io.File("target/settings-plugin-pending.png"));}catch(java.io.IOException e){throw new AssertionError(e);}
+                row.delete.doClick();});
+            awaitMark(manager,ref.get(),false);
+            SwingUtilities.invokeAndWait(()->{ref.get().refresh();assertTrue(ref.get().rows.get(0).enabled.isEnabled());assertTrue(ref.get().rows.get(0).enabled.isSelected());});
+            assertTrue(Files.exists(source.resolve("plugin.properties")));
+        }finally{SwingUtilities.invokeAndWait(()->{if(ref.get()!=null)ref.get().close();});}
+    }
+    private static void awaitMark(PluginManager manager,PluginSettingsPanel panel,boolean marked)throws Exception{
+        long end=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while(manager.entries().get(0).pendingDeletion()!=marked&&System.nanoTime()<end)Thread.sleep(10);
+        assertEquals(marked,manager.entries().get(0).pendingDeletion());
+        var busy=new java.util.concurrent.atomic.AtomicBoolean(true);
+        while(busy.get()&&System.nanoTime()<end){SwingUtilities.invokeAndWait(()->busy.set(panel.isBusy()));if(busy.get())Thread.sleep(10);}
+        assertFalse(busy.get());
+    }
 }

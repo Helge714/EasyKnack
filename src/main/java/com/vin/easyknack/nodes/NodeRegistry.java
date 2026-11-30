@@ -58,6 +58,13 @@ public final class NodeRegistry {
         catalog.setValueTypeCompatibility(types::compatibleValueTypes);
         refreshCatalog(catalog);
     }
+    public void refreshPlugins(GLNodeCatalog catalog){
+        for(var entry:catalog.entries())if(!DEFINITIONS.containsKey(entry.type().id())&&entry.keywords().contains("audio"))catalog.unregister(entry.type().id());
+        var pluginIds=new HashSet<>(defaultContracts.keySet());pluginIds.removeAll(BUILTINS.keySet());
+        for(var definition:DEFINITIONS.values())if(!BUILTINS.containsKey(definition.registration().id()))pluginIds.add(definition.registration().id());
+        for(var type:types.descriptors())if(pluginIds.stream().anyMatch(id->type.id().equals(id)||type.id().startsWith(id+".variant."))){types.unregister(type.id());schemas.register(type.id(),List.of());}
+        pluginIds.forEach(defaultContracts::remove);refreshCatalog(catalog);
+    }
     public void refreshCatalog(GLNodeCatalog catalog) {
         for (BasicNode definition : DEFINITIONS.values()) {
             if(defaultContracts.containsKey(definition.registration().id()))continue;

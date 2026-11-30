@@ -46,12 +46,12 @@ class GraphPresentationCacheTest {
             var diagnostics=new WorkspaceGraphDiagnostics();var composites=new GLCompositeGraphRegistry();var types=new GLNodeTypeRegistry();
             new NodeRegistry(types,new GLNodeCatalog());var calls=new AtomicInteger();
             java.util.function.Supplier<GLCompositeFlattenResult> flattened=()->{calls.incrementAndGet();return new GLCompositeFlattenResult(Optional.of(graph.snapshot()),Map.of(),List.of());};
-            diagnostics.refresh(controller.workspace(),graph,composites,types,flattened,false,false,Map.of());assertEquals(1,calls.get());
+            diagnostics.refresh(controller.workspace(),graph,composites,types,flattened,false,false,t->t,Map.of());assertEquals(1,calls.get());
             graph.edit("Parameter",e->e.setProperty(id,"value",GLNodeValue.of(.75)));
-            diagnostics.refresh(controller.workspace(),graph,composites,types,flattened,false,false,Map.of());assertEquals(1,calls.get());
+            diagnostics.refresh(controller.workspace(),graph,composites,types,flattened,false,false,t->t,Map.of());assertEquals(1,calls.get());
             graph.edit("Mute",e->e.setProperty(id,GLNodeState.MUTED,GLNodeValue.of(true)));
-            diagnostics.refresh(controller.workspace(),graph,composites,types,flattened,false,false,Map.of());assertEquals(2,calls.get());
-            diagnostics.refresh(controller.workspace(),graph,composites,types,flattened,true,false,Map.of());assertEquals(3,calls.get());
+            diagnostics.refresh(controller.workspace(),graph,composites,types,flattened,false,false,t->t,Map.of());assertEquals(2,calls.get());
+            diagnostics.refresh(controller.workspace(),graph,composites,types,flattened,true,false,t->t,Map.of());assertEquals(3,calls.get());
         }});
     }
 }
