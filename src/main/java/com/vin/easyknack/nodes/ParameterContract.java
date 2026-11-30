@@ -12,7 +12,9 @@ public final class ParameterContract {
         public Field(Kind kind,PropertyId id,String literal,Predicate<NodeState> enabled,Function<NodeState,String> mapping){this(kind,id,literal,enabled,mapping,null);}
     }
     private final List<Field> fields;
-    private ParameterContract(List<Field> fields) {
+    private final Map<PropertyId,List<PropertyId>> vectors;
+    private ParameterContract(List<Field> fields,Map<PropertyId,List<PropertyId>> vectors) {
+        this.vectors=Map.copyOf(vectors);
         this.fields=List.copyOf(fields);
         if(inputs().stream().distinct().count()!=inputs().size())throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Duplicate native input"));
         var names=fields.stream().filter(f->f.kind()!=Kind.TOKEN).map(NativeContractGenerator::fieldName).toList();
@@ -20,6 +22,7 @@ public final class ParameterContract {
     }
     public static Builder builder(){return new Builder();}
     public List<Field> fields(){return fields;}
+    public List<PropertyId> vectorFields(PropertyId id){return vectors.getOrDefault(id,List.of());}
     public List<PropertyId> inputs(){return inputs(new NodeState(Map.of()));}
     public List<PropertyId> inputs(NodeState state){return fields.stream().flatMap(f->f.kind()==Kind.SOURCE?java.util.stream.Stream.of(f.id()):f.kind()==Kind.SOURCE_LIST?f.sourceIds().apply(state).stream():java.util.stream.Stream.empty()).toList();}
     public static int inputCount(NodeState state,String property,int fallback){double n=state.number(property,fallback);if(!Double.isFinite(n)||n<0||n!=Math.rint(n)||n>Integer.MAX_VALUE)throw new IllegalArgumentException("Invalid input count");return (int)n;}
@@ -56,7 +59,7 @@ public final class ParameterContract {
         var merged=new HashMap<>(owner.defaults());merged.putAll(state.values());
         var resolved=new NodeState(merged,state.connectedInputs());var result=new LinkedHashMap<PropertyId,Integer>();int offset=0;
         for(var field:fields){
-            if(field.kind()==Kind.VALUE||field.kind()==Kind.INTEGER)result.put(field.id(),offset);
+            if(field.kind()==Kind.VALUE||field.kind()==Kind.INTEGER||field.kind()==Kind.MAPPED)result.put(field.id(),offset);
             offset+=switch(field.kind()){
                 case SOURCE_LIST->1+field.sourceIds().apply(resolved).size();
                 case CURVE->CurveData.nativePayload((String)merged.get(field.id().value()).toJavaValue()).split(" ").length;
@@ -71,6 +74,14 @@ public final class ParameterContract {
     }
     public static final class Builder {
         private final List<Field> fields=new ArrayList<>();
+        private final Map<PropertyId,List<PropertyId>> vectors=new HashMap<>();
+        public Builder vector(PropertyId id){return vector(id,List.of(new PropertyId(id.value()+"-x"),new PropertyId(id.value()+"-y"),new PropertyId(id.value()+"-z")),0,0,0);}
+        public Builder vector(PropertyId id,List<PropertyId> components,double x,double y,double z){
+            if(components.size()!=3||components.stream().distinct().count()!=3||vectors.containsKey(id))throw new IllegalArgumentException("Invalid vector parameter fields");
+            vectors.put(id,List.copyOf(components));double[] defaults={x,y,z};
+            for(int i=0;i<3;i++){int axis=i;mapped(components.get(i),s->Double.toString(VectorEditor.component(s,id,axis,defaults[axis])));}
+            return this;
+        }
         public Builder source(PropertyId id){return source(id,s->true);}
         public Builder source(PropertyId id,Predicate<NodeState> enabled){fields.add(new Field(Kind.SOURCE,id,null,enabled,null));return this;}
         public Builder sources(PropertyId id,Function<NodeState,List<PropertyId>> ids){fields.add(new Field(Kind.SOURCE_LIST,id,null,null,null,ids));return this;}
@@ -79,6 +90,6 @@ public final class ParameterContract {
         public Builder curve(PropertyId id){fields.add(new Field(Kind.CURVE,id,null,null,null));return this;}
         public Builder token(String value){fields.add(new Field(Kind.TOKEN,null,ParameterContract.token(value),null,null));return this;}
         public Builder mapped(PropertyId id,Function<NodeState,String> mapping){fields.add(new Field(Kind.MAPPED,id,null,null,mapping));return this;}
-        public ParameterContract build(){return new ParameterContract(fields);}
+        public ParameterContract build(){return new ParameterContract(fields,vectors);}
     }
 }

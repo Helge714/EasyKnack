@@ -15,9 +15,14 @@ final class ExportCoupledEditors {
         var result=new ArrayList<Parameter>();var d=asset.compositeDescriptor();
         for(var p:d.portMappings()){
             if(GroupEditorCopies.targets(p).isEmpty()||GroupInputs.choice(p))continue;
-            if(!p.presentation().inputEditorId().equals(GroupInputSettings.BUTTON)&&!GroupInputSettings.checkbox(p)&&!p.presentation().inputEditorId().equals(GLNodeInputEditorRegistry.SLIDER))
+            if(!GroupVectorEditors.isVector(p)&&!p.presentation().inputEditorId().equals(GroupInputSettings.BUTTON)&&!GroupInputSettings.checkbox(p)&&!p.presentation().inputEditorId().equals(GLNodeInputEditorRegistry.SLIDER))
                 throw new IllegalArgumentException(AppText.text("group.editor.exportUnsupported"));
             var options=new NodeState(p.presentation().editorOptions());String key=GroupUnits.key(p.publicPort().id());
+            if(GroupVectorEditors.isVector(p)){
+                var template=GroupVectorEditors.editor(p);var value=instance.properties().getOrDefault(key,template.defaultValue());template.validate(value);var parts=(List<?>)value.toJavaValue();
+                var formats=template.formats();var editor=new VectorEditor(((Number)parts.get(0)).doubleValue(),((Number)parts.get(1)).doubleValue(),((Number)parts.get(2)).doubleValue(),new UnitFormats(formats.stored(),UnitFormat.fromId(parts.get(3).toString()),formats.choices()));
+                result.add(new Parameter(key,p.publicPort().id(),new PropertyId("editor_"+result.size()),editor,p));continue;
+            }
             double value=new NodeState(instance.properties()).number(key,options.number("default",0));Editor editor;
             if(p.presentation().inputEditorId().equals(GroupInputSettings.BUTTON))editor=new Editor.Trigger();
             else if(GroupInputSettings.checkbox(p))editor=new Editor.Toggle(value!=0);
@@ -61,6 +66,18 @@ final class ExportCoupledEditors {
             for(var leaf:leaves){
                 var node=order.stream().filter(n->matches(flat.origins().get(n.id()),leaf)).findFirst().orElseThrow(()->new IllegalArgumentException(AppText.format("group.editor.exportDomain",parameter.label())));
                 var definition=NodeRegistry.require(node.typeId());var state=new NodeState(node.properties());var key=new PropertyId(leaf.property());
+                if(parameter.editor() instanceof VectorEditor){
+                    var target=definition.processor().contract();var fields=target.vectorFields(key);
+                    if(fields.size()!=3)throw new IllegalArgumentException(AppText.format("group.editor.exportScalar",parameter.label(),leaf.property()));
+                    var source=ParameterContract.builder().vector(parameter.id()).build().fields();
+                    for(int axis=0;axis<3;axis++){
+                        String expression="p."+NativeContractGenerator.fieldName(source.get(axis));
+                        String encoded=Base64.getUrlEncoder().withoutPadding().encodeToString(expression.getBytes(StandardCharsets.UTF_8));
+                        int offset=target.scalarTokenOffsets(definition,state).get(fields.get(axis));
+                        if(dynamic.computeIfAbsent(node.id(),id->new HashMap<>()).putIfAbsent(offset,encoded)!=null)throw new IllegalArgumentException(AppText.format("group.editor.exportOverlap",parameter.label()));
+                    }
+                    continue;
+                }
                 var field=definition.processor().contract().fields().stream().filter(f->key.equals(f.id())&&(f.kind()==ParameterContract.Kind.VALUE||f.kind()==ParameterContract.Kind.INTEGER)).findFirst().orElseThrow(()->new IllegalArgumentException(AppText.format("group.editor.exportScalar",parameter.label(),leaf.property())));
                 int token=definition.processor().contract().scalarTokenOffsets(definition,state).get(key);
                 String value="p."+parameter.id().value()+"_value";

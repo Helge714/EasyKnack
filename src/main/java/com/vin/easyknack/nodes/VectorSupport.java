@@ -8,8 +8,7 @@ final class VectorSupport {
         return vector(b,id,x,y,z,s->true);
     }
     static ParameterContract.Builder vector(ParameterContract.Builder b,PropertyId id,double x,double y,double z,java.util.function.Predicate<NodeState> enabled){
-        double[] defaults={x,y,z};b.source(id,enabled);
-        for(int i=0;i<3;i++){int axis=i;b.mapped(new PropertyId(id.value()+"-"+"xyz".charAt(i)),s->Double.toString(VectorEditor.component(s,id,axis,defaults[axis])));}
+        b.source(id,enabled).vector(id,java.util.List.of(new PropertyId(id.value()+"-x"),new PropertyId(id.value()+"-y"),new PropertyId(id.value()+"-z")),x,y,z);
         return b;
     }
 }

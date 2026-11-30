@@ -195,9 +195,5 @@ class GroupAuthoringTest {
             SwingUtilities.invokeAndWait(()->{try(var c=holder[0]){assertFalse(c.workspace().editor().isConnectionGestureActive());assertEquals(2,c.workspace().editor().getConnections().size());}});
         }
     }
-    @Test void bakeRejectsUnsupportedCouplingsInsteadOfFreezingTheirValues(){
-        var asset=asset(new VectorNode(),VectorNode.VALUE.value());var doc=document(asset,VectorEditor.value(1,2,3,UnitFormat.METRE));
-        var error=assertThrows(IllegalArgumentException.class,()->GroupSourceExporter.create(doc,doc.root().graph().nodes().get(0),true));
-        assertEquals(AppText.text("group.editor.exportUnsupported"),error.getMessage());
-    }
+
 }

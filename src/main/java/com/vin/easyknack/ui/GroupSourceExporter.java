@@ -296,6 +296,7 @@ final class GroupSourceExporter {
         var expanded=new String[program.length+programToken];System.arraycopy(payload,0,expanded,0,programToken);System.arraycopy(program,0,expanded,programToken,program.length);return expanded;
     }
     private static String editor(Editor value){
+        if(value instanceof VectorEditor v)return "new VectorEditor("+v.x()+","+v.y()+","+v.z()+","+formatsSource(v.formats())+")";
         if(value instanceof Editor.Trigger trigger)return "new Editor.Trigger(java.util.List.of("+String.join(",",trigger.targets().stream().map(GroupSourceExporter::quote).toList())+"))";
         if(value instanceof Editor.ComboBox<?> c)return choiceEditor(new ChoiceParameter("","",new PropertyId("unused"),GroupChoices.copy(c,c.defaultValue())));
         if(value instanceof Editor.Toggle t)return "new Editor.Toggle("+t.value()+")";
@@ -329,7 +330,7 @@ final class GroupSourceExporter {
         s.append("    }\n    public NativeProcessor processor(){return new NativeProcessor(").append(quote(processor)).append(',').append(quote("nodes/"+name+".hpp")).append(",ParameterContract.builder()");
         for(var p:inputs){s.append(".source(").append(p.id.value()).append(')');if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))s.append(".value(").append(p.id.value()).append(')');}
         for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))s.append(".value(new PropertyId(").append(quote(choice.id.value())).append("))");
-        for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger))s.append(".value(new PropertyId(").append(quote(parameter.id().value())).append("))");
+        for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger))s.append(parameter.editor() instanceof VectorEditor?".vector(new PropertyId(":".value(new PropertyId(").append(quote(parameter.id().value())).append("))");
         s.append(".build());}\n");
         appendRouting(s,asset,inputs,outputs,GroupRouting.INSERT_IN,GroupRouting.INSERT_OUT,"insert","InsertionRouting");
         appendRouting(s,asset,inputs,outputs,GroupRouting.MUTE_IN,GroupRouting.MUTE_OUT,"mute","MuteRouting");
@@ -379,7 +380,7 @@ final class GroupSourceExporter {
         @Override public Map<String,GLNodeValue> defaults(){var values=new HashMap<>(super.defaults());values.put("rate",GLNodeValue.of("auto"));return values;}
         @Override public ProcessingRate resolveAutomaticRate(NodeState state,Map<PropertyId,ProcessingRate> incoming){return ratePlan.resolve(incoming);}
         @Override public List<ProcessingRate> resolveAutomaticOutputRates(NodeState state,Map<PropertyId,ProcessingRate> incoming){return ratePlan.resolveOutputs(incoming);}
-        public NativeProcessor processor(){var b=ParameterContract.builder();for(var p:inputs){b.source(p.id);if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))b.value(p.id);}for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))b.value(choice.id);for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger))b.value(parameter.id());return new NativeProcessor(id,"nodes/"+name+".hpp",b.build());}
+        public NativeProcessor processor(){var b=ParameterContract.builder();for(var p:inputs){b.source(p.id);if(p.editor!=null&&!(p.editor instanceof Editor.Trigger))b.value(p.id);}for(var choice:choices)if(inputs.stream().noneMatch(p->p.id.equals(choice.id)))b.value(choice.id);for(var parameter:coupled)if(!(parameter.editor() instanceof Editor.Trigger)){if(parameter.editor() instanceof VectorEditor)b.vector(parameter.id());else b.value(parameter.id());}return new NativeProcessor(id,"nodes/"+name+".hpp",b.build());}
     }
     private static Map<String,Set<String>> feedbackDependencies(GLNodeGraphSnapshot graph,List<Port> inputs,List<Port> outputs,List<GLNodeId> inputIds,List<GLNodeId> outputIds,GLNodeTypeRegistry types){
         var contracts=NodeRegistry.executionContracts();for(var node:graph.nodes())contracts.definitions().normalize(node);

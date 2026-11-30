@@ -163,8 +163,10 @@ bug reports are preserved in [the October archive](docs/development/history/TODO
 - [x] Export coupled standalone scalar sliders, checkboxes and transient trigger
   actions, including ordinary nested groups; retain editable choices and local Bake
   parameter updates without invalidating compilation.
-- [ ] Extend coupled editor export to vectors and scalar targets inside separately
-  compiled Instance/Spectral domains. Retain explicit errors until represented.
+- [x] Export coupled vector editors with explicit XYZ parameter contracts, unit
+  selections, nested bindings and local Bake updates.
+- [ ] Extend coupled editor export to scalar targets inside separately compiled
+  Instance/Spectral/Partial domains. Retain explicit errors until represented.
 - [ ] Extend spectral-group boundaries and shared effects deliberately, with defined
   frame timing and resource ownership. Keep spectral execution a distinct domain.
 - [ ] Support precompiled plugin installation as an optional future distribution

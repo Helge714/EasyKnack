@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Preserve coupled Vector editors, XYZ values and display units in group source exports and Bakes, including ordinary nested groups. Vector edits retain the compiled Bake. Explicit vector field metadata preserves existing native parameter layouts.
+
 - Preserve coupled standalone scalar sliders, checkboxes, choices and trigger actions in group source exports and local Bakes, including ordinary nested groups. Outer scalar edits retain the compiled definition; transient triggers address every coupled target. Unsupported vector bindings and scalar bindings inside separately compiled domains still fail explicitly. Fix generated sample-kernel sample-rate casts for strict C++ compilation.
 
 - Avoid redundant identity Unit Converters when ungrouping. Preserve defaults, fanout, connections and Undo; retain authored converters and adapters needed for real conversion, forced rate or control behavior.
