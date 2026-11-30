@@ -353,10 +353,6 @@ final class DocumentActions implements AutoCloseable {
             notice(installation.restartRequired()?com.vin.easyknack.i18n.AppText.literal("Plugin built. Restart EasyKnack to activate the updated nodes."):com.vin.easyknack.i18n.AppText.literal("Plugin installed. Its nodes are available in the Add menu."));
         });
     }
-    void openPluginSources() {
-        try { var directory=com.vin.easyknack.plugins.PluginManager.current().sourcesDirectory();java.nio.file.Files.createDirectories(directory);java.awt.Desktop.getDesktop().open(directory.toFile()); }
-        catch(Exception failure){error(GLDocumentOperation.OPEN,null,failure);}
-    }
     void configurePluginCompiler() {
         if(busy||closed)return;busy=true;
         var request=GLFileDialogRequest.open().title(com.vin.easyknack.i18n.AppText.literal("Select C++ compiler"));

@@ -7,9 +7,10 @@ import com.vingame.glswing.rendering.GLContext2D;
 
 /** Categorized settings with reversible appearance and shortcut previews. */
 final class SettingsDialog {
-    static void show(WorkspaceView owner){
+    static void show(WorkspaceView owner){show(owner,"general");}
+    static void show(WorkspaceView owner,String page){
         var ref=new GLDialog[1];
-        var panel=new Panel(owner,()->ref[0].close());
+        var panel=new Panel(owner,()->ref[0].close());panel.pages.selectPage(page);
         ref[0]=new GLDialog(AppText.text("settings"),panel);
         ref[0].setDecoration(GLDialog.Decoration.THEMED);ref[0].setSize(920,610);
         ref[0].closedFuture().thenRun(panel::closed);ref[0].show(owner);
@@ -23,6 +24,7 @@ final class SettingsDialog {
         private final double oldNodes=oldTheme.theme().values().getFloat("node.cornerRadius",9),oldEditors=oldTheme.theme().sliderStyle().cornerRadius();
         private final Map<String,List<com.vingame.glswing.input.GLKeyBinding>> oldShortcuts;
         private boolean committed,previewing;
+        final PluginSettingsPanel pluginSettings=new PluginSettingsPanel();
         final GLSettingsPane pages=new GLSettingsPane();
         final GLLabel languageLabel=new GLLabel(AppText.text("settings.language")),themeLabel=new GLLabel(AppText.text("settings.theme"));
         final GLComboBox<String> language=new GLComboBox<>(List.of("Deutsch","English"));
@@ -70,6 +72,7 @@ final class SettingsDialog {
                     curvature.setBounds(0,64,w,32);nodeRounding.setBounds(0,112,w,32);editorRounding.setBounds(0,160,w,32);
                 }
             });
+            pages.addPage("plugins",()->AppText.text("plugins.manage"),pluginSettings);
             pages.addPage("shortcuts",()->AppText.text("settings.shortcuts"),shortcuts);
             pages.addPage("audio-midi",()->AppText.text("settings.audioMidi"),new GLContainer(){
                 final GLLabel info=new GLLabel(AppText.text("settings.audioMidi.document")),rateLabel=new GLLabel(AppText.text("settings.sampleRate")),blockLabel=new GLLabel(AppText.text("settings.blockSize")),restartHint=new GLLabel(AppText.text("settings.audioRestart"));
@@ -113,6 +116,7 @@ final class SettingsDialog {
             }catch(Exception failure){message.setText(failure.getMessage());}
         }
         void closed(){
+            pluginSettings.close();
             shortcuts.cancelPendingEdits();
             if(committed)return;
             owner.shortcuts.restore(oldShortcuts);owner.applyShortcutBindings();

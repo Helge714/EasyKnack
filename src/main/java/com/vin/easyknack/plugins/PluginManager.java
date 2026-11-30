@@ -29,6 +29,36 @@ public final class PluginManager {
     public static PluginManager current() { return DEFAULT; }
     public static Path activeHost() { return activeHost; }
     public Path sourcesDirectory() { return home.resolve("sources"); }
+    public record Entry(String id,String version,String name,boolean enabled){}
+    public List<Entry> entries()throws IOException{
+        if(!Files.isDirectory(sourcesDirectory()))return List.of();
+        var disabled=disabled();var result=new ArrayList<Entry>();
+        for(var source:directories(sourcesDirectory())){
+            if(!Files.isRegularFile(source.resolve(PluginManifest.FILE)))continue;
+            var manifest=PluginManifest.read(source);if(!source.getFileName().toString().equals(manifest.id()))throw new IOException(com.vin.easyknack.i18n.AppText.format("plugins.invalidDirectory",source));
+            var titles=new ArrayList<String>();for(String type:manifest.nodes()){
+                var file=source.resolve("java").resolve(type.replace('.','/')+".java");if(!Files.isRegularFile(file))continue;
+                try(var reader=Files.newBufferedReader(file)){for(int line=0;line<128;line++){var text=reader.readLine();if(text==null)break;var match=Pattern.compile("title\\s*=\\s*\"([^\"]+)\"").matcher(text);if(match.find()){titles.add(match.group(1));break;}}}
+            }
+            result.add(new Entry(manifest.id(),manifest.version(),titles.isEmpty()?manifest.id():String.join(", ",titles),!disabled.contains(manifest.id())));
+        }
+        return List.copyOf(result);
+    }
+    private Set<String> disabled()throws IOException{return new TreeSet<>(Arrays.stream(readIfPresent(home.resolve("disabled.properties")).getProperty("plugins","").split(",")).filter(v->!v.isBlank()).toList());}
+    private void saveDisabled(Set<String> ids)throws IOException{
+        Files.createDirectories(home);var properties=new Properties();properties.setProperty("plugins",String.join(",",ids));var temp=Files.createTempFile(home,"disabled-",".tmp");write(temp,properties);Files.move(temp,home.resolve("disabled.properties"),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+    }
+    private Path installedSource(String id)throws IOException{
+        if(!id.matches("[a-z][a-z0-9_-]{0,79}"))throw new IOException(com.vin.easyknack.i18n.AppText.text("plugins.invalidId"));var source=sourcesDirectory().resolve(id);
+        if(!source.toRealPath().startsWith(sourcesDirectory().toRealPath())||!PluginManifest.read(source).id().equals(id))throw new IOException(com.vin.easyknack.i18n.AppText.format("plugins.invalidDirectory",source));return source;
+    }
+    /** Changes the next startup; already-loaded definitions and cached code remain alive. */
+    public synchronized void setEnabled(String id,boolean enabled)throws IOException{installedSource(id);var ids=disabled();if(enabled)ids.remove(id);else ids.add(id);saveDisabled(ids);}
+    public synchronized void remove(String id)throws IOException{
+        var source=installedSource(id);Files.createDirectories(home.resolve("work"));var removed=home.resolve("work").resolve("removed-"+UUID.randomUUID());Files.move(source,removed);
+        try(var paths=Files.walk(removed)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}
+        var ids=disabled();ids.remove(id);saveDisabled(ids);
+    }
     public com.vin.easyknack.formula.FormulaNativeCompiler formulaCompiler()throws IOException {
         return new com.vin.easyknack.formula.FormulaNativeCompiler(Path.of(compiler(readIfPresent(home.resolve("toolchain.properties")))),home.resolve("formula-cache"));
     }
@@ -56,14 +86,14 @@ public final class PluginManager {
         }
     }
     public synchronized Build startup(Consumer<String> progress) throws Exception {
-        if (!Files.isRegularFile(home.resolve("active.properties"))) return null;
-        var state = read(home.resolve("active.properties"));
+        var state = readIfPresent(home.resolve("active.properties"));
         var candidates = installed(state);
         if(candidates.isEmpty()){Files.deleteIfExists(home.resolve("active.properties"));active=null;if(this==DEFAULT)activeHost=null;return null;}
         Build result;
         try { result = build(candidates, progress); }
         catch (Exception failure) {
             // Manual source edits may fail. Only a still-compatible previous build can be retained.
+            if(!state.containsKey("build"))throw failure;
             var prior = cachePath(state.getProperty("build", ""));
             if (!valid(prior, sdkKey()) || !load(prior,true).sources().keySet().equals(candidates.keySet())) throw failure;
             progress.accept(com.vin.easyknack.i18n.AppText.literal("Plugin rebuild failed; keeping previous build: ") + failure.getMessage());
@@ -85,6 +115,7 @@ public final class PluginManager {
         var destination = sourcesDirectory().resolve(manifest.id());
         if (Files.exists(destination)) publishDirectory(destination, home.resolve("work").resolve("previous-" + UUID.randomUUID()));
         publishDirectory(staging, destination);
+        var disabled=disabled();disabled.remove(manifest.id());saveDisabled(disabled);
         publishState(result);
         return new Installation(result, requiresRestart(result));
     }
@@ -102,15 +133,7 @@ public final class PluginManager {
         if (this == DEFAULT) activeHost = build.host();
     }
     private Map<String,Path> installed(Properties state) throws IOException {
-        var result = new TreeMap<String,Path>();
-        for (String id : state.getProperty("plugins", "").split(",")) if (!id.isBlank()) {
-            if (!id.matches("[a-z][a-z0-9_-]{0,79}")) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Invalid installed plugin ID"));
-            var source = sourcesDirectory().resolve(id);
-            if(!Files.exists(source))continue;
-            if (!PluginManifest.read(source).id().equals(id)) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Plugin ID changed in ") + source);
-            result.put(id, source);
-        }
-        return result;
+        var result=new TreeMap<String,Path>();for(var entry:entries())if(entry.enabled())result.put(entry.id(),sourcesDirectory().resolve(entry.id()));return result;
     }
     private Path cachePath(String key) throws IOException {
         if (!key.matches("[a-f0-9]{64}")) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Invalid plugin cache key"));

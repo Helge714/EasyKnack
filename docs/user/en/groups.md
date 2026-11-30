@@ -32,6 +32,12 @@ Ungroup preserves input values and connections. Redundant generated unit adapter
 
 **Bake** compiles locally while keeping the graph editable. Internal processing changes can require recompilation; Bake does not guarantee a speedup. Its local binary cache is not embedded in the document. Group export writes a source plugin; installation compiles it. Coupled standalone scalar sliders, vector editors, checkboxes, choices and trigger buttons remain usable after export, including ordinary nested groups. Editing an outer scalar or vector control does not invalidate its Bake. Coupled numeric/vector settings can also address supported processors inside compiled Instance, Spectral and Partial Groups, including nested Instance Groups. Custom processors must declare an addressable parameter contract; unsupported bindings produce an error. Test the interface before sharing; external media remain external files.
 
+### Manage plugins
+
+**Plugins → Manage Plugins …** opens the Plugins page in Preferences. Select an installed plugin to enable, disable or delete it. These actions are saved immediately and take effect at the next startup. Deleting removes the installed source files; already loaded cached code remains available to the running application.
+
+To update an exported group interface, export the group again and install the new package. Rebuilding plugins compiles the installed source files; it does not regenerate their interfaces from a group.
+
 [Manual](index.md) · [Node index](../../nodes/en/index.md) · [Deutsch](../de/groups.md)
 
 <a id="arrange-the-current-graph"></a>

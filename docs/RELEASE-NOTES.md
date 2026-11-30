@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Export vector editors on wired group inputs, preserve XYZ defaults/units in plugins and Bakes, and use the default again when a connection is removed.
+- Manage installed plugins in Preferences: list names/versions, enable or disable for the next startup, and confirm source deletion. Loaded cached code remains usable until restart. Replace the plugin-source folder shortcut with Manage Plugins.
+
 - Forward coupled numeric/vector settings into compiled Instance, Spectral and Partial programs, including nested Instance programs. Compile-time parameter addresses retain independent controls and outer Bake updates; rewriting occurs only during configuration. Custom mappings without an explicit addressable parameter contract still produce an error.
 
 - Preserve coupled Vector editors, XYZ values and display units in group source exports and Bakes, including ordinary nested groups. Vector edits retain the compiled Bake. Explicit vector field metadata preserves existing native parameter layouts.

@@ -31,6 +31,12 @@ Import kopiert ausgewählte Definitionen samt Abhängigkeiten und Editorvorlagen
 Ungroup erhält Eingangswerte und Verbindungen. Überflüssige automatisch erzeugte Einheitenadapter entfallen; echte Umrechnungen und für das Steuerungsverhalten benötigte Adapter bleiben bestehen. Selbst angelegte Unit Converter bleiben erhalten.
 
 **Bake** kompiliert lokal und lässt den Graphen bearbeitbar. Interne Rechenänderungen können Neukompilation erfordern; Bake garantiert keinen Geschwindigkeitsgewinn. Der lokale Binärcache ist nicht im Dokument. Gruppenexport erzeugt ein Source-Plugin; Installation kompiliert es. Gekoppelte eigenständige skalare Slider, Vektoreditoren, Checkboxen, Comboboxen und Triggerbuttons bleiben nach dem Export bedienbar, auch in normalen verschachtelten Gruppen. Änderungen am äußeren skalaren Regler oder Vektoreditor verwerfen seinen Bake nicht. Gekoppelte Zahlen- und Vektoreinstellungen erreichen auch unterstützte Prozessoren innerhalb kompilierter Instance-, Spectral- und Partial-Gruppen, einschließlich verschachtelter Instance-Gruppen. Eigene Prozessoren benötigen einen adressierbaren Parametervertrag; nicht unterstützte Kopplungen führen zu einer Fehlermeldung. Prüfe die Oberfläche vor Weitergabe; externe Medien bleiben externe Dateien.
+### Plugins verwalten
+
+**Plugins → Plugins verwalten …** öffnet die Plugin-Seite der Einstellungen. Wähle ein installiertes Plugin zum Aktivieren, Deaktivieren oder Löschen. Diese Aktionen werden sofort gespeichert und nach dem nächsten Programmstart wirksam. Löschen entfernt die installierten Quelldateien; bereits geladener Cache-Code bleibt für die laufende Anwendung verfügbar.
+
+Um die Oberfläche einer exportierten Gruppe zu aktualisieren, exportiere die Gruppe erneut und installiere das neue Paket. Ein Plugin-Neubau kompiliert die installierten Quellen; er erzeugt deren Oberfläche nicht erneut aus der Gruppe.
+
 
 [Handbuch](index.md) · [Node-Verzeichnis](../../nodes/de/index.md) · [English](../en/groups.md)
 
