@@ -74,10 +74,12 @@ public final class NodeRegistry {
             var insertion = insertion(definition, state);
             var exclusion = definition.exclusionInput(state);
             String id = definition.registration().id();
-            defaultContracts.put(id, signature(layout, mute, insertion, exclusion));
             var descriptor = register(id, layout, mute, insertion, exclusion, definition);
-            if(definition.isListedInCatalog()) catalog.register(new GLNodeCatalogEntry(descriptor, definition.title(),
-                    definition.categoryPath(), definition.defaults(), "audio"));
+            if(definition.isListedInCatalog()) {
+                var entry=new GLNodeCatalogEntry(descriptor,definition.title(),definition.categoryPath(),definition.defaults(),"audio");
+                if(catalog.find(id).isPresent())catalog.replace(entry);else catalog.register(entry);
+            }
+            defaultContracts.put(id, signature(layout, mute, insertion, exclusion));
         }
     }
     public GLNodePropertySchemaRegistry schemas() { return schemas; }

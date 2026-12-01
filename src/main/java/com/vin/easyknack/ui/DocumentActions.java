@@ -313,8 +313,11 @@ final class DocumentActions implements AutoCloseable {
         });return result;
     }
     private void finishPluginDeletions(CompletableFuture<Boolean> result,boolean confirmed,GLParent dialogOwner,Runnable cancelled,com.vin.easyknack.plugins.PluginManager manager){
-        busy=true;WorkspaceController.rememberPluginContracts();var references=WorkspaceController.referencedPlugins();
+        busy=true;
+        try {
+        WorkspaceController.rememberPluginContracts();var references=WorkspaceController.referencedPlugins();
         onUi(CompletableFuture.supplyAsync(()->{try{return PluginDeletions.process(manager,references,confirmed);}catch(java.io.IOException e){throw new CompletionException(e);}}),(deletions,failure)->{
+            try {
             busy=false;
             if(failure!=null){error(GLDocumentOperation.SAVE,path,failure);result.complete(false);return;}
             if(!deletions.removed().isEmpty()){manager.retire(deletions.removed());WorkspaceController.refreshPluginAvailability();}
@@ -335,7 +338,13 @@ final class DocumentActions implements AutoCloseable {
             no.addActionListener(e->{ref[0].close();cancel.run();});
             yes.addActionListener(e->{decided[0]=true;ref[0].close();busy=false;finishPluginDeletions(result,true,dialogOwner,cancelled,manager);});
             ref[0]=new GLDialog(AppText.text("plugins.manage"),content);ref[0].setDecoration(GLDialog.Decoration.THEMED);ref[0].setSize(760,340);ref[0].closedFuture().thenRun(()->EventQueue.invokeLater(cancel));ref[0].show(dialogOwner);
+            } catch(RuntimeException unexpected){failPluginDeletion(result,unexpected);}
         });
+        } catch(RuntimeException unexpected){failPluginDeletion(result,unexpected);}
+    }
+    private void failPluginDeletion(CompletableFuture<Boolean> result,RuntimeException failure){
+        busy=false;java.util.logging.Logger.getLogger(DocumentActions.class.getName()).log(java.util.logging.Level.WARNING,"Cannot finish plugin removal",failure);
+        result.completeExceptionally(failure);
     }
     void exportGroup() {
         if(busy||closed)return;

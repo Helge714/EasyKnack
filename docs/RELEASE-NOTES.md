@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Refresh surviving plugin catalog entries in place when another plugin is deleted or disabled. Complete failed removal operations exceptionally and release Settings Save instead of leaving it permanently disabled.
+
 - Use the Core disclosure panel for advanced plugin settings, with a flat left-aligned header and chevron. Saving unrelated preferences no longer depends on document-busy state when no plugins await deletion, and rejected checks no longer silently switch pages.
 
 - Stage plugin availability and deletion flags in Settings. Cancel discards the draft; Save prepares any required build and then publishes availability before checking pending deletions.
