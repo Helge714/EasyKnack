@@ -11,6 +11,39 @@ import com.vingame.glswing.node.model.*;
 import com.vingame.glswing.ui.*;
 
 class DynamicNodeTest {
+    @Test void copiedCollapsedNodesExposeConnectedPorts() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try(var controller=new WorkspaceController()) {
+                var editor=controller.workspace().editor();
+                var first=GLNodeId.random();var second=GLNodeId.random();var definition=new MathNode();
+                controller.workspace().currentGraph().edit("Math pair",e->{
+                    e.addNode(new GLGraphNode(first,definition.registration().id(),definition.defaults()));
+                    e.addNode(new GLGraphNode(second,definition.registration().id(),definition.defaults()));
+                });
+                editor.connect(view(controller,first).findPort(MathNode.OUT.value()),view(controller,second).findPort("a"));
+                var originals=List.of(view(controller,first),view(controller,second));
+                editor.setSelectedNodes(originals);
+                controller.actions().toggleHidden();
+                controller.actions().copy();controller.actions().paste(1200,350);
+                var copies=editor.getSelectedNodes();
+                assertEquals(originals.size(),copies.size());
+                assertTrue(copies.stream().allMatch(GLNode::isContentHidden));
+                var copiedConnections=editor.getConnections().stream().filter(c->copies.contains(c.getOutput().getNode())&&copies.contains(c.getInput().getNode())).toList();
+                assertFalse(copiedConnections.isEmpty());
+                for(var connection:copiedConnections){
+                    assertTrue(connection.getOutput().isVisible(),"Copied connected output");
+                    assertTrue(connection.getInput().isVisible(),"Copied connected input");
+                }
+                var source=copiedConnections.get(0).getOutput().getNode();
+                var sourceId=AudioNodeFactory.idOf(source).orElseThrow();
+                controller.setNodeProperty(sourceId,MathNode.OPERATION,GLNodeValue.of("absolute"));
+                var rebuilt=view(controller,sourceId);
+                assertNotSame(source,rebuilt);
+                assertTrue(rebuilt.isContentHidden());
+                assertTrue(rebuilt.findPort(MathNode.OUT.value()).isVisible(),"Connected output after graph-driven view rebuild");
+            }
+        });
+    }
     @Test void converterOutputLabelFollowsTargetUnit() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try(var controller=new WorkspaceController()) {

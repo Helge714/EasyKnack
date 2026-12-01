@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Keep connected ports of collapsed nodes visible after copy/paste and graph-driven view replacements, using the corrected Core endpoint layout updates.
+
 - Keep Value Viewer buttons bound to the active recording session after rebuilding its node view. Pause/resume, display mode and export options continue to work after input-layout changes.
 
 - Refresh surviving plugin catalog entries in place when another plugin is deleted or disabled. Complete failed removal operations exceptionally and release Settings Save instead of leaving it permanently disabled.
