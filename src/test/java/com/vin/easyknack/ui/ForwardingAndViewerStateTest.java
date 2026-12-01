@@ -45,6 +45,20 @@ class ForwardingAndViewerStateTest {
     @Test void hiddenDefaultViewerSizeSurvivesRepeatedGroupNavigation()throws Exception{
         verifyViewerSize(false, true);
     }
+    @Test void viewerButtonsRemainReusableAfterInputLayoutReplacement()throws Exception{
+        SwingUtilities.invokeAndWait(()->{try(var c=new WorkspaceController()){
+            c.openDocument("Viewer",document());
+            var before=view(c).getContents().stream().filter(ValueViewerPanel.class::isInstance).map(ValueViewerPanel.class::cast).findFirst().orElseThrow();
+            c.setNodeProperty(viewer,ValueViewerNode.COUNT,GLNodeValue.of(2));
+            var panel=view(c).getContents().stream().filter(ValueViewerPanel.class::isInstance).map(ValueViewerPanel.class::cast).findFirst().orElseThrow();assertNotSame(before,panel);
+            var buttons=panel.getGLChildren().stream().filter(com.vingame.glswing.ui.GLButton.class::isInstance).map(com.vingame.glswing.ui.GLButton.class::cast).toList();
+            for(int click=0;click<4;click++){buttons.get(1).doClick();assertEquals(click%2==0,panel.isPaused(),"Pause click "+click);}
+            for(int click=0;click<4;click++){
+                buttons.get(0).doClick();var model=c.workspace().currentGraph().snapshot().findNode(viewer).orElseThrow();
+                assertEquals(GLNodeValue.of(click%2==0?"values":"history"),model.properties().get(ValueViewerNode.GRAPH.value()),"Mode click "+click);
+            }
+        }});
+    }
     private void verifyViewerSize(boolean custom,boolean hidden)throws Exception{
         var holder=new WorkspaceController[1];var expected=new float[2];
         SwingUtilities.invokeAndWait(()->{holder[0]=new WorkspaceController();holder[0].workspace().setGLTheme(ApplicationTheme.current().theme());holder[0].openDocument("Viewer",document());});

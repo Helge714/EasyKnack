@@ -42,8 +42,8 @@ public final class ValueViewerPanel extends GLContainer {
     private ValueHistory.Snapshot screenSnapshot,visibleSource,visibleScreen;
     private double visibleZoom,visiblePan;
     public ValueViewerPanel(Consumer<GLNodeValue> changed){this(new Session(),changed,false);}
-    private ValueViewerPanel(Session session,Consumer<GLNodeValue> changed,boolean expanded){
-        this.session=session;this.changed=changed;this.expanded=expanded;
+    private ValueViewerPanel(Session initialSession,Consumer<GLNodeValue> changed,boolean expanded){
+        this.session=initialSession;this.changed=changed;this.expanded=expanded;
         session.views.add(new java.lang.ref.WeakReference<>(this));
         for(var c:java.util.List.of(mode,pause,expand,export,chart,status))addGL(c);
         mode.addActionListener(e->{session.numbers=!session.numbers;saveOptions();});
