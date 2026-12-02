@@ -21,6 +21,16 @@ public final class AnalysisChart {
         public double sourceMaximumX(){return frame==null?1:spectrum?frame.span():frame.span()*1000;}
         public double maximumX(){return frame!=null&&frame.symmetric()&&correlationView.maximumSeconds()>0?Math.min(sourceMaximumX(),correlationView.maximumSeconds()*1000):sourceMaximumX();}
         public double sampleX(int index){return frame==null||frame.values().length<2?0:index*sourceMaximumX()/(frame.values().length-1);}
+        /** Unique source values inside the visible horizontal interval; mirrored lags count once. */
+        public int visibleValueCount(){
+            int count=frame==null?0:frame.values().length;if(count==0)return 0;
+            double lo=xAt(0),hi=xAt(1);
+            if(mirrored()){double left=lo;lo=left<=0&&hi>=0?0:Math.min(Math.abs(left),Math.abs(hi));hi=Math.max(Math.abs(left),Math.abs(hi));}
+            if(count==1||sourceMaximumX()<=0)return lo<=0&&hi>=0?count:0;
+            double scale=(count-1)/sourceMaximumX();
+            double first=Math.max(0,Math.ceil(lo*scale-1e-9)),last=Math.min(count-1,Math.floor(hi*scale+1e-9));
+            return (int)Math.max(0,last-first+1);
+        }
         public int nearestIndex(double x){return frame==null||frame.values().length==0?0:Math.max(0,Math.min(frame.values().length-1,(int)Math.round(Math.abs(x)/Math.max(1e-30,sourceMaximumX())*(frame.values().length-1))));}
         public double basePosition(double x){double min=minimumX(),max=maximumX();return log()?Math.log(x/min)/Math.log(max/min):(x-min)/Math.max(1e-30,max-min);}
         public double position(double x){return (basePosition(x)-view.x0())/(view.x1()-view.x0());}

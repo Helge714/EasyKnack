@@ -116,14 +116,18 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
             invalidateRecording();
         }
         public String description(){
-            var f=displayedFrame();if(f==null)return AppText.literal("Waiting for audio");
-            String result=AppText.text(isPaused()?"analysis.frozen":"analysis.live")+" · "+f.values().length+" "+AppText.text("analysis.values");
+            return description(visibleSnapshot());
+        }
+        private String description(AnalysisChart.Snapshot displayed){
+            var f=displayed.frame();if(f==null)return AppText.literal("Waiting for audio");
+            String result=AppText.text(isPaused()?"analysis.frozen":"analysis.live")+" · "+valueCount(displayed);
             if(isSpectrum()){
                 result+=" · Δf "+AnalysisChart.number(f.values().length>1?f.span()/(f.values().length-1):0)+" Hz";
                 if(isLogarithmic()&&f.values().length>0)result+=" · DC = "+AnalysisChart.number(f.values()[0]);
             }else result+=" · "+AnalysisChart.number(f.span()*1000)+" ms";
             return result;
         }
+        private String valueCount(AnalysisChart.Snapshot displayed){return displayed.visibleValueCount()+"/"+displayed.frame().values().length+" "+AppText.text("analysis.values");}
         public AnalysisChart.Snapshot snapshot(){
             var r=root();var f=displayedFrame();
             // Scope span describes N sample intervals; the last sample is at (N-1)*dt.
@@ -158,11 +162,11 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
                     double x=s.xAt(ratio);
                     int index=s.nearestIndex(x);
                     String readout=(isSpectrum()?"Bin "+index+" · "+Double.toString(s.sampleX(index))+" Hz":"i = "+index+" · "+AnalysisChart.number(Math.copySign(s.sampleX(index),x))+" ms")+" · y = "+Float.toString(f.values()[index]);
-                    caption.setText(readout);
+                    caption.setText(valueCount(displayed)+" · "+readout);
                     setToolTipText(readout);
                 }
-            }else {caption.setText(hasFrame()?description():AppText.literal("Waiting for audio"));setToolTipText(AppText.text(source!=null?"analysis.navigation":"analysis.hint"));}
-            String measurements=displayed.measurements();if(!measurements.isEmpty()){caption.setText(measurements);if(pointer<left||pointer>=w-right)setToolTipText(measurements+" · "+AppText.text("analysis.navigation"));}
+            }else {caption.setText(hasFrame()?description(displayed):AppText.literal("Waiting for audio"));setToolTipText(AppText.text(source!=null?"analysis.navigation":"analysis.hint"));}
+            String measurements=displayed.measurements();if(!measurements.isEmpty()){caption.setText(valueCount(displayed)+" · "+measurements);if(pointer<left||pointer>=w-right)setToolTipText(measurements+" · "+AppText.text("analysis.navigation"));}
         }
         @Override protected void record(GLContext2D c){
             var displayed=visibleSnapshot();

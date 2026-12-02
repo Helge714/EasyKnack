@@ -18,19 +18,26 @@ class AnalysisLagViewTest {
             var plot=new AnalysisEditor.Plot(true,true);plot.bind("lags");
             AudioAnalysis.publish(Map.of("lags",new AudioAnalysis.Frame(0,0,.1,true,new float[]{1,.8f,.6f,.4f,.2f})));
             assertEquals(-100,plot.snapshot().minimumX());assertEquals(100,plot.snapshot().maximumX());
+            assertTrue(plot.description().contains("5/5"));
             plot.setCorrelationView(false,.05);var s=plot.snapshot();
             assertEquals(0,s.minimumX());assertEquals(50,s.maximumX());
             assertEquals(50,s.sampleX(2));assertEquals(2,s.nearestIndex(50));assertEquals(1,s.position(50));
             assertFalse(s.mirrored());assertEquals(s.correlationView(),plot.expandedCopy().snapshot().correlationView());
+            assertEquals(3,s.visibleValueCount());assertTrue(plot.description().contains("3/5"));
             var csv=csv(s);
             assertEquals(4,csv.lines().count()); // header + lags 0,25,50 ms
             assertFalse(csv.contains("75.0"));
             plot.setCorrelationView(true,.05);s=plot.snapshot();assertEquals(-50,s.minimumX());
+            assertEquals(3,s.visibleValueCount()); // mirrored copies are not additional measurements
+            assertEquals(2,s.withView(new AnalysisChart.View(.75,1,-1,1),Double.NaN,Double.NaN).visibleValueCount());
+            assertEquals(2,s.withView(new AnalysisChart.View(0,.25,-1,1),Double.NaN,Double.NaN).visibleValueCount());
             assertEquals(.5,s.position(0));assertEquals(2,s.nearestIndex(-50));
             csv=csv(s);assertEquals(6,csv.lines().count());
             plot.setCorrelationView(false,10);assertEquals(100,plot.snapshot().maximumX());
             AudioAnalysis.publish(Map.of("lags",new AudioAnalysis.Frame(0,0,24000,new float[]{0,1,0})));
             assertEquals(24000,plot.snapshot().maximumX()); // spectral axes are unaffected
+            assertEquals(3,plot.snapshot().visibleValueCount());
+            assertEquals(1,plot.snapshot().withView(new AnalysisChart.View(.25,.75,-1,1),Double.NaN,Double.NaN).visibleValueCount());
         }finally{AudioAnalysis.clear();}});
     }
     @Test void offlineInferenceFollowsCorrelationAveragingAndGroupOutputs(){

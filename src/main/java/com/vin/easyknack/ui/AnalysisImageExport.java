@@ -59,7 +59,7 @@ final class AnalysisImageExport {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             double scale=Math.max(1,Math.min(width/1000.,height/650.));g.scale(scale,scale);int w=(int)(width/scale),h=(int)(height/scale);
             g.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,12));
-            String metadata="EasyKnack · "+snapshot.frame().values().length+" "+AppText.text("analysis.values")+" · "+AppText.text("analysis.received")+" "+snapshot.capturedAt();
+            String metadata="EasyKnack · "+snapshot.visibleValueCount()+"/"+snapshot.frame().values().length+" "+AppText.text("analysis.values")+" · "+AppText.text("analysis.received")+" "+snapshot.capturedAt();
             String details=AppText.text("analysis.exportNote")+" "+snapshot.measurements();
             if(snapshot.log())details+=" · DC = "+AnalysisChart.number(snapshot.frame().values()[0]);
             var notes=new java.util.ArrayList<String>();

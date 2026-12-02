@@ -24,6 +24,8 @@ Zeigt eine Spektrum- oder Autokorrelationsressource.
 
 ## Verhalten
 
+Die Beschriftung zeigt sichtbare/verfügbare Werte, etwa 1024/8192, einschließlich horizontalem Zoom und Verzögerungsgrenze. Gespiegelte Lag-Kopien zählen nur einmal. Bildexporte zeigen die Anzahl des exportierten Ausschnitts.
+
 Die Autokorrelation zeigt standardmäßig gespiegelte negative/positive Verzögerungen über den gesamten verfügbaren Bereich. Ohne Spiegelung erscheinen nur 0 und positive Verzögerungen. Bei ausgeschaltetem gesamten Bereich begrenzt Maximale Verzögerung jede angezeigte Seite auf den gewählten Ausschnitt, höchstens auf die vorhandenen Daten. Der ursprüngliche Sampleabstand bleibt erhalten; Berechnung, gespeicherte Samples und Spektralachsen werden nicht verändert. Vergrößerte Ansicht und Exporte folgen diesen Einstellungen. CSV behält die ursprünglichen vorzeichenbehafteten Lag-Indizes innerhalb des gewählten Bereichs, unabhängig vom interaktiven Zoom.
 
 Bei Auto folgt die Sichtbarkeit im Inspektor der angeschlossenen Quelle über normale Gruppenausgänge und Analysemittelung, auch ohne Audiohost. Bei nicht eindeutig bestimmbarer Quelle bleiben die Autokorrelationseinstellungen verfügbar. Ausgeblendete Einstellungen bleiben gespeichert.

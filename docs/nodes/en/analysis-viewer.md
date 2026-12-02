@@ -24,6 +24,8 @@ Displays a spectrum or autocorrelation resource.
 
 ## Behavior
 
+The caption shows visible/available values, for example 1024/8192, including horizontal zoom and lag limits. Mirrored lag copies count once. Image exports show the count for the exported section.
+
 Autocorrelation defaults to mirrored negative/positive lags over the entire available range. Disable Mirror lags to show only 0 and positive lags. Disable Entire lag range to limit each shown side to Maximum lag; the available data bounds the result. Cropping preserves the original lag spacing and does not change calculation, stored samples or spectral axes. The enlarged view and exports follow these settings; CSV retains original signed lag indices within the selected lag range, independently of interactive zoom.
 
 In Auto, inspector visibility follows the connected source through ordinary group outputs and Analysis Average, without requiring the audio host. If the source cannot be determined, the autocorrelation settings remain available. Choices are retained while hidden.
