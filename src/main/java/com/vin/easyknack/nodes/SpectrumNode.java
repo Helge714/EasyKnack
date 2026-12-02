@@ -14,11 +14,13 @@ public final class SpectrumNode extends BasicNode {
         return state;
     }
     @Override public String encode(NodeState state,java.util.function.ToIntFunction<PropertyId> input){return super.encode(normalizeState(state),input);}
-    public static final PropertyId IN=new PropertyId("audio-in"),OUT=new PropertyId("analysis"),
+    public static final PropertyId IN=new PropertyId("audio-in"),OUT=new PropertyId("analysis"),FRAME=new PropertyId("frame"),
         SIZE=new PropertyId("size"),WINDOW=new PropertyId("window"),OVERLAP=new PropertyId("overlap"),CHANNEL=new PropertyId("channel"),PADDING=new PropertyId("padding"),REMOVE_DC=new PropertyId("remove-dc"),SYNC=new PropertyId("synchronous"),INTERVAL=new PropertyId("interval-ms");
     public void define(NodeBuilder n,NodeState s){
         n.addOutput(OUT,"Spectrum").dataType(PortDataType.SPECTRUM).signal(SignalCategory.SPECTRUM).rate(ProcessingRate.CONTROL)
             .tooltip(com.vin.easyknack.i18n.AppText.literal("Complex spectrum for analysis, bin processing and IFFT. Every frame retains its original sample position."));
+        n.addOutput(FRAME,"Frame").dataType(PortDataType.TRIGGER).signal(SignalCategory.TRIGGER).rate(ProcessingRate.EVENT)
+            .tooltip(NodeText.text("fft.frame.help","One trigger per completed FFT window. Background frames trigger when delivered; skipped frames do not trigger."));
         n.addInput(IN,"Audio In").rates(PortRates.AUDIO_CONTROL).tooltip(com.vin.easyknack.i18n.AppText.literal("Audio is collected in an internal buffer. All preserves stereo channels and voices; Left, Right and Mix sum voices."));
         n.addEditor(SYNC,"Synchronous",Editor.checkBox(true)).tooltip(com.vin.easyknack.i18n.AppText.literal("Enabled: compute every frame in the audio path. Disabled: background analysis may deliver late or missing frames; IFFT remains allowed but can produce gaps or artifacts."));
         n.addEditor(INTERVAL,"Minimum frame interval",Editor.Slider.button(0,0.0,60000.0).unit(UnitFormat.MS)).inspectorOnly().visible(!s.flag(SYNC,true))

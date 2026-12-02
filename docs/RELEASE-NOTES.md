@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add FFT Frame triggers and an optional Value Average Measure input for equally weighted, finite frame acquisitions. Spectral Features now exposes sample-timed Audio outputs, holding each frame's value instead of retaining only the last descriptor per block. Asynchronous frames trigger/update together on delivery. Existing connections remain intact; Auto-rate consumers of these descriptors now follow Audio. Rebuild source plugins/Bakes using the updated SDK to use the new Value Average parameter contract.
+
 - Keep connected ports of collapsed nodes visible after copy/paste and graph-driven view replacements, using the corrected Core endpoint layout updates.
 
 - Keep Value Viewer buttons bound to the active recording session after rebuilding its node view. Pause/resume, display mode and export options continue to work after input-layout changes.

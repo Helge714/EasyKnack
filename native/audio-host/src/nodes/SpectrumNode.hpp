@@ -22,8 +22,10 @@ struct SpectrumNode : NodeProcessor {
     bool inputUsesBlockData(std::size_t)const noexcept override{return true;}
     bool supportsScalarInputs()const noexcept override{return true;}
     char executionRate()const noexcept override{return 'a';}
-    ResourceKind outputResourceKind(std::size_t)const noexcept override{return ResourceKind::spectrum;}
-    DspResource* resourceOutput(std::size_t)noexcept override{return &resource;}
+    std::size_t outputCount()const noexcept override{return 2;}
+    bool writesEventBuffer(std::size_t p)const noexcept override{return p==1;}
+    ResourceKind outputResourceKind(std::size_t p)const noexcept override{return p==0?ResourceKind::spectrum:ResourceKind::none;}
+    DspResource* resourceOutput(std::size_t p)noexcept override{return p==0?&resource:nullptr;}
     static std::size_t hopFor(std::size_t size,double overlap)noexcept{
         return std::clamp<std::size_t>(static_cast<std::size_t>(std::llround(size*(1-std::clamp(overlap,0.,1.)))),1,size);
     }
@@ -72,6 +74,8 @@ struct SpectrumNode : NodeProcessor {
     }
     void process(ProcessContext& c)noexcept override{
         RenderCadence::include(hop);
+        auto* pulses=c.outputAt(1);if(pulses)std::fill_n(pulses,c.bufferSize,0.f);
+        auto* events=c.eventOutput(1);if(events)events->initial=0;
         if(!all&&c.channelIndex!=0)return;
         resource.count=0;resource.blockStart=end;resource.blockFrames=c.bufferSize;
         for(std::size_t i=0;i<c.bufferSize;i++){
@@ -102,6 +106,11 @@ struct SpectrumNode : NodeProcessor {
                 received=ready->sequence;resource.result=ready;resource.count=1;auto& frame=resource.frames[0];frame.start=ready->spectrum.startSample;
                 std::copy_n(ready->spectrum.bins.data(),resource.size,frame.bins.data());
             }
+        }
+        for(std::size_t f=0;f<resource.count;f++)if(resource.frames[f].start>=0){
+            auto offset=resource.deliveryOffset(resource.frames[f],c.bufferSize);
+            if(pulses)pulses[offset]=1;
+            if(events)events->push(static_cast<std::uint32_t>(c.sampleOffset+offset),1,ValueEventKind::trigger);
         }
     }
 };

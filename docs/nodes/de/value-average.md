@@ -10,6 +10,7 @@ Führt eine getriggerte arithmetische Messung aus und hält ihr Endergebnis.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Wert (Value) | [Wert](../../user/de/data-types.md#value) | ±∞ | ±∞ | 0 | — | [Auto](../../user/de/rates.md#auto) | Immer |
 | Start | [Trigger](../../user/de/data-types.md#trigger) | Schaltfläche | Trigger | — | — | [Trigger](../../user/de/rates.md#trigger) | Immer |
+| Erfassen (Measure) | [Trigger](../../user/de/data-types.md#trigger) | — | Trigger | — | — | [Trigger](../../user/de/rates.md#trigger) | Immer |
 | Messen nach (Measure by) | [Editor](../../user/de/reference-tables.md) | Zeit / Messungen | — | Zeit | — | — | Immer |
 | Dauer (Duration) | [Editor](../../user/de/reference-tables.md) | 1 smp–86400 s | — | 1 s | [s](../../user/de/units.md), [ms](../../user/de/units.md), [smp](../../user/de/units.md) | — | Zeit |
 | Messungen (Measurements) | [Editor](../../user/de/reference-tables.md) | 1–16777216 | — | 16 | — | — | Messungen |
@@ -29,7 +30,9 @@ Führt eine getriggerte arithmetische Messung aus und hält ihr Endergebnis.
 
 Start löscht und beginnt die Aufnahme neu und übernimmt Dauer/Messungen. Zeit misst die Audiouhrdauer; Messungen stoppt nach der gewählten Anzahl akzeptierter Werte. Abgeschlossen sendet einmal beim Ende. Das laufende Ergebnis ist während der Aufnahme verfügbar und bleibt danach bis Start stehen.
 
-Audio contributes every finite sample; Control contributes once per block, plus a value at Start. Mean = Σx/N, population standard deviation = sqrt(Σ(x−mean)²/N). Minimum/Maximum describe the same accepted values; deviation is zero for fewer than two. All retain the input’s numerical unit.~Audio liefert jedes endliche Sample; Control einmal je Block sowie einen Wert bei Start. Mittelwert = Σx/N, Populationsstandardabweichung = sqrt(Σ(x−mean)²/N). Minimum/Maximum beschreiben dieselben akzeptierten Werte; bei weniger als zwei ist die Abweichung null. Alle behalten die numerische Eingangseinheit.
+Mittelwert = Σx/N, Populationsstandardabweichung = sqrt(Σ(x−mean)²/N). Minimum/Maximum beschreiben dieselben akzeptierten Werte; bei weniger als zwei ist die Abweichung null. Alle behalten die numerische Eingangseinheit.
+
+Bei verbundenem Erfassen nimmt jeder Trigger den Wert dieses Samples auf; Start beginnt die Messreihe oder startet sie neu. Ohne Erfassen werden alle Audiosamples beziehungsweise ein Controlwert pro Block (auch bei Start) erfasst. Messungen zählt akzeptierte endliche Werte; ein verbundener Triggereingang ohne Impulse wartet. Gleichzeitige Start- und Erfassen-Trigger schließen den Wert ein. Zeit misst unabhängig von Triggern die vergangene Audiozeit. [FFT](fft.md) Frame an Erfassen anschließen, um einen Wert der [Spektralmerkmale](spectral-features.md) pro vollständigem Fenster zu messen, auch bei mehreren Fenstern pro Block.
 
 ## Mute
 

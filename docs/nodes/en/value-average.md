@@ -10,6 +10,7 @@ Performs one triggered arithmetic measurement and holds its final result.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Value | [Value](../../user/en/data-types.md#value) | ±∞ | ±∞ | 0 | — | [Auto](../../user/en/rates.md#auto) | Always |
 | Start | [Trigger](../../user/en/data-types.md#trigger) | Button | Trigger | — | — | [Trigger](../../user/en/rates.md#trigger) | Always |
+| Measure | [Trigger](../../user/en/data-types.md#trigger) | — | Trigger | — | — | [Trigger](../../user/en/rates.md#trigger) | Always |
 | Measure by | [Editor](../../user/en/reference-tables.md) | Time / Measurements | — | Time | — | — | Always |
 | Duration | [Editor](../../user/en/reference-tables.md) | 1 smp–86400 s | — | 1 s | [s](../../user/en/units.md), [ms](../../user/en/units.md), [smp](../../user/en/units.md) | — | Time |
 | Measurements | [Editor](../../user/en/reference-tables.md) | 1–16777216 | — | 16 | — | — | Measurements |
@@ -28,6 +29,10 @@ Performs one triggered arithmetic measurement and holds its final result.
 ## Behavior
 
 Start clears and restarts acquisition, latching Duration/Measurements. Time measures audio-clock duration; Measurements stops after the selected number of accepted values. Finished emits once at completion. The running result is available during acquisition and held afterward until Start.
+
+With Measure connected, each trigger accepts the Value at that sample; Start only begins/restarts the acquisition. Without Measure, Audio contributes every sample and Control once per block (also at Start). Measurements counts accepted finite values; a connected silent trigger input waits rather than measuring automatically. A simultaneous Start and Measure includes that value. Time still measures elapsed audio time even without triggers. Connect [FFT](fft.md) Frame to Measure to acquire one [Spectral Features](spectral-features.md) value per completed window, including multiple windows per block.
+
+Population standard deviation is sqrt(Σ(x−mean)²/N); minimum and maximum cover the same accepted values.
 
 ## Mute
 

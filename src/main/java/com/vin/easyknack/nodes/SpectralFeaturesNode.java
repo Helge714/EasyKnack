@@ -26,7 +26,7 @@ public final class SpectralFeaturesNode extends BasicNode {
         boolean logarithmic=s.text(SCALE,"linear").equals("logarithmic");
         for(String name:OUTPUTS){
             var row=n.addOutput(new PropertyId(name),Character.toUpperCase(name.charAt(0))+name.substring(1))
-                .signal(SignalCategory.VALUE).rate(ProcessingRate.CONTROL);
+                .signal(SignalCategory.VALUE).rate(ProcessingRate.AUDIO);
             if(name.equals("centroid")||name.equals("rolloff"))row.formats(UnitFormats.FREQUENCY);
             if(name.equals("spread"))row.formats(logarithmic?LOG_SPREAD:UnitFormats.FREQUENCY);
         }

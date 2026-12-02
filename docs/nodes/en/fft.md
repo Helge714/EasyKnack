@@ -23,10 +23,13 @@ Transforms windowed audio into complex spectral frames.
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Range](../../user/en/reference-tables.md#range) | [Rate](../../user/en/rates.md) | [Channel](../../user/en/data-types.md#channels) |
 | --- | --- | --- | --- | --- |
 | Spectrum | [Spectrum resource](../../user/en/data-types.md#spectrum) | Complex FFT bins | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
+| Frame | [Trigger](../../user/en/data-types.md#trigger) | — | [Trigger](../../user/en/rates.md#trigger) | [Auto](../../user/en/data-types.md#channels) |
 
 ## Behavior
 
 Each frame contains complex coefficients `X[k] = Σ x[n]·w[n]·exp(−i·2πkn/N)` with its source sample position. Bin frequency is `k·sampleRate/N`; zero padding increases N without adding measured information. Remove DC subtracts the window mean before windowing. Hop = rounded `windowSize·(1 − overlap)`, with a synchronous minimum of 16 samples for a 64-sample window, 32 for 128 samples and 64 for larger windows; asynchronously the minimum is 1 sample. All preserves stereo and voices; Left/Right/Mix sum voices, with Mix = `(L+R)/2`. Synchronous processing is intended for [IFFT](ifft.md). Asynchronous analysis can skip or deliver late frames; Minimum frame interval additionally limits its request rate. For linear [Autocorrelation](autocorrelation.md), choose Rectangular and 2x padding.
+
+Frame emits once when a complete window becomes available, without startup padding frames. Synchronous triggers mark the sample completing the window. Asynchronous triggers mark delivery, not the original capture time; skipped frames do not trigger. Connect Frame to [Value Average](value-average.md) Measure and a [Spectral Features](spectral-features.md) output to Value to acquire one descriptor per window.
 
 ## Mute
 

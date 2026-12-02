@@ -23,10 +23,13 @@ Transformiert gefenstertes Audio in komplexe Spektralframes.
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Wertebereich](../../user/de/reference-tables.md#range) | [Rate](../../user/de/rates.md) | [Kanal](../../user/de/data-types.md#channels) |
 | --- | --- | --- | --- | --- |
 | Spektrum (Spectrum) | [Spectrum-Ressource](../../user/de/data-types.md#spectrum) | Komplexe FFT-Bins | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
+| Frame | [Trigger](../../user/de/data-types.md#trigger) | — | [Trigger](../../user/de/rates.md#trigger) | [Auto](../../user/de/data-types.md#channels) |
 
 ## Verhalten
 
 Jeder Frame enthält komplexe Koeffizienten `X[k] = Σ x[n]·w[n]·exp(−i·2πkn/N)` mit ursprünglicher Sampleposition. Die Binfrequenz ist `k·sampleRate/N`; Zero-Padding vergrößert N ohne zusätzliche Messinformation. Gleichanteil entfernen zieht den Fenstermittelwert vor der Fensterung ab. Hop = gerundet `windowSize·(1 − overlap)`, synchron mindestens 16 Samples bei Fenstergröße 64, 32 bei 128 und 64 bei größeren Fenstern; asynchron mindestens 1 Sample. Alle erhält Stereo und Stimmen; Links/Rechts/Mix summieren Stimmen, mit Mix = `(L+R)/2`. Synchrones Rechnen ist für [IFFT](ifft.md) vorgesehen. Asynchrone Analyse kann Frames überspringen oder verspätet liefern; Minimaler Frameabstand begrenzt zusätzlich die Anfragerate. Für lineare [Autokorrelation](autocorrelation.md) wähle Rectangular und 2x Padding.
+
+Frame löst einmal pro vollständig verfügbarem Fenster aus; unvollständige Startfenster lösen nicht aus. Synchrone Trigger markieren das Sample, das das Fenster abschließt. Asynchrone Trigger markieren die Ankunft statt der ursprünglichen Aufnahmezeit; übersprungene Frames lösen nicht aus. Für einen Merkmalswert pro Fenster Frame an Erfassen von [Wertmittelung](value-average.md) und einen Ausgang von [Spektralmerkmalen](spectral-features.md) an Wert anschließen.
 
 ## Mute
 

@@ -40,6 +40,12 @@ struct SpectrumStream final : AnalysisResource {
         for(std::size_t f=0;f<count;f++){frames[f].start=other.frames[f].start;std::copy_n(other.frames[f].bins.data(),size,frames[f].bins.data());}
     }
     std::size_t windowFrames()const noexcept{return windowSize?windowSize:size;}
+    // The sample completing a synchronous window; late worker frames arrive at
+    // the start of their delivery block. Shared by numeric readouts and triggers.
+    std::size_t deliveryOffset(const StreamSpectrumFrame& frame,std::size_t block)const noexcept{
+        auto relative=frame.start+static_cast<std::int64_t>(windowFrames())-static_cast<std::int64_t>(blockStart)-1;
+        return block?static_cast<std::size_t>(std::clamp<std::int64_t>(relative,0,static_cast<std::int64_t>(block-1))):0;
+    }
     const AnalysisResult* analysisResult()const noexcept override{
         if(!size||!analysisCache)return nullptr;
         if(!count)return result&&result->historyIdentity==identity?result:nullptr;

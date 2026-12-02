@@ -4,6 +4,7 @@
 namespace easyknack {
 struct ValueAverageNode : NodeProcessor {
     AverageMeasurement measurement;
+    ManualTriggerReceiver measure;
     double mean=0,m2=0;float deviation=0,minimum=0,maximum=0,inputValue=0;
     char executionRate()const noexcept override{return 'a';}
     bool canShareChannels()const noexcept override{return true;}
@@ -23,13 +24,14 @@ struct ValueAverageNode : NodeProcessor {
         deviation=p.deviation;minimum=p.minimum;maximum=p.maximum;
     }
     void process(ProcessContext& c)noexcept override{
-        TriggerInput start(c,1,measurement.start);auto input=c.numericInput(0,inputValue);
+        TriggerInput start(c,1,measurement.start),sample(c,2,measure);auto input=c.numericInput(0,inputValue);
         bool control=!input||(c.sourceRates&&c.sourceRates[0]=='c');
         AverageMeasurement::clearFinished(c);auto* count=c.outputAt(1);
         auto* deviations=c.outputAt(3);auto* minima=c.outputAt(4);auto* maxima=c.outputAt(5);
         for(std::size_t i=0;i<c.bufferSize;i++){
             bool beginning=start.at(i);if(beginning){measurement.begin(c.sampleRate);mean=m2=0;deviation=minimum=maximum=0;}
-            if(measurement.active&&(!control||i==0||beginning)&&std::isfinite(input[i])){
+            bool accept=sample.active()?sample.at(i):(!control||i==0||beginning);
+            if(measurement.active&&accept&&std::isfinite(input[i])){
                 measurement.record();double value=input[i],delta=value-mean;
                 mean+=delta/measurement.count;
                 // Welford's recurrence avoids cancellation for small variations around a large mean.

@@ -18,14 +18,14 @@ Misst die Frequenzverteilung und ihre Änderung zwischen Frames.
 
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Wertebereich](../../user/de/reference-tables.md#range) | [Rate](../../user/de/rates.md) | [Kanal](../../user/de/data-types.md#channels) |
 | --- | --- | --- | --- | --- |
-| Zentrum (Centroid) | [Wert](../../user/de/data-types.md#value) | 0–Nyquist Hz | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
-| Streuung (Spread) | [Wert](../../user/de/data-types.md#value) | ≥ 0 Hz / oct | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
-| Schiefe (Skewness) | [Wert](../../user/de/data-types.md#value) | ±∞ | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
-| Kurtosis (Kurtosis) | [Wert](../../user/de/data-types.md#value) | ≥ 0 | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
-| Flux | [Wert](../../user/de/data-types.md#value) | ≥ 0 | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
-| Roll-off (Rolloff) | [Wert](../../user/de/data-types.md#value) | 0–Nyquist Hz | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
-| Neigung (Slope) | [Wert](../../user/de/data-types.md#value) | ±∞ / Hz | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
-| Flachheit (Flatness) | [Wert](../../user/de/data-types.md#value) | 0–1 | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
+| Zentrum (Centroid) | [Wert](../../user/de/data-types.md#value) | 0–Nyquist Hz | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Streuung (Spread) | [Wert](../../user/de/data-types.md#value) | ≥ 0 Hz / oct | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Schiefe (Skewness) | [Wert](../../user/de/data-types.md#value) | ±∞ | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Kurtosis (Kurtosis) | [Wert](../../user/de/data-types.md#value) | ≥ 0 | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Flux | [Wert](../../user/de/data-types.md#value) | ≥ 0 | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Roll-off (Rolloff) | [Wert](../../user/de/data-types.md#value) | 0–Nyquist Hz | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Neigung (Slope) | [Wert](../../user/de/data-types.md#value) | ±∞ / Hz | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Flachheit (Flatness) | [Wert](../../user/de/data-types.md#value) | 0–1 | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
 
 ## Verhalten
 
@@ -41,6 +41,8 @@ Sei A[k] = abs(X[k])/Σw[n] und m[k] = 1 bei DC/Nyquist, sonst 2. Die Gewichtung
 - Flachheit: geometrisches Mittel der nach unten begrenzten W geteilt durch ihr arithmetisches Mittel; Untergrenze = max(1e−300, mean(W)·1e−12).
 
 Die logarithmische Skala verändert nur die vier Momente. Stille und undefinierte Momente bei Streuung null ergeben null. Ausgänge halten zwischen Frames. Die mittlere Flachheit einer einzelnen Rausch-FFT liegt unter 1; vorherige Leistungsmittelung verringert die Schätzstreuung.
+
+Die Ausgänge wechseln beim Sample des Fensterabschlusses und halten zwischen Frames. Verspätete asynchrone Frames wechseln bei Ankunft. Die Audioausgänge erhalten alle Frames eines Blocks; Merkmale werden weiterhin nur einmal pro Frame berechnet. Für gleiche Gewichtung aller Fenster [FFT](fft.md) Frame mit Erfassen von [Wertmittelung](value-average.md) verbinden.
 
 ## Mute
 

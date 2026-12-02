@@ -19,7 +19,12 @@ final class AverageMeasurement {
     }
     static ParameterContract contract(PropertyId input){return contract(input,false);}
     static ParameterContract contract(PropertyId input,boolean numeric){
+        return contract(input,numeric,null);
+    }
+    static ParameterContract contract(PropertyId input,boolean numeric,PropertyId measure){
         var contract=ParameterContract.builder().source(input);if(numeric)contract.value(input);
-        return contract.source(START).value(MODE).value(DURATION).integer(COUNT).build();
+        contract.source(START).value(MODE).value(DURATION).integer(COUNT);
+        if(measure!=null)contract.source(measure);
+        return contract.build();
     }
 }

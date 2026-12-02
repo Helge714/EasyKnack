@@ -31,6 +31,36 @@ class AverageNodesTest {
             value.layout(new NodeState(value.defaults())).rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.OUTPUT).map(NodeBuilder.Row::id).toList());
     }
     @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
+    void frameTriggersPreserveEveryDescriptorAndGateAcquisition()throws Exception{
+        var dir=Files.createTempDirectory(Path.of("target"),"frame-average-").toAbsolutePath();
+        var header=new StringBuilder("static const char* frameGraphs[]={\n");
+        for(boolean synchronous:new boolean[]{true,false}){
+            var graph=new GLNodeGraph();var source=add(graph,new OscillatorNode());
+            var fft=add(graph,new SpectrumNode(),Map.of("size",GLNodeValue.of("64"),"synchronous",GLNodeValue.of(synchronous)));
+            var features=add(graph,new SpectralFeaturesNode());
+            var average=add(graph,new ValueAverageNode(),Map.of("mode",GLNodeValue.of("measurements"),"measurements",GLNodeValue.of(12.)));
+            var output=add(graph,new OutputNode());
+            connect(graph,source,"audio-out",fft,"audio-in");connect(graph,fft,"analysis",features,"spectrum");
+            connect(graph,features,"centroid",average,"in");connect(graph,fft,"frame",average,"measure");
+            connect(graph,average,"out",output,"audio-in");
+            header.append("R\"graph(").append(AudioGraphEncoder.encode(graph.snapshot())).append(")graph\",\n");
+        }
+        Files.writeString(dir.resolve("FrameAverageGraphs.hpp"),header.append("};\n"));
+        RateConverterTest.compileAndRun(Path.of("native/audio-host/tests/FrameAverageTest.cpp").toAbsolutePath(),dir.resolve("test.exe"),dir);
+    }
+    @Test void fftFrameAndMeasurePortsAreRoutedWithTheirDeclaredRates(){
+        var graph=new GLNodeGraph();var source=add(graph,new OscillatorNode());var fft=add(graph,new SpectrumNode());
+        var features=add(graph,new SpectralFeaturesNode());var average=add(graph,new ValueAverageNode());
+        connect(graph,source,"audio-out",fft,"audio-in");connect(graph,fft,"analysis",features,"spectrum");
+        connect(graph,features,"centroid",average,"in");connect(graph,fft,"frame",average,"measure");
+        String encoded=AudioGraphEncoder.encode(graph.snapshot());
+        assertTrue(encoded.contains("@ ce a"),encoded);
+        var node=new ValueAverageNode();var layout=node.layout(new NodeState(node.defaults()));
+        assertTrue(layout.rows().stream().anyMatch(r->r.id().equals("measure")&&r.dataType()==PortDataType.TRIGGER&&r.rate()==ProcessingRate.EVENT&&r.editor()==null));
+        var fftNode=new SpectrumNode();
+        assertEquals(java.util.List.of("analysis","frame"),fftNode.layout(new NodeState(fftNode.defaults())).rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.OUTPUT).map(NodeBuilder.Row::id).toList());
+    }
+    @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
     void finiteMeasurementTimingPowerCorrelationAndHold()throws Exception{
         var dir=Files.createTempDirectory(Path.of("target"),"averages-native-").toAbsolutePath();
         RateConverterTest.compileAndRun(Path.of("native/audio-host/tests/AverageNodesTest.cpp").toAbsolutePath(),dir.resolve("test.exe"),dir);

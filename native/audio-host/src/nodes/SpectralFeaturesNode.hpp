@@ -14,6 +14,7 @@ struct SpectralFeaturesNode : NodeProcessor {
     double rate=0,amplitudeScale=1;
     SpectrumWindow window=SpectrumWindow::hann;bool dc=false;
     std::size_t outputCount()const noexcept override{return 8;}
+    char executionRate()const noexcept override{return 'a';}
     bool supportsControlRate()const noexcept override{return true;}
     bool canShareChannels()const noexcept override{return true;}
     ResourceKind inputResourceKind(std::size_t)const noexcept override{return ResourceKind::analysis;}
@@ -85,19 +86,25 @@ struct SpectralFeaturesNode : NodeProcessor {
         ready=true;identity=source;size=fft;windowSize=win;hop=step;rate=sr;window=shape;dc=removed;end=position;
     }
     void process(ProcessContext& c)noexcept override{
+        auto write=[&](std::size_t begin,std::size_t end){
+            for(std::size_t p=0;p<8;p++)if(auto* out=c.outputAt(p)){
+                double value=values[p];if(!std::isfinite(value))value=0;
+                std::fill(out+begin,out+end,static_cast<float>(std::clamp(value,-static_cast<double>(std::numeric_limits<float>::max()),static_cast<double>(std::numeric_limits<float>::max()))));
+            }
+        };
+        std::size_t cursor=0;
         auto* resource=c.resource(0);
         if(resource&&resource->kind()==ResourceKind::spectrum){
             auto& stream=*static_cast<const SpectrumStream*>(resource);
-            for(std::size_t f=0;f<stream.count;f++){auto& frame=stream.frames[f];if(frame.start>=0)
-                evaluate(frame.bins.data(),stream.size,stream.windowFrames(),stream.hop,stream.sampleRate,stream.identity,frame.start+stream.windowFrames(),stream.window,stream.dcRemoved);}
+            for(std::size_t f=0;f<stream.count;f++){auto& frame=stream.frames[f];if(frame.start<0)continue;
+                auto offset=stream.deliveryOffset(frame,c.bufferSize);write(cursor,offset);cursor=offset;
+                evaluate(frame.bins.data(),stream.size,stream.windowFrames(),stream.hop,stream.sampleRate,stream.identity,frame.start+stream.windowFrames(),stream.window,stream.dcRemoved);
+            }
         }else if(resource){
             auto* result=static_cast<const AnalysisResource*>(resource)->analysisResult();
             if(result&&result->spectrum.valid()){auto& f=result->spectrum;evaluate(f.bins.data(),f.fftFrames,f.windowFrames,f.hopFrames,f.sampleRate,f.sourceIdentity,f.endSample,f.window,f.dcRemoved);}
         }else{ready=false;values.fill(0);}
-        for(std::size_t p=0;p<8;p++)if(auto* out=c.outputAt(p)){
-            double value=values[p];if(!std::isfinite(value))value=0;
-            std::fill_n(out,c.bufferSize,static_cast<float>(std::clamp(value,-static_cast<double>(std::numeric_limits<float>::max()),static_cast<double>(std::numeric_limits<float>::max()))));
-        }
+        write(cursor,c.bufferSize);
     }
 };
 EASYKNACK_NODE(SpectralFeaturesNode,"spectralfeatures")

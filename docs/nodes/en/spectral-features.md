@@ -18,14 +18,14 @@ Measures the frequency distribution and its frame-to-frame change.
 
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Range](../../user/en/reference-tables.md#range) | [Rate](../../user/en/rates.md) | [Channel](../../user/en/data-types.md#channels) |
 | --- | --- | --- | --- | --- |
-| Centroid | [Value](../../user/en/data-types.md#value) | 0–Nyquist Hz | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
-| Spread | [Value](../../user/en/data-types.md#value) | ≥ 0 Hz / oct | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
-| Skewness | [Value](../../user/en/data-types.md#value) | ±∞ | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
-| Kurtosis | [Value](../../user/en/data-types.md#value) | ≥ 0 | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
-| Flux | [Value](../../user/en/data-types.md#value) | ≥ 0 | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
-| Rolloff | [Value](../../user/en/data-types.md#value) | 0–Nyquist Hz | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
-| Slope | [Value](../../user/en/data-types.md#value) | ±∞ / Hz | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
-| Flatness | [Value](../../user/en/data-types.md#value) | 0–1 | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
+| Centroid | [Value](../../user/en/data-types.md#value) | 0–Nyquist Hz | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Spread | [Value](../../user/en/data-types.md#value) | ≥ 0 Hz / oct | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Skewness | [Value](../../user/en/data-types.md#value) | ±∞ | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Kurtosis | [Value](../../user/en/data-types.md#value) | ≥ 0 | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Flux | [Value](../../user/en/data-types.md#value) | ≥ 0 | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Rolloff | [Value](../../user/en/data-types.md#value) | 0–Nyquist Hz | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Slope | [Value](../../user/en/data-types.md#value) | ±∞ / Hz | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Flatness | [Value](../../user/en/data-types.md#value) | 0–1 | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
 
 ## Behavior
 
@@ -41,6 +41,8 @@ Let A[k] = abs(X[k])/Σw[n] and m[k] = 1 at DC/Nyquist, otherwise 2. Weight is W
 - Flatness: geometric mean of floored W divided by its arithmetic mean; floor = max(1e−300, mean(W)·1e−12).
 
 Logarithmic scale changes only the four moments. Silence and undefined zero-spread moments return zero. Outputs hold between frames. Mean spectral flatness of a single white-noise FFT is below 1; averaging power spectra first reduces estimator variation.
+
+Outputs update on the window-completion sample and hold between frames. Late asynchronous frames update on arrival. Audio-rate outputs retain every frame within a block; descriptor calculations still run once per frame. Use [FFT](fft.md) Frame with [Value Average](value-average.md) Measure for equal weighting of windows.
 
 ## Mute
 
