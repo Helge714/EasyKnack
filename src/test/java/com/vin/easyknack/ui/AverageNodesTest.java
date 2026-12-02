@@ -11,6 +11,16 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AverageNodesTest {
+    @Test void automaticValueAverageIsValidInsideAGroup()throws Exception{
+        javax.swing.SwingUtilities.invokeAndWait(()->{
+            try(var controller=new WorkspaceController()){
+                var average=add(controller.workspace().currentGraph(),new ValueAverageNode());
+                var view=controller.workspace().editor().getNodes().stream().filter(n->AudioNodeFactory.idOf(n).filter(average::equals).isPresent()).findFirst().orElseThrow();
+                controller.workspace().editor().setSelectedNode(view);controller.actions().extractComposite();
+                assertDoesNotThrow(controller::audioGraph);
+            }
+        });
+    }
     @Test void registeredContractsExposeTriggerAndHeldResults(){
         for(var node:new BasicNode[]{new ValueAverageNode(),new AnalysisAverageNode()}){
             assertTrue(NodeRegistry.find(node.registration().id()).isPresent());
@@ -56,6 +66,7 @@ class AverageNodesTest {
         String encoded=AudioGraphEncoder.encode(graph.snapshot());
         assertTrue(encoded.contains("@ ce a"),encoded);
         var node=new ValueAverageNode();var layout=node.layout(new NodeState(node.defaults()));
+        assertFalse(layout.ports().stream().filter(p->p.id().equals("measure")).findFirst().orElseThrow().required(),"Automatic acquisition must remain valid inside groups without a Measure wire");
         assertTrue(layout.rows().stream().anyMatch(r->r.id().equals("measure")&&r.dataType()==PortDataType.TRIGGER&&r.rate()==ProcessingRate.EVENT&&r.editor()==null));
         var fftNode=new SpectrumNode();
         assertEquals(java.util.List.of("analysis","frame"),fftNode.layout(new NodeState(fftNode.defaults())).rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.OUTPUT).map(NodeBuilder.Row::id).toList());

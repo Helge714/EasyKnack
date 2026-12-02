@@ -14,7 +14,7 @@ public final class ValueAverageNode extends BasicNode {
         n.addOutput(MAXIMUM,"Maximum").signal(SignalCategory.VALUE).rate(ProcessingRate.AUDIO);
         n.addInput(IN,"Value",Editor.Slider.button(0)).signal(SignalCategory.VALUE).rates(PortRates.AUDIO_CONTROL);
         AverageMeasurement.settings(n,s);
-        n.addInput(MEASURE,"Measure").signal(SignalCategory.TRIGGER).dataType(PortDataType.TRIGGER).rate(ProcessingRate.EVENT)
+        n.addInput(MEASURE,"Measure").optional().signal(SignalCategory.TRIGGER).dataType(PortDataType.TRIGGER).rate(ProcessingRate.EVENT)
             .tooltip(NodeText.text("average.measure.help","Connected: accept one value per trigger during acquisition. Unconnected: measure each audio sample or once per control block. Connect FFT Frame to measure each window."));
     }
     public NativeProcessor processor(){return new NativeProcessor("valueaverage","nodes/ValueAverageNode.hpp",AverageMeasurement.contract(IN,true,MEASURE));}
