@@ -12,6 +12,9 @@ Zeigt eine Spektrum- oder Autokorrelationsressource.
 | Analyse (Analysis) | [Analysis-Ressource](../../user/de/data-types.md#analysis) | — | Spektrum oder Korrelation | — | — | [Control](../../user/de/rates.md#control) | Immer |
 | Daten (Data) | [Editor](../../user/de/reference-tables.md) | Auto / Magnitude / Phase / Power / Correlation | — | Auto | — | — | Immer |
 | Vertikaler Bereich (Vertical range) | [Editor](../../user/de/reference-tables.md) | ≥ 0.001 | — | 1; Phase: π | — | — | Immer |
+| Verzögerungen spiegeln (Mirror lags) | [Editor](../../user/de/reference-tables.md) | Aus / An | — | An | — | — | Inspektor; Correlation oder Auto mit Korrelations-/unbekannter Quelle |
+| Gesamter Verzögerungsbereich (Entire lag range) | [Editor](../../user/de/reference-tables.md) | Aus / An | — | An | — | — | Inspektor; Correlation oder Auto mit Korrelations-/unbekannter Quelle |
+| Maximale Verzögerung (Maximum lag) | [Editor](../../user/de/reference-tables.md) | ≥ 0,000001 s | — | 0,1 s | [s](../../user/de/units.md), [ms](../../user/de/units.md), [smp](../../user/de/units.md) | — | Inspektor; Verzögerungseinstellungen sichtbar und gesamter Bereich aus |
 
 ## Ausgänge
 
@@ -20,6 +23,10 @@ Zeigt eine Spektrum- oder Autokorrelationsressource.
 | — | — | — | — | — |
 
 ## Verhalten
+
+Die Autokorrelation zeigt standardmäßig gespiegelte negative/positive Verzögerungen über den gesamten verfügbaren Bereich. Ohne Spiegelung erscheinen nur 0 und positive Verzögerungen. Bei ausgeschaltetem gesamten Bereich begrenzt Maximale Verzögerung jede angezeigte Seite auf den gewählten Ausschnitt, höchstens auf die vorhandenen Daten. Der ursprüngliche Sampleabstand bleibt erhalten; Berechnung, gespeicherte Samples und Spektralachsen werden nicht verändert. Vergrößerte Ansicht und Exporte folgen diesen Einstellungen. CSV behält die ursprünglichen vorzeichenbehafteten Lag-Indizes innerhalb des gewählten Bereichs, unabhängig vom interaktiven Zoom.
+
+Bei Auto folgt die Sichtbarkeit im Inspektor der angeschlossenen Quelle über normale Gruppenausgänge und Analysemittelung, auch ohne Audiohost. Bei nicht eindeutig bestimmbarer Quelle bleiben die Autokorrelationseinstellungen verfügbar. Ausgeblendete Einstellungen bleiben gespeichert.
 
 Magnitude und Power zeigen 0 am unteren Rand und den vertikalen Bereich am oberen Rand. Phase und Korrelation behalten die symmetrische Achse ±vertikaler Bereich. Das gilt auch für die vergrößerte Ansicht und Bildexporte.
 

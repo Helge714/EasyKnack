@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Configure mirrored/one-sided autocorrelation and a full/custom maximum lag in the Analysis Viewer inspector, defaulting to mirrored/full. Preserve raw lag spacing through zoom, enlarged views and image/CSV export. Hide correlation settings for known spectra using graph-only source inference; unknown sources retain them. No audio-host contract change.
+
 - Display Analysis Viewer magnitude/power spectra from zero at the bottom to the selected vertical range at the top. Keep signed phase/correlation axes; enlarged views, zoom, grids and image exports use the same mapping.
 
 - Declare Value Average Measure optional in the graph contract as well as DSP, so automatic acquisition inside groups is not incorrectly marked invalid.

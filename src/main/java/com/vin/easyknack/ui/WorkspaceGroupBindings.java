@@ -15,8 +15,9 @@ final class WorkspaceGroupBindings {
         if(inspector!=workspace.propertyInspector()){
             inspector=workspace.propertyInspector();
             if(inspector!=null){
-                inspector.setPresentationModel(n->GroupEditorCopies.previewDefaults(
-                    workspace.currentAssetId()==null?null:groups.findAsset(workspace.currentAssetId()).orElse(null),n));
+                inspector.setPresentationModel(n->AnalysisSourceKinds.present(GroupEditorCopies.previewDefaults(
+                    workspace.currentAssetId()==null?null:groups.findAsset(workspace.currentAssetId()).orElse(null),n),workspace.currentGraph().snapshot(),groups));
+                inspector.setPropertyVisible(AnalysisSourceKinds::visible);
                 inspector.setReadOnlyReason((node,property)->MissingPlugins.missing(node.typeId(),groups)?AppText.text("plugins.readOnly"):properties(workspace,groups,node.id())
                     .contains(GroupEditorCopies.controlledKey(new PropertyId(property)))?AppText.text("group.editor.controlled"):null);
             }

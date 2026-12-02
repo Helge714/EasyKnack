@@ -20,6 +20,7 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
         private final boolean correlation,resource;
         private String nodeId="";
         private boolean preview,triggersVisible=true,logarithmic,paused,spectrumPhase;
+        private AnalysisChart.CorrelationView correlationView=AnalysisChart.CorrelationView.FULL;
         private double range=1,low=-.1,high=.1;
         private Plot source;
         private AudioAnalysis.Frame frozen,lastReceived,lastDisplayed;
@@ -86,6 +87,7 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
         public AudioAnalysis.Frame displayedFrame(){var r=root();return r.paused?r.frozen:AudioAnalysis.frame(r.nodeId);}
         public boolean isSpectrum(){var f=displayedFrame();return resource&&f!=null&&!f.symmetric();}
         public void setSpectrumPhase(boolean value){var r=root();if(r.spectrumPhase==value)return;r.spectrumPhase=value;r.refresh();if(r!=this)refresh();}
+        public void setCorrelationView(boolean mirrored,double maximumSeconds){var r=root();var next=new AnalysisChart.CorrelationView(mirrored,maximumSeconds);if(next.equals(r.correlationView))return;r.correlationView=next;r.refresh();if(r!=this)refresh();}
         public boolean isLogarithmic(){return root().logarithmic;}
         public void setLogarithmic(boolean value){var r=root();r.logarithmic=value;r.optionsChanged.run();r.refresh();if(r!=this)refresh();}
         public boolean isTriggersVisible(){return root().triggersVisible;}
@@ -126,7 +128,7 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
             var r=root();var f=displayedFrame();
             // Scope span describes N sample intervals; the last sample is at (N-1)*dt.
             if(f!=null&&!resource&&!correlation&&f.values().length>0)f=new AudioAnalysis.Frame(f.frequency(),f.confidence(),f.span()*(f.values().length-1)/f.values().length,f.symmetric(),f.values());
-            return new AnalysisChart.Snapshot(f,isSpectrum(),r.logarithmic,r.range,!correlation&&r.triggersVisible,r.low,r.high,r.paused?r.frozenAt:r.receivedAt,r.paused,AnalysisChart.View.FULL,Double.NaN,Double.NaN,isSpectrum()&&!r.spectrumPhase);
+            return new AnalysisChart.Snapshot(f,isSpectrum(),r.logarithmic,r.range,!correlation&&r.triggersVisible,r.low,r.high,r.paused?r.frozenAt:r.receivedAt,r.paused,AnalysisChart.View.FULL,Double.NaN,Double.NaN,isSpectrum()&&!r.spectrumPhase,r.correlationView);
         }
         @Override protected void controlMouseClicked(com.vingame.glswing.input.GLMouseEvent e){
             if(e.getButton()==java.awt.event.MouseEvent.BUTTON1&&e.getOriginalEvent().getClickCount()==2){if(source==null&&openExpanded())e.consume();return;}

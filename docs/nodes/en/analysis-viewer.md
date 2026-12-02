@@ -12,6 +12,9 @@ Displays a spectrum or autocorrelation resource.
 | Analysis | [Analysis resource](../../user/en/data-types.md#analysis) | — | Spectrum or correlation | — | — | [Control](../../user/en/rates.md#control) | Always |
 | Data | [Editor](../../user/en/reference-tables.md) | Auto / Magnitude / Phase / Power / Correlation | — | Auto | — | — | Always |
 | Vertical range | [Editor](../../user/en/reference-tables.md) | ≥ 0.001 | — | 1; Phase: π | — | — | Always |
+| Mirror lags | [Editor](../../user/en/reference-tables.md) | Off / On | — | On | — | — | Inspector; Correlation or Auto with correlation/unknown source |
+| Entire lag range | [Editor](../../user/en/reference-tables.md) | Off / On | — | On | — | — | Inspector; Correlation or Auto with correlation/unknown source |
+| Maximum lag | [Editor](../../user/en/reference-tables.md) | ≥ 0.000001 s | — | 0.1 s | [s](../../user/en/units.md), [ms](../../user/en/units.md), [smp](../../user/en/units.md) | — | Inspector; lag controls visible and Entire lag range off |
 
 ## Outputs
 
@@ -20,6 +23,10 @@ Displays a spectrum or autocorrelation resource.
 | — | — | — | — | — |
 
 ## Behavior
+
+Autocorrelation defaults to mirrored negative/positive lags over the entire available range. Disable Mirror lags to show only 0 and positive lags. Disable Entire lag range to limit each shown side to Maximum lag; the available data bounds the result. Cropping preserves the original lag spacing and does not change calculation, stored samples or spectral axes. The enlarged view and exports follow these settings; CSV retains original signed lag indices within the selected lag range, independently of interactive zoom.
+
+In Auto, inspector visibility follows the connected source through ordinary group outputs and Analysis Average, without requiring the audio host. If the source cannot be determined, the autocorrelation settings remain available. Choices are retained while hidden.
 
 Magnitude and Power use 0 at the bottom and Vertical range at the top. Phase and Correlation retain a symmetric ±Vertical range axis. This also applies to enlarged views and image exports.
 

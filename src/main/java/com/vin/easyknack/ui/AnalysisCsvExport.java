@@ -77,8 +77,9 @@ final class AnalysisCsvExport {
         String separator=format.separator;
         out.write(((s.spectrum()?"bin,frequency_hz,value":symmetric?"lag_index,lag_ms,value":"sample_index,time_ms,value")+",received_at_utc,frozen\r\n").replace(",",separator));
         int n=f.values().length;
-        for(int i=symmetric?1-n:0;i<n;i++){
+        for(int i=s.mirrored()?1-n:0;i<n;i++){
             double x=Math.copySign(s.sampleX(Math.abs(i)),i);
+            if(symmetric&&Math.abs(x)>s.maximumX()+1e-9)continue;
             out.write(i+separator+format.number(Double.toString(x))+separator+format.number(Float.toString(f.values()[Math.abs(i)]))+separator+"\""+s.capturedAt().replace("\"","\"\"")+"\""+separator+s.paused()+"\r\n");
         }
     }

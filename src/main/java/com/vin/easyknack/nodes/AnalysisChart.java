@@ -9,16 +9,19 @@ import com.vin.easyknack.i18n.AppText;
 public final class AnalysisChart {
     private AnalysisChart(){}
     public record Snapshot(AudioAnalysis.Frame frame,boolean spectrum,boolean logarithmic,double range,
-        boolean triggers,double low,double high,String capturedAt,boolean paused,View view,double cursorA,double cursorB,boolean nonnegative) {
+        boolean triggers,double low,double high,String capturedAt,boolean paused,View view,double cursorA,double cursorB,boolean nonnegative,CorrelationView correlationView) {
+        public Snapshot(AudioAnalysis.Frame frame,boolean spectrum,boolean logarithmic,double range,boolean triggers,double low,double high,String capturedAt,boolean paused,View view,double cursorA,double cursorB,boolean nonnegative){this(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,view,cursorA,cursorB,nonnegative,CorrelationView.FULL);}
         public Snapshot(AudioAnalysis.Frame frame,boolean spectrum,boolean logarithmic,double range,boolean triggers,double low,double high,String capturedAt,boolean paused){this(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,View.FULL,Double.NaN,Double.NaN,spectrum);}
         public Snapshot(AudioAnalysis.Frame frame,boolean spectrum,boolean logarithmic,double range,boolean triggers,double low,double high,String capturedAt,boolean paused,View view,double cursorA,double cursorB){this(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,view,cursorA,cursorB,spectrum);}
-        public Snapshot withView(View v,double a,double b){return new Snapshot(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,v,a,b,nonnegative);}
+        public Snapshot withView(View v,double a,double b){return new Snapshot(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,v,a,b,nonnegative,correlationView);}
         public Snapshot { if(frame!=null)frame=new AudioAnalysis.Frame(frame.frequency(),frame.confidence(),frame.span(),frame.symmetric(),frame.values().clone()); }
         public boolean log(){return spectrum&&logarithmic&&frame!=null&&frame.values().length>2&&frame.span()>0;}
-        public double minimumX(){return log()?frame.span()/(frame.values().length-1):frame!=null&&frame.symmetric()?-frame.span()*1000:0;}
-        public double maximumX(){return frame==null?1:spectrum?frame.span():frame.span()*1000;}
-        public double sampleX(int index){return frame==null||frame.values().length<2?0:index*maximumX()/(frame.values().length-1);}
-        public int nearestIndex(double x){return frame==null||frame.values().length==0?0:Math.max(0,Math.min(frame.values().length-1,(int)Math.round(Math.abs(x)/Math.max(1e-30,maximumX())*(frame.values().length-1))));}
+        public boolean mirrored(){return frame!=null&&frame.symmetric()&&correlationView.mirrored();}
+        public double minimumX(){return log()?frame.span()/(frame.values().length-1):mirrored()?-maximumX():0;}
+        public double sourceMaximumX(){return frame==null?1:spectrum?frame.span():frame.span()*1000;}
+        public double maximumX(){return frame!=null&&frame.symmetric()&&correlationView.maximumSeconds()>0?Math.min(sourceMaximumX(),correlationView.maximumSeconds()*1000):sourceMaximumX();}
+        public double sampleX(int index){return frame==null||frame.values().length<2?0:index*sourceMaximumX()/(frame.values().length-1);}
+        public int nearestIndex(double x){return frame==null||frame.values().length==0?0:Math.max(0,Math.min(frame.values().length-1,(int)Math.round(Math.abs(x)/Math.max(1e-30,sourceMaximumX())*(frame.values().length-1))));}
         public double basePosition(double x){double min=minimumX(),max=maximumX();return log()?Math.log(x/min)/Math.log(max/min):(x-min)/Math.max(1e-30,max-min);}
         public double position(double x){return (basePosition(x)-view.x0())/(view.x1()-view.x0());}
         public double xAt(double fraction){double t=view.x0()+fraction*(view.x1()-view.x0());return log()?minimumX()*Math.pow(maximumX()/minimumX(),t):minimumX()+t*(maximumX()-minimumX());}
@@ -38,6 +41,7 @@ public final class AnalysisChart {
         public String xLabel(){return AppText.text(spectrum?"analysis.frequency":frame!=null&&frame.symmetric()?"analysis.lag":"analysis.time");}
         public String yLabel(){return AppText.text(spectrum?"analysis.coefficient":frame!=null&&frame.symmetric()?"analysis.correlation":"analysis.amplitude");}
     }
+    public record CorrelationView(boolean mirrored,double maximumSeconds){public static final CorrelationView FULL=new CorrelationView(true,0);}
     public record View(double x0,double x1,double y0,double y1){
         public static final View FULL=new View(0,1,-1,1);
         public View zoom(double anchor,double factor,boolean vertical){
@@ -84,12 +88,12 @@ public final class AnalysisChart {
     public static java.util.List<Segment> geometry(Snapshot s,int columns){
         var lines=new ArrayList<Segment>();if(s.frame()==null||columns<1)return lines;
         float[] data=s.frame().values();int count=data.length;if(count==0)return lines;
-        int total=s.frame().symmetric()?2*count-1:count;
+        int total=s.mirrored()?2*count-1:count;
         var reducer=new Reducer(lines);
         for(int i=0;i<total;i++){
-            int index=s.frame().symmetric()?Math.abs(i-(count-1)):i;
+            int index=s.mirrored()?Math.abs(i-(count-1)):i;
             if(s.log()&&i==0)continue;
-            double valueX=s.frame().symmetric()?Math.copySign(s.sampleX(index),i-(count-1)):s.sampleX(index);
+            double valueX=s.mirrored()?Math.copySign(s.sampleX(index),i-(count-1)):s.sampleX(index);
             double x=count==1?.5:s.position(valueX);
             int column=x<0?-1:x>1?columns:Math.min(columns-1,(int)(x*columns));
             if(!Float.isFinite(data[index])){reducer.flush();reducer.previousIndex=-1;continue;}
