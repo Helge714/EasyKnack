@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Display Analysis Viewer magnitude/power spectra from zero at the bottom to the selected vertical range at the top. Keep signed phase/correlation axes; enlarged views, zoom, grids and image exports use the same mapping.
+
 - Declare Value Average Measure optional in the graph contract as well as DSP, so automatic acquisition inside groups is not incorrectly marked invalid.
 
 - Add FFT Frame triggers and an optional Value Average Measure input for equally weighted, finite frame acquisitions. Spectral Features now exposes sample-timed Audio outputs, holding each frame's value instead of retaining only the last descriptor per block. Asynchronous frames trigger/update together on delivery. Existing connections remain intact; Auto-rate consumers of these descriptors now follow Audio. Rebuild source plugins/Bakes using the updated SDK to use the new Value Average parameter contract.

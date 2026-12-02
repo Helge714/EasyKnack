@@ -8,6 +8,28 @@ import com.vin.easyknack.nodes.*;
 import com.vin.easyknack.audio.AudioAnalysis;
 
 class AnalysisInspectionTest {
+    @Test void spectrumMagnitudeAndPowerUseTheFullHeightWhilePhaseAndCorrelationStaySigned()throws Exception{
+        SwingUtilities.invokeAndWait(()->{
+            try{
+                var viewer=new SpectrumViewerNode();var plot=new AnalysisEditor.Plot(true,true);plot.bind("positive-spectrum");
+                AudioAnalysis.publish(Map.of("positive-spectrum",new AudioAnalysis.Frame(0,0,24000,new float[]{.2f,.5f,1})));
+                for(String mode:List.of("auto","magnitude","power","phase")){
+                    viewer.updateEditor(SpectrumViewerNode.GRAPH,plot,new NodeState(Map.of("view",com.vingame.glswing.node.model.GLNodeValue.of(mode))));
+                    var s=plot.snapshot();boolean positive=!mode.equals("phase");
+                    assertEquals(positive?1:.5,s.yPosition(0),1e-12,mode);
+                    assertEquals(0,s.yPosition(1),1e-12);
+                    assertEquals(positive?0:-1,s.yValue(-1),1e-12);
+                    assertEquals(s.yPosition(.5),plot.expandedCopy().snapshot().yPosition(.5),1e-12);
+                    var zoom=s.withView(s.view().zoom(.5,.5,true),Double.NaN,Double.NaN);
+                    assertEquals(.5,zoom.yPosition(s.yValue(0)),1e-12);
+                    assertEquals(positive?100:50,plot.ordinate(0,100),1e-6);
+                }
+                AudioAnalysis.publish(Map.of("positive-spectrum",new AudioAnalysis.Frame(0,0,.1,true,new float[]{1,-.5f,0})));
+                assertEquals(.5,plot.snapshot().yPosition(0),1e-12);
+                assertEquals(1,plot.snapshot().yPosition(-1),1e-12);
+            }finally{AudioAnalysis.clear();}
+        });
+    }
     static AnalysisChart.Snapshot snapshot(float[] data,boolean log,boolean symmetric){return new AnalysisChart.Snapshot(new AudioAnalysis.Frame(0,0,symmetric?.1:24000,symmetric,data),!symmetric,log,1,false,0,0,"2026-09-29T12:00:00Z",true);}
     @Test void freezeIsSharedAndCopiesSamplesWithoutStoppingIncomingFrames()throws Exception{
         SwingUtilities.invokeAndWait(()->{

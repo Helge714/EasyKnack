@@ -19,7 +19,7 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
     public static final class Plot extends GLControl {
         private final boolean correlation,resource;
         private String nodeId="";
-        private boolean preview,triggersVisible=true,logarithmic,paused;
+        private boolean preview,triggersVisible=true,logarithmic,paused,spectrumPhase;
         private double range=1,low=-.1,high=.1;
         private Plot source;
         private AudioAnalysis.Frame frozen,lastReceived,lastDisplayed;
@@ -85,6 +85,7 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
         public boolean hasFrame(){return displayedFrame()!=null;}
         public AudioAnalysis.Frame displayedFrame(){var r=root();return r.paused?r.frozen:AudioAnalysis.frame(r.nodeId);}
         public boolean isSpectrum(){var f=displayedFrame();return resource&&f!=null&&!f.symmetric();}
+        public void setSpectrumPhase(boolean value){var r=root();if(r.spectrumPhase==value)return;r.spectrumPhase=value;r.refresh();if(r!=this)refresh();}
         public boolean isLogarithmic(){return root().logarithmic;}
         public void setLogarithmic(boolean value){var r=root();r.logarithmic=value;r.optionsChanged.run();r.refresh();if(r!=this)refresh();}
         public boolean isTriggersVisible(){return root().triggersVisible;}
@@ -96,7 +97,7 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
             if(r.range==safe&&r.low==low&&r.high==high)return;r.range=safe;r.low=low;r.high=high;r.refresh();
         }
         public double verticalRange(){return root().range;}
-        public float ordinate(double value,float height){return (float)(height*(1-value/verticalRange())/2);}
+        public float ordinate(double value,float height){return (float)(height*(1-value/verticalRange())/(isSpectrum()&&!root().spectrumPhase?1:2));}
         public void bind(String id){nodeId=id;refresh();}
         public void setPreview(boolean value){preview=value;caption.setVisible(!value);metrics();updateReadout();}
         private void metrics(){setIntrinsicPreferredGLSize(new GLSize(160,getGLTheme().values().getFloat(preview?"curve.previewHeight":"curve.height",preview?36:120)));}
@@ -125,7 +126,7 @@ public record AnalysisEditor(boolean correlation,boolean resource) implements Ed
             var r=root();var f=displayedFrame();
             // Scope span describes N sample intervals; the last sample is at (N-1)*dt.
             if(f!=null&&!resource&&!correlation&&f.values().length>0)f=new AudioAnalysis.Frame(f.frequency(),f.confidence(),f.span()*(f.values().length-1)/f.values().length,f.symmetric(),f.values());
-            return new AnalysisChart.Snapshot(f,isSpectrum(),r.logarithmic,r.range,!correlation&&r.triggersVisible,r.low,r.high,r.paused?r.frozenAt:r.receivedAt,r.paused);
+            return new AnalysisChart.Snapshot(f,isSpectrum(),r.logarithmic,r.range,!correlation&&r.triggersVisible,r.low,r.high,r.paused?r.frozenAt:r.receivedAt,r.paused,AnalysisChart.View.FULL,Double.NaN,Double.NaN,isSpectrum()&&!r.spectrumPhase);
         }
         @Override protected void controlMouseClicked(com.vingame.glswing.input.GLMouseEvent e){
             if(e.getButton()==java.awt.event.MouseEvent.BUTTON1&&e.getOriginalEvent().getClickCount()==2){if(source==null&&openExpanded())e.consume();return;}

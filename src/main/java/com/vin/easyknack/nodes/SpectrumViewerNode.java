@@ -5,7 +5,7 @@ public final class SpectrumViewerNode extends BasicNode {
     public static final PropertyId IN=new PropertyId("analysis"),VIEW=new PropertyId("view"),GRAPH=new PropertyId("graph"),RANGE=new PropertyId("range");
     @Override public com.vingame.glswing.node.GLNodeResizeMode resizeMode(){return com.vingame.glswing.node.GLNodeResizeMode.BOTH;}
     @Override public void updateEditor(PropertyId id,com.vingame.glswing.component.GLContainer control,NodeState state){
-        if(control instanceof AnalysisEditor.Plot plot)plot.configure(state.number(RANGE,1),0,0);
+        if(control instanceof AnalysisEditor.Plot plot){plot.configure(state.number(RANGE,1),0,0);plot.setSpectrumPhase(state.text(VIEW,"auto").equals("phase"));}
     }
     public void define(NodeBuilder n,NodeState s){
         n.addEditor(GRAPH,"Analysis",new AnalysisEditor(true,true)).keepVisibleOnHide().growVertically();

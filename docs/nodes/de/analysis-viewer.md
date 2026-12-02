@@ -21,6 +21,8 @@ Zeigt eine Spektrum- oder Autokorrelationsressource.
 
 ## Verhalten
 
+Magnitude und Power zeigen 0 am unteren Rand und den vertikalen Bereich am oberen Rand. Phase und Korrelation behalten die symmetrische Achse ±vertikaler Bereich. Das gilt auch für die vergrößerte Ansicht und Bildexporte.
+
 Auto folgt dem Ressourcentyp. Magnitude zeigt einseitige Amplitude, Power deren Quadrat, Phase Radiant relativ zum FFT-Fensteranfang; Correlation zeigt Lagwerte. Nicht unterstützte Ansichten fallen auf den Ressourcenstandard zurück. Vertikaler Bereich verändert nur die Anzeigeskala. Das Spektrum-Kontextmenü wechselt zwischen linearer/logarithmischer Frequenzachse; Hover zeigt Bin, Frequenz und Wert. Der Viewer berechnet keine weitere FFT oder Autokorrelation.
 
 Das Graph-Kontextmenü bietet Anhalten/Fortsetzen und die vergrößerte Ansicht; auch Doppelklick vergrößert. Dort gibt es Mausradzoom, vertikalen Zoom mit Umschalt+Mausrad, Verschieben mit mittlerer Maustaste und zwei ziehbare Messcursor. Kontextmenüs löschen Cursor einzeln oder setzen die Ansicht zurück. Der Export bietet ein Bild des gesamten Graphen oder des sichtbaren Ausschnitts sowie eine CSV-Tabelle. Anhalten hält die Anzeige, nicht die Audioverarbeitung.

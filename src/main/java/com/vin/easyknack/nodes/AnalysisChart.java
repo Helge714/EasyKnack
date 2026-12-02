@@ -9,9 +9,10 @@ import com.vin.easyknack.i18n.AppText;
 public final class AnalysisChart {
     private AnalysisChart(){}
     public record Snapshot(AudioAnalysis.Frame frame,boolean spectrum,boolean logarithmic,double range,
-        boolean triggers,double low,double high,String capturedAt,boolean paused,View view,double cursorA,double cursorB) {
-        public Snapshot(AudioAnalysis.Frame frame,boolean spectrum,boolean logarithmic,double range,boolean triggers,double low,double high,String capturedAt,boolean paused){this(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,View.FULL,Double.NaN,Double.NaN);}
-        public Snapshot withView(View v,double a,double b){return new Snapshot(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,v,a,b);}
+        boolean triggers,double low,double high,String capturedAt,boolean paused,View view,double cursorA,double cursorB,boolean nonnegative) {
+        public Snapshot(AudioAnalysis.Frame frame,boolean spectrum,boolean logarithmic,double range,boolean triggers,double low,double high,String capturedAt,boolean paused){this(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,View.FULL,Double.NaN,Double.NaN,spectrum);}
+        public Snapshot(AudioAnalysis.Frame frame,boolean spectrum,boolean logarithmic,double range,boolean triggers,double low,double high,String capturedAt,boolean paused,View view,double cursorA,double cursorB){this(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,view,cursorA,cursorB,spectrum);}
+        public Snapshot withView(View v,double a,double b){return new Snapshot(frame,spectrum,logarithmic,range,triggers,low,high,capturedAt,paused,v,a,b,nonnegative);}
         public Snapshot { if(frame!=null)frame=new AudioAnalysis.Frame(frame.frequency(),frame.confidence(),frame.span(),frame.symmetric(),frame.values().clone()); }
         public boolean log(){return spectrum&&logarithmic&&frame!=null&&frame.values().length>2&&frame.span()>0;}
         public double minimumX(){return log()?frame.span()/(frame.values().length-1):frame!=null&&frame.symmetric()?-frame.span()*1000:0;}
@@ -21,7 +22,8 @@ public final class AnalysisChart {
         public double basePosition(double x){double min=minimumX(),max=maximumX();return log()?Math.log(x/min)/Math.log(max/min):(x-min)/Math.max(1e-30,max-min);}
         public double position(double x){return (basePosition(x)-view.x0())/(view.x1()-view.x0());}
         public double xAt(double fraction){double t=view.x0()+fraction*(view.x1()-view.x0());return log()?minimumX()*Math.pow(maximumX()/minimumX(),t):minimumX()+t*(maximumX()-minimumX());}
-        public double yPosition(double value){return (view.y1()-value/range)/(view.y1()-view.y0());}
+        public double yPosition(double value){double normalized=nonnegative?2*value/range-1:value/range;return (view.y1()-normalized)/(view.y1()-view.y0());}
+        public double yValue(double normalized){return range*(nonnegative?(normalized+1)/2:normalized);}
         public String measurements(){
             if(frame==null||frame.values().length==0)return "";
             if(!Double.isFinite(cursorA)||!Double.isFinite(cursorB)){
@@ -132,8 +134,8 @@ public final class AnalysisChart {
             if(labels&&tick.major()){String text=number(tick.value());double tw=p.textWidth(text);if(x-tw/2>lastLabel+8){p.text(text,x-tw/2,top+h+19,colors.text());lastLabel=x+tw/2;}}
         }
         for(int i=0;i<=4;i++){
-            double y=top+i*h/4,value=s.range()*(s.view().y1()-i*(s.view().y1()-s.view().y0())/4);
-            p.line(left,y,left+w,y,colors.grid(),i==2?1.2f:.7f);
+            double y=top+i*h/4,value=s.yValue(s.view().y1()-i*(s.view().y1()-s.view().y0())/4);
+            p.line(left,y,left+w,y,colors.grid(),value==0?1.2f:.7f);
             if(labels){String text=number(value);p.text(text,left-9-p.textWidth(text),y+4,colors.text());}
         }
         p.clip(left,top,w,h);

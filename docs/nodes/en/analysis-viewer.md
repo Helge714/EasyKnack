@@ -21,6 +21,8 @@ Displays a spectrum or autocorrelation resource.
 
 ## Behavior
 
+Magnitude and Power use 0 at the bottom and Vertical range at the top. Phase and Correlation retain a symmetric ±Vertical range axis. This also applies to enlarged views and image exports.
+
 Auto follows the resource type. Magnitude displays one-sided amplitude, Power its square, Phase radians relative to the FFT window start; Correlation displays lag values. Unsupported views fall back to the resource default. Vertical range affects only display scaling. Spectrum context menus switch linear/logarithmic frequency axes; hover reports bin, frequency and value. The viewer does not calculate another FFT or autocorrelation.
 
 Right-click the graph to Freeze/Resume or open an enlarged view; double-click also enlarges it. The expanded graph supports wheel zoom, Shift+wheel vertical zoom, middle-drag panning and two draggable measurement cursors. Context menus clear cursors individually or reset the view. Export offers an image of the complete graph or visible section and a CSV table. Freeze holds the display, not audio processing.
