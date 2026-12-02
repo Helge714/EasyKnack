@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Preserve live collapsed-node geometry, group-boundary ports, theme and connection presentation in graph image export. Export selected views by rendering a subset of the intact graph, retaining connected editor/port states; group boundaries can be selected for export too.
+
 - Show visible/available analysis value counts in captions and image exports, including lag limits and horizontal zoom. Mirrored copies count as the same underlying lag values.
 
 - Configure mirrored/one-sided autocorrelation and a full/custom maximum lag in the Analysis Viewer inspector, defaulting to mirrored/full. Preserve raw lag spacing through zoom, enlarged views and image/CSV export. Hide correlation settings for known spectra using graph-only source inference; unknown sources retain them. No audio-host contract change.

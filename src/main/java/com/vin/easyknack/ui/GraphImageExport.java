@@ -10,6 +10,7 @@ import com.vingame.glswing.file.*;
 import com.vingame.glswing.node.document.*;
 import com.vingame.glswing.node.model.*;
 import com.vingame.glswing.rendering.*;
+import com.vingame.glswing.node.*;
 
 /** Renders an isolated editor using the same GL renderer; never moves the live graph. */
 final class GraphImageExport {
@@ -120,7 +121,7 @@ final class GraphImageExport {
             }
         };return new Panel(panel,panel::dispose,panel::estimate);
     }
-    static List<Area> availableAreas(WorkspaceController source){return source.selectedNodeIds().isEmpty()?List.of(Area.ALL,Area.VISIBLE):List.of(Area.ALL,Area.VISIBLE,Area.SELECTED);}
+    static List<Area> availableAreas(WorkspaceController source){return source.workspace().editor().getSelectedNodes().isEmpty()?List.of(Area.ALL,Area.VISIBLE):List.of(Area.ALL,Area.VISIBLE,Area.SELECTED);}
     static String byteSize(double bytes){
         String[] units={"KB","MB","GB"};int i=0;double value=bytes/1000;
         while(value>=1000&&i<2){value/=1000;i++;}
@@ -156,13 +157,10 @@ final class GraphImageExport {
         }
     }
     static Prepared prepare(WorkspaceController source,Area area,boolean transparent){
-        var live=source.workspace().editor();var document=source.snapshotDocument();
-        String id=source.workspace().currentAssetId();var root=id==null?document.root():document.findAsset(id).orElseThrow();
-        if(area==Area.SELECTED){
-            var selected=source.selectedNodeIds();
-            if(selected.isEmpty())throw new IllegalArgumentException(AppText.text("image.empty"));
-            var graph=root.graph();root=new GLNodeGraphAsset(root.id(),root.version(),GLNodeGraphAssetKind.PROJECT,new GLNodeGraphSnapshot(graph.graphId(),graph.revision(),graph.nodes().stream().filter(n->selected.contains(n.id())).toList(),graph.connections().stream().filter(c->selected.contains(c.input().nodeId())&&selected.contains(c.output().nodeId())).toList()),root.viewState(),root.metadata(),null);
-        }
+        var live=source.workspace().editor();var document=source.captureDocument();
+        String id=source.workspace().currentAssetId();var root=document.root();
+        var selected=live.getSelectedNodes().stream().map(GraphImageExport::viewKey).collect(java.util.stream.Collectors.toSet());
+        if(area==Area.SELECTED&&selected.isEmpty())throw new IllegalArgumentException(AppText.text("image.empty"));
         var embedded=new LinkedHashMap<String,GLNodeGraphAsset>(document.embeddedAssets());embedded.remove(root.id());
         // Export is presentation only: never restore/compile saved bakes.
         var clean=new LinkedHashMap<String,GLNodeGraphAsset>();var all=new ArrayList<>(embedded.values());all.add(root);
@@ -170,9 +168,13 @@ final class GraphImageExport {
         root=clean.remove(root.id());
         var clone=new WorkspaceController();
         try{
-            clone.openDocument("Image",new GLNodeGraphDocument(root,clean,List.of()));var editor=clone.workspace().editor();
-            var theme=ApplicationTheme.current().theme();if(transparent)theme=theme.withValues(theme.values().with("nodeEditor.background","#00000000").with("nodeEditor.gridVisible","false"));
-            clone.workspace().setGLTheme(theme);clone.workspace().setGLLocalizer(GLLocalizer.forLocale(ApplicationSettings.locale()));
+            var theme=live.getGLTheme();if(transparent)theme=theme.withValues(theme.values().with("nodeEditor.background","#00000000").with("nodeEditor.gridVisible","false"));
+            clone.workspace().setGLTheme(theme);clone.workspace().setGLLocalizer(live.getGLLocalizer());
+            clone.openDocument("Image",new GLNodeGraphDocument(root,clean,List.of()));
+            if(id!=null&&!id.equals(clone.workspace().currentAssetId())&&!clone.workspace().openComposite(id))throw new IllegalStateException(AppText.text("image.groupUnavailable"));
+            var editor=clone.workspace().editor();
+            copyPresentation(live,editor);
+            if(area==Area.SELECTED)editor.setNodeRenderFilter(node->selected.contains(viewKey(node)));
             editor.setConnectionHandleFactor(live.getConnectionHandleFactor());
             editor.setMinimumConnectionHandleLength(live.getMinimumConnectionHandleLength());
             float width,height;
@@ -182,11 +184,35 @@ final class GraphImageExport {
             }
             else{
                 float x=0,y=0,right=640,bottom=400;boolean first=true;
-                for(var node:editor.getNodes()){if(first){x=node.getX();y=node.getY();right=x+node.getWidth();bottom=y+node.getHeight();first=false;}else{x=Math.min(x,node.getX());y=Math.min(y,node.getY());right=Math.max(right,node.getX()+node.getWidth());bottom=Math.max(bottom,node.getY()+node.getHeight());}}
+                for(var node:editor.getNodes()){if(!editor.isNodeRendered(node))continue;if(first){x=node.getX();y=node.getY();right=x+node.getWidth();bottom=y+node.getHeight();first=false;}else{x=Math.min(x,node.getX());y=Math.min(y,node.getY());right=Math.max(right,node.getX()+node.getWidth());bottom=Math.max(bottom,node.getY()+node.getHeight());}}
                 width=right-x+64;height=bottom-y+64;editor.setBounds(0,0,width,height);editor.setZoom(1);editor.setPan(32-x,32-y);
             }
             editor.clearSelection();return new Prepared(clone,width,height);
         }catch(RuntimeException|Error failure){clone.close();throw failure;}
+    }
+    private static Object viewKey(GLNode node){
+        var id=AudioNodeFactory.idOf(node);if(id.isPresent())return id.get();
+        if(node instanceof GroupViewFactory.GroupView group)return group.nodeId();
+        return node.getAutoLayoutRole();
+    }
+    private record EdgeKey(Object output,String outputPort,Object input,String inputPort){}
+    private static EdgeKey edgeKey(GLNodeConnection edge){return new EdgeKey(viewKey(edge.getOutput().getNode()),edge.getOutput().getId(),viewKey(edge.getInput().getNode()),edge.getInput().getId());}
+    private static void copyPresentation(GLNodeEditor live,GLNodeEditor copy){
+        var nodes=new HashMap<Object,GLNode>();for(var node:live.getNodes())nodes.put(viewKey(node),node);
+        for(var node:copy.getNodes()){
+            var original=nodes.get(viewKey(node));if(original==null)continue;
+            node.setContentHidden(original.isContentHidden());node.setMuted(original.isMuted());node.setMirrored(original.isMirrored());node.setCustomTitle(original.getCustomTitle());node.setVisible(original.isVisible());
+            for(var port:node.getPorts()){
+                var previous=original.findPort(port.getId());if(previous==null)continue;
+                port.setShape(previous.getShape());port.setColor(previous.getColor());port.setConnectionDashed(previous.isConnectionDashed());port.setSocketVisible(previous.isSocketVisible());
+            }
+        }
+        var edges=new HashMap<EdgeKey,GLNodeConnection>();for(var edge:live.getConnections())edges.put(edgeKey(edge),edge);
+        for(var edge:copy.getConnections()){
+            var original=edges.get(edgeKey(edge));if(original!=null){edge.setActive(original.isActive());edge.setDiagnostic(original.getStatus(),original.getDiagnosticMessage());}
+        }
+        // Connected-row layout and theme application must finish before restoring exact bounds.
+        for(var node:copy.getNodes()){var original=nodes.get(viewKey(node));if(original!=null)node.setBounds(original.getX(),original.getY(),original.getWidth(),original.getHeight());}
     }
     static float[] visibleBounds(float width,float height,float zoom,float panX,float panY){
         return new float[]{width/2+(-width/2-panX)/zoom,height/2+(-height/2-panY)/zoom,width/zoom,height/zoom};
