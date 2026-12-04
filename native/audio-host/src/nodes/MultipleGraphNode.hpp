@@ -21,6 +21,7 @@
 #include "CompressorNode.hpp"
 #include "LimiterNode.hpp"
 #include "FreeverbNode.hpp"
+#include "GranulatorNode.hpp"
 #include "DelayNode.hpp"
 #include "OscillatorNode.hpp"
 #include "AdditiveOscillatorNode.hpp"

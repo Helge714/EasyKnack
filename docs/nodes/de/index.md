@@ -30,6 +30,7 @@
 - [Delay-Allpass](delay-allpass.md)
 - [Allpass](allpass.md)
 - [Freeverb](freeverb.md)
+- [Granulator](granulator.md)
 - [Hilbert](hilbert.md)
 
 - [Bitcrusher](bitcrusher.md)

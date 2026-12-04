@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "nodes": [
+    {"id":"easyknack.audio.granulator","slug":"granulator","category":"effect","title":{"en":"Granulator","de":"Granulator"},"source":"GranulatorNode.java","kind":"node"},
     {"id":"easyknack.audio.envelopefollower","slug":"envelope-follower","category":"analysis","title":{"en":"Envelope Follower","de":"Hüllkurvenfolger"},"source":"EnvelopeFollowerNode.java","kind":"node"},
     {"id":"easyknack.audio.dynamicscurve","slug":"dynamics-curve","category":"math","title":{"en":"Dynamics Curve","de":"Dynamikkennlinie"},"source":"DynamicsCurveNode.java","kind":"node"},
     {"id":"easyknack.audio.allpass","slug":"allpass","category":"effect","title":{"en":"Allpass","de":"Allpass"},"source":"AllpassNode.java","kind":"node"},
