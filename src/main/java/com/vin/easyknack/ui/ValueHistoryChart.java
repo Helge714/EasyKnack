@@ -33,7 +33,10 @@ public final class ValueHistoryChart {
             double pad=(hi-lo)*.05;lo-=pad;hi+=pad;
             Color color=colors[p%colors.length];
             g.text(s.names()[p]+(s.units()[p].isBlank()?"":" ["+s.units()[p]+"]"),left+4,y0+13+(overlay?p*15:0),color);
-            if(!overlay||p==0){g.text(AnalysisChart.number(hi),2,y0+12,text);g.text(AnalysisChart.number(lo),2,y1,text);g.line(left,y1,right,y1,grid,1);}
+            if(!overlay||p==0){
+                if(rowHeight>=32){g.text(AnalysisChart.number(hi),2,y0+12,text);g.text(AnalysisChart.number(lo),2,y1,text);}
+                g.line(left,y1,right,y1,grid,1);
+            }
             g.clip(left,y0,right-left,Math.max(1,y1-y0));
             // Reduce to screen columns and preserve min/max, rather than drawing
             // thousands of overlapping segments that disappear under minification.

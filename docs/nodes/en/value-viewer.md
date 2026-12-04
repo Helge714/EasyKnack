@@ -28,7 +28,7 @@ Inputs determines both the ports and displayed series. Inspector rows change nam
 
 Without Record every sample, each 10 ms interval retains minimum, maximum and last value. With it enabled, every sample is retained. History is bounded to one million input records, so its effective duration may be shorter than Time window. Transport gaps remain visible gaps. Control values hold over their block; Mix observes (L+R)/2.
 
-Input count has no fixed application limit; memory and processing cost grow with it. Separate history plots and discrete readouts reserve vertical space per input. User-enlarged views keep their extra height. Units are selected from grouped menus and only label the recorded numbers.
+Input count has no fixed application limit; memory and processing cost grow with it. The node preview reserves 20 pixels per value for separate history plots and discrete readouts, plus controls and history axes. Overlay uses one shared plot. Compact plots omit vertical scale labels; enlarge the viewer to show them. User-enlarged views keep their extra height. Units are selected from grouped menus and only label the recorded numbers.
 
 ## Mute
 

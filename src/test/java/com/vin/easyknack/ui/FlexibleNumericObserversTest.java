@@ -75,8 +75,10 @@ class FlexibleNumericObserversTest {
         history.accept(new AudioAnalysis.Frame(64,1000,0,values));
         var snapshot=history.snapshot(null,null,false);assertEquals(63,snapshot.value()[63][0]);
         var csv=new StringWriter();ValueViewerExport.encodeCsv(snapshot,csv,false,false);assertEquals(2,csv.toString().lines().count());assertTrue(csv.toString().contains("Value 64 max"));
-        assertTrue(ValueViewerPanel.preferredHeight(1,false,false)<ValueViewerPanel.preferredHeight(2,false,false));
-        assertTrue(ValueViewerPanel.preferredHeight(1,true,false)<ValueViewerPanel.preferredHeight(1,false,false));
+        assertTrue(ValueViewerPanel.preferredHeight(1,false)<ValueViewerPanel.preferredHeight(2,false));
+        assertTrue(ValueViewerPanel.preferredHeight(1,true)<ValueViewerPanel.preferredHeight(1,false));
+        assertEquals(20,ValueViewerPanel.preferredHeight(2,false)-ValueViewerPanel.preferredHeight(1,false));
+        assertEquals(20,ValueViewerPanel.preferredHeight(2,true)-ValueViewerPanel.preferredHeight(1,true));
     }
     @Test void viewerGrowsWhenInputsAreAddedAndPreservesManualExtraHeight()throws Exception{
         SwingUtilities.invokeAndWait(()->{try(var c=new WorkspaceController()){
@@ -85,7 +87,11 @@ class FlexibleNumericObserversTest {
             c.openDocument("Viewer",new com.vingame.glswing.node.document.GLNodeGraphDocument(new com.vingame.glswing.node.document.GLNodeGraphAsset("root",1,com.vingame.glswing.node.document.GLNodeGraphAssetKind.PROJECT,graph.snapshot(),com.vingame.glswing.node.binding.GLNodeEditorViewState.empty())));
             java.util.function.Supplier<com.vingame.glswing.node.GLNode> node=()->c.workspace().editor().getNodes().get(0);
             float initial=node.get().getHeight();c.setNodeProperty(id,ValueViewerNode.COUNT,GLNodeValue.of(16));
-            assertTrue(node.get().getHeight()>initial+500,"Each history gets readable vertical space");
+            var panel=GroupEditingTest.descendants(node.get()).filter(ValueViewerPanel.class::isInstance).map(ValueViewerPanel.class::cast).findFirst().orElseThrow();
+            assertEquals(104+16*20,panel.getPreferredGLSize().height(),"Compact histories reserve 20 pixels per value");
+            panel.options("history;overlay");
+            assertEquals(104+16*20,panel.getPreferredGLSize().height(),"Overlay retains room for all series labels");
+            assertTrue(node.get().getHeight()>initial,"Adding inputs still grows the viewer");
             float large=node.get().getHeight()+100;node.get().setSize(node.get().getWidth(),large);
             c.setNodeProperty(id,ValueViewerNode.WINDOW,GLNodeValue.of(20));assertEquals(large,node.get().getHeight());
         }});

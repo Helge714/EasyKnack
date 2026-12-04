@@ -109,12 +109,12 @@ public final class ValueViewerPanel extends GLContainer {
         if(Double.isFinite(cursorA)&&Double.isFinite(cursorB))info+=" · Δt "+AnalysisChart.number(Math.abs(cursorB-cursorA))+" s";
         status.setText(info);status.setToolTipText(info);chart.invalidateRecording();
         if(!expanded){
-            float desired=preferredHeight(session.names.length,session.numbers,session.overlay);
+            float desired=preferredHeight(session.names.length,session.numbers);
             if(getPreferredGLSize().height()!=desired)setPreferredGLSize(210,desired);
         }
         renderedHistory=session.history.revision();renderedPresentation=session.presentationRevision;
     }
-    static float preferredHeight(int count,boolean numbers,boolean overlay){return 56+(numbers?Math.max(1,count)*30:48+Math.max(1,overlay?1:count)*90);}
+    static float preferredHeight(int count,boolean numbers){return 56+(numbers?0:48)+Math.max(1,count)*20;}
     private String measurement(ValueHistory.Snapshot s,String name,double at){
         if(s.size()==0)return name+" —";
         int nearest=java.util.Arrays.binarySearch(s.time(),at);if(nearest<0)nearest=Math.min(s.size()-1,Math.max(0,-nearest-1));
