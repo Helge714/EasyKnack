@@ -28,7 +28,7 @@ Eingänge bestimmt Ports und dargestellte Reihen. Die Inspektorzeilen ändern Na
 
 Ohne Jedes Sample aufzeichnen bleiben je 10-ms-Intervall Minimum, Maximum und letzter Wert erhalten. Aktiviert wird jedes Sample gespeichert. Die Historie ist auf eine Million Eingangsdatensätze begrenzt; die effektive Dauer kann kürzer als Zeitfenster sein. Transportlücken bleiben sichtbare Lücken. Controlwerte halten über ihren Block; Mix beobachtet (L+R)/2.
 
-Die Eingangsanzahl hat keine feste Programmgrenze; Speicher- und Rechenbedarf wachsen entsprechend. Die Node-Vorschau reserviert für getrennte Verlaufskurven und Zahlenanzeigen 20 Pixel pro Wert, zusätzlich zu Bedienelementen und Verlaufsachsen. Die Überlagerung verwendet einen gemeinsamen Graphen. Kompakte Graphen blenden vertikale Skalenbeschriftungen aus; durch Vergrößern werden diese sichtbar. Manuell vergrößerte Ansichten behalten die zusätzliche Höhe. Einheiten werden über gruppierte Menüs gewählt und beschriften nur die aufgezeichneten Zahlen.
+Die Eingangsanzahl hat keine feste Programmgrenze; Speicher- und Rechenbedarf wachsen entsprechend. Die Node-Vorschau reserviert für getrennte Verlaufskurven und Zahlenanzeigen standardmäßig 20 Pixel pro Wert, zusätzlich zu Bedienelementen und Verlaufsachsen. Themes legen diese Höhe über `easyknack.viewer.rowHeight` fest. Die Überlagerung verwendet einen gemeinsamen Graphen. Kompakte Graphen blenden vertikale Skalenbeschriftungen aus; durch Vergrößern werden diese sichtbar. Manuell vergrößerte Ansichten behalten die zusätzliche Höhe. Einheiten werden über gruppierte Menüs gewählt und beschriften nur die aufgezeichneten Zahlen.
 
 ## Mute
 

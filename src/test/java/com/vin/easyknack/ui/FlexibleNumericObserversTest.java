@@ -75,10 +75,14 @@ class FlexibleNumericObserversTest {
         history.accept(new AudioAnalysis.Frame(64,1000,0,values));
         var snapshot=history.snapshot(null,null,false);assertEquals(63,snapshot.value()[63][0]);
         var csv=new StringWriter();ValueViewerExport.encodeCsv(snapshot,csv,false,false);assertEquals(2,csv.toString().lines().count());assertTrue(csv.toString().contains("Value 64 max"));
-        assertTrue(ValueViewerPanel.preferredHeight(1,false)<ValueViewerPanel.preferredHeight(2,false));
-        assertTrue(ValueViewerPanel.preferredHeight(1,true)<ValueViewerPanel.preferredHeight(1,false));
-        assertEquals(20,ValueViewerPanel.preferredHeight(2,false)-ValueViewerPanel.preferredHeight(1,false));
-        assertEquals(20,ValueViewerPanel.preferredHeight(2,true)-ValueViewerPanel.preferredHeight(1,true));
+        var theme=ApplicationTheme.current().theme();
+        assertTrue(ValueViewerPanel.preferredHeight(1,false,theme)<ValueViewerPanel.preferredHeight(2,false,theme));
+        assertTrue(ValueViewerPanel.preferredHeight(1,true,theme)<ValueViewerPanel.preferredHeight(1,false,theme));
+        assertEquals(20,ValueViewerPanel.preferredHeight(2,false,theme)-ValueViewerPanel.preferredHeight(1,false,theme));
+        assertEquals(20,ValueViewerPanel.preferredHeight(2,true,theme)-ValueViewerPanel.preferredHeight(1,true,theme));
+        var custom=theme.withValues(theme.values().with("easyknack.viewer.rowHeight","28"));
+        assertEquals(104+16*28,ValueViewerPanel.preferredHeight(16,false,custom));
+        assertEquals(56+16*28,ValueViewerPanel.preferredHeight(16,true,custom));
     }
     @Test void viewerGrowsWhenInputsAreAddedAndPreservesManualExtraHeight()throws Exception{
         SwingUtilities.invokeAndWait(()->{try(var c=new WorkspaceController()){
@@ -91,6 +95,9 @@ class FlexibleNumericObserversTest {
             assertEquals(104+16*20,panel.getPreferredGLSize().height(),"Compact histories reserve 20 pixels per value");
             panel.options("history;overlay");
             assertEquals(104+16*20,panel.getPreferredGLSize().height(),"Overlay retains room for all series labels");
+            var theme=panel.getGLTheme();
+            panel.setGLTheme(theme.withValues(theme.values().with("easyknack.viewer.rowHeight","28")));
+            assertEquals(104+16*28,panel.getPreferredGLSize().height(),"Theme changes update existing viewers immediately");
             assertTrue(node.get().getHeight()>initial,"Adding inputs still grows the viewer");
             float large=node.get().getHeight()+100;node.get().setSize(node.get().getWidth(),large);
             c.setNodeProperty(id,ValueViewerNode.WINDOW,GLNodeValue.of(20));assertEquals(large,node.get().getHeight());

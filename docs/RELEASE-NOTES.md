@@ -2,7 +2,7 @@
 
 ## Unreleased - 0.5.0
 
-- Use compact 20-pixel rows per value in the Value Viewer node preview, preserving manual enlargement and expanded inspection. Hide vertical scale labels when history rows are too short to fit them.
+- Use theme-configurable rows per value in the Value Viewer node preview (`easyknack.viewer.rowHeight`, default 20 pixels), preserving manual enlargement and expanded inspection. Hide vertical scale labels when history rows are too short to fit them.
 
 - Add an explicit Standard processing mode to Spectrum Blur: linear-bin magnitude smoothing with destination phases preserved. Extended remains the default, retaining octave widths and noise/continuous resynthesis. Both modes use the existing native contract.
 
