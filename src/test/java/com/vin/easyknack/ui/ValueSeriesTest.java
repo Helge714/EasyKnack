@@ -55,6 +55,7 @@ class ValueSeriesTest {
             var fields=children.stream().filter(GLTextEditor.class::isInstance).map(GLTextEditor.class::cast).toList();
             var units=children.stream().filter(GLComboBox.class::isInstance).map(GLComboBox.class::cast).toList();
             assertEquals(3,fields.size());assertEquals(fields.get(0).getY(),units.get(0).getY());assertTrue(units.get(0).getX()>fields.get(0).getX());
+            assertTrue(units.stream().noneMatch(GLComboBox::isPopupMatchesComboWidth));
             assertFalse(groups.get(0).getOutlineShape().isEmpty());
             assertTrue(units.get(0).getPopupMenu().getItems().stream().filter(i->i.getSubMenu()!=null).count()>3);
             var down=children.stream().filter(c->c instanceof GLButton&&"series-down-0".equals(c.getName())).map(GLButton.class::cast).findFirst().orElseThrow();

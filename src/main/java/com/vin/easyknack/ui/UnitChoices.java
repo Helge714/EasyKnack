@@ -11,6 +11,7 @@ public final class UnitChoices {
         populate(combo,units,grouped,u->u);
     }
     public static <T> void populate(GLComboBox<T> combo,Collection<UnitFormat> units,boolean grouped,java.util.function.Function<UnitFormat,T> item){
+        combo.setPopupMatchesComboWidth(false);
         combo.removeAllItems();
         var sorted=units.stream().distinct().sorted(Comparator.comparing(UnitFormat::displayName,String.CASE_INSENSITIVE_ORDER)).toList();
         if(!grouped){sorted.forEach(u->combo.addItem(item.apply(u)));return;}
