@@ -6,6 +6,32 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import static org.junit.jupiter.api.Assertions.*;
 class SpectrumBlurTest {
+    @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
+    void standardModeAveragesLinearMagnitudesAndRetainsDestinationPhase()throws Exception{
+        var node=new SpectrumBlurNode();var values=new HashMap<>(node.defaults());
+        values.put("variant",com.vingame.glswing.node.model.GLNodeValue.of("standard"));
+        values.put("kernel",com.vingame.glswing.node.model.GLNodeValue.of("box"));
+        values.put("width",com.vingame.glswing.node.model.GLNodeValue.of(1.));
+        String payload="!"+NativeContractGenerator.fingerprint(node)+" "+node.encode(new NodeState(values),p->-1);
+        var dir=Files.createTempDirectory(Path.of("target"),"standard-blur-").toAbsolutePath();var source=dir.resolve("test.cpp");
+        Files.writeString(source,"""
+            #include "nodes/SpectrumBlurNode.hpp"
+            #include <cassert>
+            using namespace easyknack;
+            int main(){SpectrumBlurNode node;std::istringstream parameters("%s");node.configure(parameters);
+              assert(!node.logarithmic&&node.preservePhase&&!node.noiseMode);node.prepare(48000,256);
+              SpectrumStream input;input.prepare(256);input.size=input.windowSize=256;input.sampleRate=48000;input.hop=64;input.count=1;
+              auto& bins=input.frames[0].bins;std::fill(bins.begin(),bins.end(),std::complex<double>{});
+              bins[20]=std::polar(2.,.1);bins[21]=std::polar(4.,.7);bins[22]=std::polar(8.,-.4);
+              SpectrumStream::realSymmetry(input.frames[0],256);const DspResource* resources[]{&input};
+              const float* inputs[2]{};float out=0,silence=0;ProcessContext c{inputs,2,&out,1,48000,&silence};c.resourceInputs=resources;
+              node.process(c);auto value=node.stream.frames[0].bins[21];
+              assert(std::abs(std::abs(value)-14./3)<1e-10);assert(std::abs(std::arg(value)-.7)<1e-10);
+              assert(node.stream.frames[0].bins[40]==std::complex<double>{});
+            }
+            """.formatted(payload));
+        RateConverterTest.compileAndRun(source,dir.resolve("test.exe"),dir);
+    }
     @Test void legacyRandomModesAndCheckboxes(){
         var node=new BinRandomNode();
         for(String old:List.of("fixed","frame")){

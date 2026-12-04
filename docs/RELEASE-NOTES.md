@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add an explicit Standard processing mode to Spectrum Blur: linear-bin magnitude smoothing with destination phases preserved. Extended remains the default, retaining octave widths and noise/continuous resynthesis. Both modes use the existing native contract.
+
 - Add a Buffer-driven Granulator with position/duration variation, grain density, reverse playback, timing randomness and reproducible seeds. Automatic voice management follows grain duration and density; an internal safety ceiling skips excess starts without truncating running grains; inspector settings provide envelope shape and optional overlap normalization. Supports live parameters, Instance Groups and source export. Rebuild the audio host to use the new processor.
 
 - Add optional inspector-only Loop smoothing to Audio File Player and File Buffer. Both Buffer Readers reuse the corrected file-buffer samples. Endpoint correction preserves loop duration and defaults to off. Rebuild the audio host and source plugins/Bakes for the updated playback contracts.

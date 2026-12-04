@@ -11,6 +11,20 @@ import com.vingame.glswing.node.model.*;
 import com.vingame.glswing.ui.*;
 
 class SpectrumBlurUnitsTest {
+    @Test void standardModeUsesBinsAndDestinationPhasesWithoutLosingExtendedSettings(){
+        var node=new SpectrumBlurNode();var values=new HashMap<>(node.defaults());
+        values.put("width",GLNodeValue.of(2.));values.put("width.unit",GLNodeValue.of("cent"));
+        values.put("synthesis",GLNodeValue.of("noise"));values.put("variant",GLNodeValue.of("standard"));
+        var state=new NodeState(values);var row=width(state);
+        assertEquals(UnitFormat.BIN,row.unit());assertEquals(List.of(UnitFormat.BIN),row.unitChoices());
+        assertEquals(SpectrumBlurNode.STANDARD_UNIT,row.unitProperty());
+        assertTrue(node.encode(state,p->-1).startsWith("-1 -1 2.0 bin"));
+        assertTrue(node.encode(state,p->-1).endsWith("preserve"));
+        assertFalse(node.layout(state).rows().stream().filter(r->r.id().equals("synthesis")).findFirst().orElseThrow().isVisible());
+        assertEquals("cent",state.text("width.unit",""));assertEquals("noise",state.text("synthesis",""));
+        values.put("variant",GLNodeValue.of("extended"));row=width(new NodeState(values));
+        assertEquals(UnitFormat.CENT,row.unit());assertTrue(node.encode(new NodeState(values),p->-1).endsWith("noise"));
+    }
     static NodeBuilder.Row width(NodeState state){return new SpectrumBlurNode().layout(state).rows().stream().filter(r->r.key().equals(SpectrumBlurNode.WIDTH)).findFirst().orElseThrow();}
     @Test void widthUsesRealUnitsAndStableSourceOrder(){
         var node=new SpectrumBlurNode();var values=new HashMap<>(node.defaults());values.put("width",GLNodeValue.of(1.));
