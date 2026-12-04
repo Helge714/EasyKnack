@@ -15,7 +15,7 @@ Transformiert gefenstertes Audio in komplexe Spektralframes.
 | Fenster (Window) | [Editor](../../user/de/reference-tables.md) | Hann / Hamming / Blackman / Rectangular | — | Hann | — | — | Immer |
 | Zero-Padding (Zero padding) | [Editor](../../user/de/reference-tables.md) | Keines / Lineare Korrelation (2x) | — | Keines | — | — | Immer |
 | Gleichanteil entfernen (Remove DC) | [Editor](../../user/de/reference-tables.md) | Aus / Ein | — | Aus | — | — | Immer |
-| Überlappung (Overlap) | [Editor](../../user/de/reference-tables.md) | 0–1 | — | 0.75 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | — | Immer |
+| Überlappung (Overlap) | [Editor](../../user/de/reference-tables.md) | 0–1 | — | 0.75 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | — | Immer |
 | Kanal (Channel) | [Editor](../../user/de/reference-tables.md) | Alle / Links / Rechts / Mix | — | Alle | — | — | Immer |
 
 ## Ausgänge

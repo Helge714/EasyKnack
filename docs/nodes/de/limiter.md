@@ -9,7 +9,7 @@ Begrenzt Stereo-Sample-Pegel auf eine einstellbare Obergrenze.
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Reglerbereich](../../user/de/reference-tables.md#editor-range) | [Signalbereich](../../user/de/reference-tables.md#signal-range) | [Standardwert](../../user/de/reference-tables.md#default) | [Einheit](../../user/de/units.md) | [Rate](../../user/de/rates.md) | [Sichtbarkeit](../../user/de/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Audioeingang (Audio In) | [Audio](../../user/de/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/de/rates.md#audio) | Immer |
-| Pegelgrenze (Ceiling) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.98 | [Factor](../../user/de/units.md) / [%](../../user/de/units.md) / [dB](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
+| Pegelgrenze (Ceiling) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.98 | [Keine Einheit](../../user/de/units.md#none), [Factor](../../user/de/units.md) / [%](../../user/de/units.md) / [dB](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
 | Abklingzeit (Release) | [Value](../../user/de/data-types.md#value) | 0–10000 ms | 0–10000 ms | 100 ms | [ms](../../user/de/units.md) / [s](../../user/de/units.md) / [smp](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
 | Vorausschau (Lookahead) | [Editor](../../user/de/reference-tables.md) | 0–20 ms | — | 5 ms | [ms](../../user/de/units.md) / [s](../../user/de/units.md) / [smp](../../user/de/units.md) | — | Immer |
 

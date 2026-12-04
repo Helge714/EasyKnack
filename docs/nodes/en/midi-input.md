@@ -13,7 +13,7 @@ Receives MIDI from a device or the computer keyboard.
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Editor range](../../user/en/reference-tables.md#editor-range) | [Signal range](../../user/en/reference-tables.md#signal-range) | [Default](../../user/en/reference-tables.md#default) | [Unit](../../user/en/units.md) | [Rate](../../user/en/rates.md) | [Visibility](../../user/en/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Device | [Editor](../../user/en/reference-tables.md) | Available MIDI devices | — | Keyboard | — | — | Always |
-| Transpose | [Editor](../../user/en/reference-tables.md) | −48–48 st | — | 0 st | [cent](../../user/en/units.md), [st](../../user/en/units.md), [oct](../../user/en/units.md), [Factor](../../user/en/units.md) | — | Keyboard selected |
+| Transpose | [Editor](../../user/en/reference-tables.md) | −48–48 st | — | 0 st | [No unit](../../user/en/units.md#none), [cent](../../user/en/units.md), [st](../../user/en/units.md), [oct](../../user/en/units.md), [Factor](../../user/en/units.md) | — | Keyboard selected |
 | Keyboard | [Editor](../../user/en/reference-tables.md) | Keyboard focus | — | Inactive | — | — | Keyboard selected |
 | All notes off | [Editor](../../user/en/reference-tables.md) | Button | — | — | — | — | Always |
 

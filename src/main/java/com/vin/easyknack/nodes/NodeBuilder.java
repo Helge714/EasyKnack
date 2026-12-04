@@ -24,7 +24,7 @@ public final class NodeBuilder {
         public UnitFormat unit(){return unit;}
         public PropertyId unitProperty(){return unitProperty==null?new PropertyId(id()+".unit"):unitProperty;}
         public Row unitProperty(PropertyId key){unitProperty=key;return this;}
-        public String portLabel(){return formats==null?label:label.replaceFirst("\\s*\\[[^\\]]*\\]$", "")+" ["+unit.suffix()+"]";}
+        public String portLabel(){return formats==null?label:label.replaceFirst("\\s*\\[[^\\]]*\\]$", "")+(unit.suffix().isBlank()?"":" ["+unit.suffix()+"]");}
 
         public Row formats(UnitFormats value) { formats=value;return this; }
         /** Alternative interpretations may span dimensions; conversion stays within formats(). */

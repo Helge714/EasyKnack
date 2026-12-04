@@ -9,6 +9,7 @@ struct MeasurementRecorderNode : NodeProcessor {
     static constexpr std::size_t maxRows=4096,header=12;
     ManualTriggerReceiver record;
     std::size_t count=1,stored=0,submitted=0;
+    unsigned channel=0;
     std::uint64_t generation=0,session=0,samples=0;
     std::vector<float> fallback;
     std::vector<float> rows;
@@ -17,6 +18,7 @@ struct MeasurementRecorderNode : NodeProcessor {
     bool isObserver()const noexcept override{return true;}
     bool observesWithoutInputs()const noexcept override{return true;}
     bool canShareChannels()const noexcept override{return true;}
+    bool separatesChannels()const noexcept override{return true;}
     bool supportsScalarInputs()const noexcept override{return true;}
     bool inputUsesBlockData(std::size_t)const noexcept override{return true;}
     char executionRate()const noexcept override{return 'a';}
@@ -25,6 +27,8 @@ struct MeasurementRecorderNode : NodeProcessor {
         auto p=parameters::MeasurementRecorderNodeParameters::read(in);sources=p.sources();
         if(p.inputs_value<1||static_cast<std::size_t>(p.inputs_value)!=p.values_sources.size())throw std::runtime_error("Invalid recorder input count");
         count=static_cast<std::size_t>(p.inputs_value);generation=std::stoull(p.generation_value,nullptr,16);
+        if(p.channel_value!="left"&&p.channel_value!="right"&&p.channel_value!="mix")throw std::runtime_error("Invalid recorder channel");
+        channel=p.channel_value=="right"?1:p.channel_value=="mix"?2:0;
         fallback.clear();std::istringstream values(p.fallbacks_value);std::string value;
         while(std::getline(values,value,':'))fallback.push_back(std::stof(value));
         if(fallback.size()!=count)throw std::runtime_error("Invalid recorder defaults");
@@ -51,7 +55,14 @@ struct MeasurementRecorderNode : NodeProcessor {
         TriggerInput trigger(c,0,record);
         for(std::size_t i=0;i<c.bufferSize;i++)if(trigger.at(i)&&stored<maxRows){
             auto* row=rows.data()+stored*(4+2*count);words(row,samples+i);
-            for(std::size_t p=0;p<count;p++){auto value=c.numericInput(p+1,fallback[p])[i];row[4+2*p]=std::isfinite(value)?1.f:0.f;row[5+2*p]=std::isfinite(value)?value:0.f;}
+            for(std::size_t p=0;p<count;p++){
+                const auto port=p+1;auto value=c.numericInput(port,fallback[p])[i];
+                if(channel&&c.rightInputs&&port<c.inputCount&&c.rightInputs[port]){
+                    float right=c.rightInputs[port][c.sourceRates&&c.sourceRates[port]=='c'?0:i];
+                    value=channel==2?(value+right)*.5f:right;
+                }
+                row[4+2*p]=std::isfinite(value)?1.f:0.f;row[5+2*p]=std::isfinite(value)?value:0.f;
+            }
             ++stored;
         }
         samples+=c.bufferSize;

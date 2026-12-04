@@ -11,8 +11,8 @@ Reduces autocorrelation to periodicity, period and noise descriptors.
 | Autocorrelation | [Analysis resource](../../user/en/data-types.md#analysis) | — | Correlation resource | — | — | [Control](../../user/en/rates.md#control) | Always |
 | Minimum frequency | [Editor](../../user/en/reference-tables.md) | ≥ 0.001 Hz | — | 20 Hz | [Hz](../../user/en/units.md#frequency), [kHz](../../user/en/units.md#frequency) | — | Inspector |
 | Maximum frequency | [Editor](../../user/en/reference-tables.md) | ≥ 0.001 Hz | — | 20000 Hz | [Hz](../../user/en/units.md#frequency), [kHz](../../user/en/units.md#frequency) | — | Inspector |
-| Periodicity threshold | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 0.3 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | — | Inspector |
-| Silence threshold | [Editor](../../user/en/reference-tables.md) | ≥ 0 | — | 0.000001 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | — | Inspector |
+| Periodicity threshold | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 0.3 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | — | Inspector |
+| Silence threshold | [Editor](../../user/en/reference-tables.md) | ≥ 0 | — | 0.000001 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | — | Inspector |
 
 ## Outputs
 

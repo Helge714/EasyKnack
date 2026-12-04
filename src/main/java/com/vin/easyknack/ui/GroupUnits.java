@@ -20,10 +20,10 @@ final class GroupUnits {
         if(node==null)return base;
         if(registry.findComposite(node.typeId()).isPresent())return target(registry,d,p);
         var definition=NodeRegistry.find(node.typeId()).orElse(null);if(definition==null)return base;
-        return definition.layout(new NodeState(node.properties())).rows().stream().filter(r->r.id().equals(p.internalEndpoint().portId())&&r.formats()!=null).map(r->r.unit()).findFirst().orElse(base);
+        return definition.layout(new NodeState(node.properties())).rows().stream().filter(r->r.id().equals(p.internalEndpoint().portId())&&r.formats()!=null&&r.formats().stored()!=UnitFormat.NONE).map(r->r.unit()).findFirst().orElse(base);
     }
     private static UnitFormat target(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port,Set<String> visited){
-        if(!port.isBound()||!visited.add(descriptor.assetId()))return UnitFormat.FACTOR;
+        if(!port.isBound()||!visited.add(descriptor.assetId()))return UnitFormat.NONE;
         var asset=registry.findAsset(descriptor.assetId()).orElseThrow();
         var stored=asset.compositeDescriptor().portMappings().stream().filter(p->p.publicPort().id().equals(port.publicPort().id())).findFirst().orElse(port);
         if(GLCompositeForwarding.isInput(stored.internalEndpoint())){
@@ -31,18 +31,18 @@ final class GroupUnits {
             return input==null?UnitFormat.FACTOR:base(registry,asset.compositeDescriptor(),input);
         }
         var node=asset.graph().findNode(port.internalEndpoint().nodeId()).orElse(null);
-        if(node==null)return UnitFormat.FACTOR;
+        if(node==null)return UnitFormat.NONE;
         var nested=registry.findComposite(node.typeId()).orElse(null);
         if(nested!=null){
             var inner=nested.portMappings().stream().filter(p->p.publicPort().id().equals(port.internalEndpoint().portId())).findFirst().orElse(null);
-            if(inner==null)return UnitFormat.FACTOR;
+            if(inner==null)return UnitFormat.NONE;
             var options=new NodeState(inner.presentation().editorOptions());
             var base=inner.presentation().editorOptions().containsKey(BASE)?UnitFormat.fromId(options.text(BASE,"factor")):target(registry,nested,inner,visited);
             return selected(node,inner,base);
         }
         return NodeRegistry.find(node.typeId()).map(def->def.layout(new NodeState(node.properties())).rows().stream()
             .filter(r->r.id().equals(port.internalEndpoint().portId())&&r.formats()!=null)
-            .map(r->r.unit()).findFirst().orElse(UnitFormat.FACTOR)).orElse(UnitFormat.FACTOR);
+            .map(r->r.unit()).findFirst().orElse(UnitFormat.NONE)).orElse(UnitFormat.NONE);
     }
     /** Socket-only extracted inputs retain the internal editor fallback when a wire is cut. */
     static double inputDefault(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){

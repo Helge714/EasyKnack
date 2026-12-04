@@ -9,7 +9,7 @@
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Reglerbereich](../../user/de/reference-tables.md#editor-range) | [Signalbereich](../../user/de/reference-tables.md#signal-range) | [Standardwert](../../user/de/reference-tables.md#default) | [Einheit](../../user/de/units.md) | [Rate](../../user/de/rates.md) | [Sichtbarkeit](../../user/de/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Modus (Mode) | [Editor](../../user/de/reference-tables.md) | Linear, Equal Power | — | Linear | — | — | Immer |
-| Faktor (Factor) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.5 | Factor, % | [Control](../../user/de/rates.md#control) | Immer |
+| Faktor (Factor) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Keine Einheit](../../user/de/units.md#none), Factor, % | [Control](../../user/de/rates.md#control) | Immer |
 | A | [Spectrum](../../user/de/data-types.md#spectrum) | — | — | — | — | [Control](../../user/de/rates.md#control) | Immer |
 | B | [Spectrum](../../user/de/data-types.md#spectrum) | — | — | — | — | [Control](../../user/de/rates.md#control) | Immer |
 

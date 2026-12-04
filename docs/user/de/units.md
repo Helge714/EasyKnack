@@ -3,6 +3,9 @@
 Eine Einheit legt fest, wie ein Zahlenwert dargestellt und interpretiert wird.
 Sie ändert weder den [Datentyp](data-types.md) noch die [Rate](rates.md).
 
+<a id="none"></a>
+**Keine Einheit** bezeichnet eine dimensionslose Zahl ohne Suffix. Die Zahlenskala entspricht Faktor: 1 bleibt 1. Unterstützte Verhältnisparameter können zwischen Keine Einheit und Faktor wechseln, ohne ihre Werte zu ändern. Neue Gruppenausgänge ohne vorgegebene interne Einheit sind standardmäßig einheitenlos. Ein Rechtsklick auf den Ausgangstext eines normalen numerischen Nodes öffnet dasselbe Einheitenmenü wie dessen Port.
+
 ## Einheit wählen
 
 Öffne an einem unterstützten numerischen Port oder seinem Label das Kontextmenü

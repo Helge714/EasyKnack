@@ -11,7 +11,7 @@ Misst die Frequenzverteilung und ihre Änderung zwischen Frames.
 | Spektrum (Spectrum) | [Analysis-Ressource](../../user/de/data-types.md#analysis) | — | Spektrum- oder Analyseressource | — | — | [Control](../../user/de/rates.md#control) | Immer |
 | Frequenzskala (Frequency scale) | [Editor](../../user/de/reference-tables.md) | Linear / Logarithmisch | — | Linear | — | — | Inspektor |
 | Gewichtung (Weighting) | [Editor](../../user/de/reference-tables.md) | Power / Magnitude | — | Power | — | — | Immer |
-| Roll-off-Anteil (Roll-off fraction) | [Editor](../../user/de/reference-tables.md) | 0–1 | — | 0.85 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | — | Immer |
+| Roll-off-Anteil (Roll-off fraction) | [Editor](../../user/de/reference-tables.md) | 0–1 | — | 0.85 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | — | Immer |
 | Flux normieren (Normalize flux) | [Editor](../../user/de/reference-tables.md) | Aus / Ein | — | Ein | — | — | Immer |
 
 ## Ausgänge

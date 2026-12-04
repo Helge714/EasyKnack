@@ -9,7 +9,7 @@ Crossfades two temporally aligned complex spectra.
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Editor range](../../user/en/reference-tables.md#editor-range) | [Signal range](../../user/en/reference-tables.md#signal-range) | [Default](../../user/en/reference-tables.md#default) | [Unit](../../user/en/units.md) | [Rate](../../user/en/rates.md) | [Visibility](../../user/en/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Mode | [Editor](../../user/en/reference-tables.md) | Linear, Equal Power | — | Linear | — | — | Always |
-| Factor | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.5 | Factor, % | [Control](../../user/en/rates.md#control) | Always |
+| Factor | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.5 | [No unit](../../user/en/units.md#none), Factor, % | [Control](../../user/en/rates.md#control) | Always |
 | A | [Spectrum](../../user/en/data-types.md#spectrum) | — | — | — | — | [Control](../../user/en/rates.md#control) | Always |
 | B | [Spectrum](../../user/en/data-types.md#spectrum) | — | — | — | — | [Control](../../user/en/rates.md#control) | Always |
 

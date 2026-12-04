@@ -11,8 +11,8 @@ Verknüpft zwei zeitlich passende Spektren durch komplexe Grundrechenarten.
 | Operation | [Editor](../../user/de/reference-tables.md) | Add, Subtract, Multiply, Divide | — | Add | — | — | Immer |
 | A | [Spectrum](../../user/de/data-types.md#spectrum) | — | — | — | — | [Control](../../user/de/rates.md#control) | Immer |
 | B | [Spectrum](../../user/de/data-types.md#spectrum) | — | — | — | — | [Control](../../user/de/rates.md#control) | Immer |
-| Verstärkung A (Gain A) | [Editor](../../user/de/reference-tables.md) | 0–∞ | — | 1 | Factor, % | — | Inspektor |
-| Verstärkung B (Gain B) | [Editor](../../user/de/reference-tables.md) | 0–∞ | — | 1 | Factor, % | — | Inspektor |
+| Verstärkung A (Gain A) | [Editor](../../user/de/reference-tables.md) | 0–∞ | — | 1 | [Keine Einheit](../../user/de/units.md#none), Factor, % | — | Inspektor |
+| Verstärkung B (Gain B) | [Editor](../../user/de/reference-tables.md) | 0–∞ | — | 1 | [Keine Einheit](../../user/de/units.md#none), Factor, % | — | Inspektor |
 
 ## Ausgänge
 

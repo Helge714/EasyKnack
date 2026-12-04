@@ -9,7 +9,7 @@ Behält den lautesten Anteil der Spektralbins.
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Reglerbereich](../../user/de/reference-tables.md#editor-range) | [Signalbereich](../../user/de/reference-tables.md#signal-range) | [Standardwert](../../user/de/reference-tables.md#default) | [Einheit](../../user/de/units.md) | [Rate](../../user/de/rates.md) | [Sichtbarkeit](../../user/de/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Spektrum (Spectrum) | [Spectrum-Ressource](../../user/de/data-types.md#spectrum) | — | Komplexe FFT-Bins | — | — | [Control](../../user/de/rates.md#control) | Immer |
-| Behalten (Keep) | [Wert](../../user/de/data-types.md#value) | 0–1 | 0–1 | 1 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Control](../../user/de/rates.md#control) | Immer |
+| Behalten (Keep) | [Wert](../../user/de/data-types.md#value) | 0–1 | 0–1 | 1 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Control](../../user/de/rates.md#control) | Immer |
 
 ## Ausgänge
 

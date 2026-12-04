@@ -23,6 +23,8 @@ Converts a number between compatible units.
 
 Converts through the units' shared base quantity. Time and frequency additionally use reciprocal period conversion `T = 1/f`; zero maps to zero rather than infinity. Target choices follow From. This explicitly changes numbers; ordinary wires do not match units automatically. See [Units](../../user/en/units.md).
 
+No unit uses the same dimensionless scale as Factor and displays no suffix; converting between them leaves the number unchanged.
+
 ## Mute
 
 | [Mutable](../../user/en/muting.md) | [Input](../../user/en/reference-tables.md#input-output) | [Output](../../user/en/reference-tables.md#input-output) |

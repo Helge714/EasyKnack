@@ -11,7 +11,7 @@ Measures the frequency distribution and its frame-to-frame change.
 | Spectrum | [Analysis resource](../../user/en/data-types.md#analysis) | — | Spectrum or analysis resource | — | — | [Control](../../user/en/rates.md#control) | Always |
 | Frequency scale | [Editor](../../user/en/reference-tables.md) | Linear / Logarithmic | — | Linear | — | — | Inspector |
 | Weighting | [Editor](../../user/en/reference-tables.md) | Power / Magnitude | — | Power | — | — | Always |
-| Roll-off fraction | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 0.85 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | — | Always |
+| Roll-off fraction | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 0.85 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | — | Always |
 | Normalize flux | [Editor](../../user/en/reference-tables.md) | Off / On | — | On | — | — | Always |
 
 ## Outputs

@@ -5,7 +5,7 @@ import java.util.List;
 
 /** Signal units. Ratio is the common base for gain and pitch; other dimensions stay separate. */
 public enum UnitFormat implements com.vingame.glswing.ui.GLUnit {
-    FACTOR("ratio","Factor","×"), PERCENT("ratio","Percent","%"), DB("ratio","Decibels","dB"),
+    NONE("ratio","No unit",""), FACTOR("ratio","Factor","×"), PERCENT("ratio","Percent","%"), DB("ratio","Decibels","dB"),
     CENT("ratio","Cent","cent"), SEMITONE("ratio","Semitones","st"), OCTAVE("ratio","Octaves","oct"),
     HZ("frequency","Hertz","Hz"), KHZ("frequency","Kilohertz","kHz"), BPM("frequency","Beats per minute","BPM"),
     SECOND("time","Seconds","s"), MS("time","Milliseconds","ms"), SAMPLE("time","Samples","smp"),
@@ -18,7 +18,7 @@ public enum UnitFormat implements com.vingame.glswing.ui.GLUnit {
     public String suffix() { return suffix; }
     public Object dimension() { return dimension; }
     public String displayName() { return toString(); }
-    public double preferredStep() { return switch(this){case FACTOR,OCTAVE,TURN,SECOND,KHZ->.001;case CENT,DEGREE,SAMPLE,BIN->1;default->.01;}; }
+    public double preferredStep() { return switch(this){case NONE,FACTOR,OCTAVE,TURN,SECOND,KHZ->.001;case CENT,DEGREE,SAMPLE,BIN->1;default->.01;}; }
     public boolean compatible(UnitFormat other) { return isCompatible(other); }
     public List<UnitFormat> compatible() { return Arrays.stream(values()).filter(this::compatible).toList(); }
     private static final java.util.Map<String,UnitFormat> BY_ID=Arrays.stream(values()).collect(java.util.stream.Collectors.toUnmodifiableMap(UnitFormat::id,u->u));
@@ -26,7 +26,7 @@ public enum UnitFormat implements com.vingame.glswing.ui.GLUnit {
     @Override public String toString() { return NodeText.text("unit."+id(),label); }
     public double toBase(double value) {
         return switch(this) {
-            case FACTOR,HZ,SECOND,TURN,Q,METRE,BIN -> value;
+            case NONE,FACTOR,HZ,SECOND,TURN,Q,METRE,BIN -> value;
             case PERCENT -> value/100;
             case DB -> value<=-160?0:Math.pow(10,value/20);
             case CENT -> Math.pow(2,value/1200);
@@ -45,7 +45,7 @@ public enum UnitFormat implements com.vingame.glswing.ui.GLUnit {
     }
     public double fromBase(double value) {
         return switch(this) {
-            case FACTOR,HZ,SECOND,TURN,Q,METRE,BIN -> value;
+            case NONE,FACTOR,HZ,SECOND,TURN,Q,METRE,BIN -> value;
             case PERCENT -> value*100;
             case DB -> Math.max(-160,20*Math.log10(Math.max(value,1e-8)));
             case CENT -> 1200*Math.log(Math.max(value,1e-8))/Math.log(2);

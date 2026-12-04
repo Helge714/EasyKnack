@@ -17,6 +17,23 @@ class PortUnitsTest {
     static void choose(GLNodePort port,UnitFormat unit){
         port.getContextMenu().getItems().get(0).getSubMenu().getItems().stream().filter(i->i.getText().equals(unit.toString())).findFirst().orElseThrow().doClick();
     }
+    @Test void outputTextOffersTheSameUnitMenuAsItsPort()throws Exception{
+        SwingUtilities.invokeAndWait(()->{try(var c=new WorkspaceController()){
+            var source=node(new ContextInputNode());var graph=c.workspace().currentGraph();graph.edit("Time",e->e.addNode(source));
+            var projected=view(c,source.id());var port=projected.findPort("time");
+            var label=projected.getContents().stream().filter(n->n instanceof NodeTooltipLabel&&"Time [s]".equals(n.getName())).map(NodeTooltipLabel.class::cast).findFirst().orElseThrow();
+            assertSame(port.getContextMenu(),label.getContextMenu());
+            label.getContextMenu().getItems().get(0).getSubMenu().getItems().stream().filter(i->i.getText().equals(UnitFormat.MS.toString())).findFirst().orElseThrow().doClick();
+            assertEquals("ms",new NodeState(graph.snapshot().findNode(source.id()).orElseThrow().properties()).text("time.unit",""));
+        }});
+    }
+    @Test void noUnitIsAnIdentityRatioAndProducesNoEmptyLabelBrackets(){
+        assertEquals(-.25,UnitFormat.FACTOR.convert(-.25,UnitFormat.NONE));assertEquals(25,UnitFormat.NONE.convert(.25,UnitFormat.PERCENT));
+        assertEquals("",UnitFormat.NONE.suffix());assertTrue(UnitFormats.PROPORTION.choices().contains(UnitFormat.NONE));
+        var converter=new UnitConverterNode();var values=new HashMap<>(converter.defaults());values.put("to",GLNodeValue.of("none"));
+        var output=converter.layout(new NodeState(values)).rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.OUTPUT).findFirst().orElseThrow();
+        assertFalse(output.portLabel().contains("["));
+    }
     @Test void outputAndConnectedInputMenusPersistAndUndoWithoutAutoConversion()throws Exception{
         SwingUtilities.invokeAndWait(()->{try(var c=new WorkspaceController();var reopened=new WorkspaceController()){
             var time=node(new ContextInputNode());var osc=node(new OscillatorNode());var graph=c.workspace().currentGraph();

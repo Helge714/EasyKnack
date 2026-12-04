@@ -7,6 +7,15 @@ import com.vingame.glswing.rendering.GLFont;
 /** Application translation and the framed step-row inset policy. */
 class NodeTooltipLabel extends GLLabel {
     private final boolean framed;
+    private com.vingame.glswing.ui.GLPopupMenu contextMenu;
+    void setContextMenu(com.vingame.glswing.ui.GLPopupMenu menu){contextMenu=menu;}
+    com.vingame.glswing.ui.GLPopupMenu getContextMenu(){return contextMenu;}
+    @Override public void mouseClicked(com.vingame.glswing.input.GLMouseEvent event){
+        if(event.getButton()==java.awt.event.MouseEvent.BUTTON3&&contextMenu!=null){
+            contextMenu.show(this,event.getScreenX(),event.getScreenY());event.consume();return;
+        }
+        super.mouseClicked(event);
+    }
     NodeTooltipLabel(String text) { this(text, false); }
     NodeTooltipLabel(String text, boolean right) { this(text, right, false); }
     NodeTooltipLabel(String text, boolean right, boolean framed) {

@@ -9,7 +9,7 @@ Limits stereo sample peaks to an adjustable ceiling.
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Editor range](../../user/en/reference-tables.md#editor-range) | [Signal range](../../user/en/reference-tables.md#signal-range) | [Default](../../user/en/reference-tables.md#default) | [Unit](../../user/en/units.md) | [Rate](../../user/en/rates.md) | [Visibility](../../user/en/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Audio In | [Audio](../../user/en/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/en/rates.md#audio) | Always |
-| Ceiling | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.98 | [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Ceiling | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.98 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Release | [Value](../../user/en/data-types.md#value) | 0–10000 ms | 0–10000 ms | 100 ms | [ms](../../user/en/units.md) / [s](../../user/en/units.md) / [smp](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Lookahead | [Editor](../../user/en/reference-tables.md) | 0–20 ms | — | 5 ms | [ms](../../user/en/units.md) / [s](../../user/en/units.md) / [smp](../../user/en/units.md) | — | Always |
 

@@ -11,8 +11,8 @@ Applies complex arithmetic to two temporally aligned spectra.
 | Operation | [Editor](../../user/en/reference-tables.md) | Add, Subtract, Multiply, Divide | — | Add | — | — | Always |
 | A | [Spectrum](../../user/en/data-types.md#spectrum) | — | — | — | — | [Control](../../user/en/rates.md#control) | Always |
 | B | [Spectrum](../../user/en/data-types.md#spectrum) | — | — | — | — | [Control](../../user/en/rates.md#control) | Always |
-| Gain A | [Editor](../../user/en/reference-tables.md) | 0–∞ | — | 1 | Factor, % | — | Inspector |
-| Gain B | [Editor](../../user/en/reference-tables.md) | 0–∞ | — | 1 | Factor, % | — | Inspector |
+| Gain A | [Editor](../../user/en/reference-tables.md) | 0–∞ | — | 1 | [No unit](../../user/en/units.md#none), Factor, % | — | Inspector |
+| Gain B | [Editor](../../user/en/reference-tables.md) | 0–∞ | — | 1 | [No unit](../../user/en/units.md#none), Factor, % | — | Inspector |
 
 ## Outputs
 

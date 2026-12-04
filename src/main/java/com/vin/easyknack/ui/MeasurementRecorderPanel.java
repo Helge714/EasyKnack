@@ -30,6 +30,7 @@ public final class MeasurementRecorderPanel extends GLContainer {
         this.changed=changed;this.expanded=expanded;
         for(var component:java.util.List.of(status,open,export,clear))addGL(component);
         if(expanded)addGL(scroll);else setPreferredGLSize(210,62);
+        scroll.getVerticalScrollBar().addScrollListener((source,before,after)->{grid.invalidateRecording();grid.repaintGL();});
         open.addActionListener(e->openTable());export.addActionListener(e->exportMenu());
         clear.addActionListener(e->{grid.cancelEditing();changed.accept(MeasurementTable.clear());});refresh();
     }
@@ -90,6 +91,7 @@ public final class MeasurementRecorderPanel extends GLContainer {
         status.setBounds(0,0,w,26);float buttonWidth=Math.max(0,w-4)/(expanded?2:3);
         open.setBounds(0,30,buttonWidth,28);export.setBounds(expanded?0:buttonWidth+2,30,buttonWidth,28);clear.setBounds(w-buttonWidth,30,buttonWidth,28);
         if(expanded)scroll.setBounds(0,66,w,Math.max(0,h-66));
+        grid.invalidateRecording();
     }
     @Override protected void record(GLContext2D c){}
     private final class Grid extends GLContainer {

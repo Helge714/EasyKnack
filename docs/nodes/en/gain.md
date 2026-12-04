@@ -8,7 +8,7 @@ Scales an audio signal by an amplitude factor.
 
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Editor range](../../user/en/reference-tables.md#editor-range) | [Signal range](../../user/en/reference-tables.md#signal-range) | [Default](../../user/en/reference-tables.md#default) | [Unit](../../user/en/units.md) | [Rate](../../user/en/rates.md) | [Visibility](../../user/en/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Gain | [Value](../../user/en/data-types.md#value) | 0–1.995262 × | 0–1e6 × | 0.251189 × | [×](../../user/en/units.md), [%](../../user/en/units.md), [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Gain | [Value](../../user/en/data-types.md#value) | 0–1.995262 × | 0–1e6 × | 0.251189 × | [No unit](../../user/en/units.md#none), [×](../../user/en/units.md), [%](../../user/en/units.md), [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Audio In | [Audio](../../user/en/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/en/rates.md#audio) | Always |
 
 ## Outputs

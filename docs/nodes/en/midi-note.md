@@ -11,7 +11,7 @@ Converts MIDI notes into per-voice frequency, gate, velocity and triggers.
 | MIDI | [MIDI](../../user/en/data-types.md#midi) | — | MIDI events | — | — | [MIDI](../../user/en/rates.md) | Always |
 | Channel (0 = all) | [Editor](../../user/en/reference-tables.md) | 0–16 | — | 0 | — | — | Always |
 | Voices | [Editor](../../user/en/reference-tables.md) | 1–32 | — | 1 | — | — | Always |
-| Pitch-bend range | [Editor](../../user/en/reference-tables.md) | 0–48 st | — | 2 st | [cent](../../user/en/units.md), [st](../../user/en/units.md), [oct](../../user/en/units.md), [Factor](../../user/en/units.md) | — | Always |
+| Pitch-bend range | [Editor](../../user/en/reference-tables.md) | 0–48 st | — | 2 st | [No unit](../../user/en/units.md#none), [cent](../../user/en/units.md), [st](../../user/en/units.md), [oct](../../user/en/units.md), [Factor](../../user/en/units.md) | — | Always |
 
 ## Outputs
 

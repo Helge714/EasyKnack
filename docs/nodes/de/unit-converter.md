@@ -23,6 +23,8 @@ Rechnet eine Zahl zwischen kompatiblen Einheiten um.
 
 Rechnet über die gemeinsame Bezugsgröße der Einheiten. Zeit und Frequenz verwenden zusätzlich die reziproke Periodenumrechnung `T = 1/f`; null wird zu null statt unendlich. Die Zielauswahl folgt From. Dieser Node verändert Zahlen ausdrücklich; gewöhnliche Leitungen gleichen Einheiten nicht automatisch an. Siehe [Einheiten](../../user/de/units.md).
 
+Keine Einheit verwendet dieselbe dimensionslose Skala wie Faktor und zeigt kein Suffix; die Umrechnung zwischen beiden lässt die Zahl unverändert.
+
 ## Mute
 
 | [Mutable](../../user/de/muting.md) | [Eingang](../../user/de/reference-tables.md#input-output) | [Ausgang](../../user/de/reference-tables.md#input-output) |

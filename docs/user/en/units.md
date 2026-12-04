@@ -3,6 +3,9 @@
 A unit determines how a number is displayed and interpreted. It changes neither
 the [data type](data-types.md) nor the [rate](rates.md).
 
+<a id="none"></a>
+**No unit** denotes a dimensionless number without a suffix. It uses the same numeric scale as Factor: 1 remains 1. Supported ratio parameters can switch between No unit and Factor without changing their values. Newly created unformatted group outputs default to No unit. Right-clicking an ordinary numeric output label opens the same unit menu as its port.
+
 ## Choosing a unit
 
 Open **Unit** in a supported numeric port's or label's context menu. This also

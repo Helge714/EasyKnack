@@ -11,7 +11,7 @@ Wandelt MIDI-Noten in Frequenz, Gate, Anschlagstärke und Trigger je Stimme um.
 | MIDI | [MIDI](../../user/de/data-types.md#midi) | — | MIDI-Ereignisse | — | — | [MIDI](../../user/de/rates.md) | Immer |
 | Kanal (0 = alle) (Channel (0 = all)) | [Editor](../../user/de/reference-tables.md) | 0–16 | — | 0 | — | — | Immer |
 | Stimmen (Voices) | [Editor](../../user/de/reference-tables.md) | 1–32 | — | 1 | — | — | Immer |
-| Pitch-Bend (Pitch bend) | [Editor](../../user/de/reference-tables.md) | 0–48 st | — | 2 st | [cent](../../user/de/units.md), [st](../../user/de/units.md), [oct](../../user/de/units.md), [Faktor](../../user/de/units.md) | — | Immer |
+| Pitch-Bend (Pitch bend) | [Editor](../../user/de/reference-tables.md) | 0–48 st | — | 2 st | [Keine Einheit](../../user/de/units.md#none), [cent](../../user/de/units.md), [st](../../user/de/units.md), [oct](../../user/de/units.md), [Faktor](../../user/de/units.md) | — | Immer |
 
 ## Ausgänge
 

@@ -10,12 +10,12 @@ Reduces dynamic range using a feed-forward peak compressor.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Audio In | [Audio](../../user/en/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/en/rates.md#audio) | Always |
 | Sidechain | [Audio](../../user/en/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/en/rates.md#audio) | Always |
-| Threshold | [Value](../../user/en/data-types.md#value) | −120–24 dB | −120–24 dB | −12 dB | [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Threshold | [Value](../../user/en/data-types.md#value) | −120–24 dB | −120–24 dB | −12 dB | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Ratio | [Value](../../user/en/data-types.md#value) | 1–100 | 1–100 | 4 | — | [Auto](../../user/en/rates.md#auto) | Always |
 | Knee | [Value](../../user/en/data-types.md#value) | 0–48 dB | 0–48 dB | 6 dB | [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Attack | [Value](../../user/en/data-types.md#value) | 0–2000 ms | 0–2000 ms | 10 ms | [ms](../../user/en/units.md) / [s](../../user/en/units.md) / [smp](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Release | [Value](../../user/en/data-types.md#value) | 0–10000 ms | 0–10000 ms | 100 ms | [ms](../../user/en/units.md) / [s](../../user/en/units.md) / [smp](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
-| Make-up Gain | [Value](../../user/en/data-types.md#value) | −60–24 dB | −60–24 dB | 0 dB | [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Make-up Gain | [Value](../../user/en/data-types.md#value) | −60–24 dB | −60–24 dB | 0 dB | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Stereo Link | [Editor](../../user/en/reference-tables.md) | Off / On | — | On | — | — | Always |
 
 ## Outputs

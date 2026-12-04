@@ -21,7 +21,7 @@ public final class ValueSeriesSettingsPanel extends GLContainer {
     private boolean updating;
     private static final GLIcon UP=com.vingame.glswing.rendering.GLBuiltinIcons.MOVE_UP.icon();
     private static final GLIcon DOWN=com.vingame.glswing.rendering.GLBuiltinIcons.MOVE_DOWN.icon();
-    private record Unit(String id){public String toString(){return id.equals("none")?NodeText.text("viewer.unit.none","None"):UnitFormat.fromId(id).toString();}}
+    private record Unit(String id){public String toString(){return UnitFormat.fromId(id).toString();}}
     private record Controls(int input,GLLayoutGroup group,GLTextEditor name,GLComboBox<Unit> unit,GLButton up,GLButton down){}
     public ValueSeriesSettingsPanel(NodeState state,int count,Consumer<GLNodeValue> changed){
         this.changed=changed;this.count=count;this.state=state;entries=all(state);
@@ -47,7 +47,6 @@ public final class ValueSeriesSettingsPanel extends GLContainer {
     private static GLComboBox<Unit> unitChoices(){
         var combo=new GLComboBox<Unit>();
         UnitChoices.populate(combo,List.of(UnitFormat.values()),true,u->new Unit(u.id()));
-        combo.addItem(new Unit("none"));
         return combo;
     }
     private List<ValueSeries.Entry> all(NodeState state){var values=new HashMap<>(state.values());values.put("inputs",GLNodeValue.of(count));return ValueSeries.all(new NodeState(values));}

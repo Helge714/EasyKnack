@@ -9,11 +9,11 @@ Produces stereo reverberation with adjustable room size, damping and width.
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Editor range](../../user/en/reference-tables.md#editor-range) | [Signal range](../../user/en/reference-tables.md#signal-range) | [Default](../../user/en/reference-tables.md#default) | [Unit](../../user/en/units.md) | [Rate](../../user/en/rates.md) | [Visibility](../../user/en/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Audio In | [Audio](../../user/en/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/en/rates.md#audio) | Always |
-| Room Size | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
-| Damping | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
-| Width | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 1 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
-| Wet | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 1/3 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
-| Dry | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Room Size | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.5 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Damping | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.5 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Width | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 1 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Wet | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 1/3 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Dry | [Value](../../user/en/data-types.md#value) | 0–1 | 0–1 | 0.5 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 
 ## Outputs
 

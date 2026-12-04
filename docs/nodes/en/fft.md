@@ -15,7 +15,7 @@ Transforms windowed audio into complex spectral frames.
 | Window | [Editor](../../user/en/reference-tables.md) | Hann / Hamming / Blackman / Rectangular | — | Hann | — | — | Always |
 | Zero padding | [Editor](../../user/en/reference-tables.md) | None / Linear correlation (2x) | — | None | — | — | Always |
 | Remove DC | [Editor](../../user/en/reference-tables.md) | Off / On | — | Off | — | — | Always |
-| Overlap | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 0.75 | [Factor](../../user/en/units.md), [%](../../user/en/units.md) | — | Always |
+| Overlap | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 0.75 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md), [%](../../user/en/units.md) | — | Always |
 | Channel | [Editor](../../user/en/reference-tables.md) | All / Left / Right / Mix | — | All | — | — | Always |
 
 ## Outputs

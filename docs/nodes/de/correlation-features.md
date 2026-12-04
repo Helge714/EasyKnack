@@ -11,8 +11,8 @@ Reduziert Autokorrelation auf Periodizitäts-, Perioden- und Rauschkennwerte.
 | Autokorrelation (Autocorrelation) | [Analysis-Ressource](../../user/de/data-types.md#analysis) | — | Korrelationsressource | — | — | [Control](../../user/de/rates.md#control) | Immer |
 | Minimale Frequenz (Minimum frequency) | [Editor](../../user/de/reference-tables.md) | ≥ 0.001 Hz | — | 20 Hz | [Hz](../../user/de/units.md#frequency), [kHz](../../user/de/units.md#frequency) | — | Inspektor |
 | Maximale Frequenz (Maximum frequency) | [Editor](../../user/de/reference-tables.md) | ≥ 0.001 Hz | — | 20000 Hz | [Hz](../../user/de/units.md#frequency), [kHz](../../user/de/units.md#frequency) | — | Inspektor |
-| Periodizitätsschwelle (Periodicity threshold) | [Editor](../../user/de/reference-tables.md) | 0–1 | — | 0.3 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | — | Inspektor |
-| Stille-Schwelle (Silence threshold) | [Editor](../../user/de/reference-tables.md) | ≥ 0 | — | 0.000001 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | — | Inspektor |
+| Periodizitätsschwelle (Periodicity threshold) | [Editor](../../user/de/reference-tables.md) | 0–1 | — | 0.3 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | — | Inspektor |
+| Stille-Schwelle (Silence threshold) | [Editor](../../user/de/reference-tables.md) | ≥ 0 | — | 0.000001 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | — | Inspektor |
 
 ## Ausgänge
 

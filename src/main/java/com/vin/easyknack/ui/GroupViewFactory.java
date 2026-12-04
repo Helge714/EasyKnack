@@ -83,7 +83,7 @@ final class GroupViewFactory implements GLNodeViewFactory {
                 if(!output){control.setName(port.id());publicControls.put(GroupEditorCopies.groupProperty(p),control);}
                 if(GroupUnits.numeric(p) && (output || p.presentation().inputEditorId().equals(GLNodeInputEditorRegistry.SLIDER) || p.presentation().inputEditorId().equals(GLNodeInputEditorRegistry.NONE))) {
                     var base=GroupUnits.base(groups,descriptor,p);var selected=GroupUnits.selected(node,p,base);
-                    String label=port.id()+" ["+selected.suffix()+"]";control.setName(label);
+                    String label=port.id()+(selected.suffix().isBlank()?"":" ["+selected.suffix()+"]");control.setName(label);
                     if(control instanceof GLLabel text)text.setText(label);
                 }
                 if(!output)MidiDrivers.attach(history,node.id(),GroupInputs.choice(p)?GroupInputs.property(p):GroupUnits.key(port.id()),control);

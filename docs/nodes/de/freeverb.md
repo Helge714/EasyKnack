@@ -9,11 +9,11 @@ Erzeugt einen Stereo-Nachhall mit einstellbarer Raumgröße, Dämpfung und Breit
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Reglerbereich](../../user/de/reference-tables.md#editor-range) | [Signalbereich](../../user/de/reference-tables.md#signal-range) | [Standardwert](../../user/de/reference-tables.md#default) | [Einheit](../../user/de/units.md) | [Rate](../../user/de/rates.md) | [Sichtbarkeit](../../user/de/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Audioeingang (Audio In) | [Audio](../../user/de/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/de/rates.md#audio) | Immer |
-| Raumgröße (Room Size) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
-| Dämpfung (Damping) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
-| Breite (Width) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 1 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
-| Hallanteil (Wet) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 1/3 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
-| Direktanteil (Dry) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
+| Raumgröße (Room Size) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
+| Dämpfung (Damping) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
+| Breite (Width) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 1 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
+| Hallanteil (Wet) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 1/3 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
+| Direktanteil (Dry) | [Value](../../user/de/data-types.md#value) | 0–1 | 0–1 | 0.5 | [Keine Einheit](../../user/de/units.md#none), [Faktor](../../user/de/units.md), [%](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
 
 ## Ausgänge
 

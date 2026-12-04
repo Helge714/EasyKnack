@@ -9,7 +9,7 @@ MIDI-Transposition verarbeitet MIDI-Ereignisse.
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Reglerbereich](../../user/de/reference-tables.md#editor-range) | [Signalbereich](../../user/de/reference-tables.md#signal-range) | [Standardwert](../../user/de/reference-tables.md#default) | [Einheit](../../user/de/units.md) | [Rate](../../user/de/rates.md) | [Sichtbarkeit](../../user/de/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | MIDI | [MIDI](../../user/de/data-types.md#midi) | — | MIDI-Ereignisse | — | — | [MIDI](../../user/de/rates.md) | Immer |
-| Transposition (Transpose) | [Editor](../../user/de/reference-tables.md) | −48–48 st | — | 0 st | [cent](../../user/de/units.md), [st](../../user/de/units.md), [oct](../../user/de/units.md), [Faktor](../../user/de/units.md) | — | Immer |
+| Transposition (Transpose) | [Editor](../../user/de/reference-tables.md) | −48–48 st | — | 0 st | [Keine Einheit](../../user/de/units.md#none), [cent](../../user/de/units.md), [st](../../user/de/units.md), [oct](../../user/de/units.md), [Faktor](../../user/de/units.md) | — | Immer |
 
 ## Ausgänge
 

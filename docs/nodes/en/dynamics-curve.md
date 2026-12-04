@@ -8,8 +8,8 @@ Converts an amplitude level into a compressor gain factor.
 
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Editor range](../../user/en/reference-tables.md#editor-range) | [Signal range](../../user/en/reference-tables.md#signal-range) | [Default](../../user/en/reference-tables.md#default) | [Unit](../../user/en/units.md) | [Rate](../../user/en/rates.md) | [Visibility](../../user/en/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Level | [Value](../../user/en/data-types.md#value) | 0–∞ | 0–∞ | 0 | [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
-| Threshold | [Value](../../user/en/data-types.md#value) | −120–24 dB | −120–24 dB | −12 dB | [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Level | [Value](../../user/en/data-types.md#value) | 0–∞ | 0–∞ | 0 | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
+| Threshold | [Value](../../user/en/data-types.md#value) | −120–24 dB | −120–24 dB | −12 dB | [No unit](../../user/en/units.md#none), [Factor](../../user/en/units.md) / [%](../../user/en/units.md) / [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Ratio | [Value](../../user/en/data-types.md#value) | 1–100 | 1–100 | 4 | — | [Auto](../../user/en/rates.md#auto) | Always |
 | Knee | [Value](../../user/en/data-types.md#value) | 0–48 dB | 0–48 dB | 6 dB | [dB](../../user/en/units.md) | [Auto](../../user/en/rates.md#auto) | Always |
 | Rate | [Editor](../../user/en/reference-tables.md) | Auto / Audio / Control | — | Auto | — | — | Inspector |

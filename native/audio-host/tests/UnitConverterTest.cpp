@@ -16,6 +16,9 @@ int main(){
     check(0,UnitFormat::hz,UnitFormat::second,0);
     check(-2,UnitFormat::hz,UnitFormat::second,-.5);
     check(1,UnitFormat::factor,UnitFormat::percent,100);
+    check(-.25,UnitFormat::none,UnitFormat::factor,-.25);
+    check(.25,UnitFormat::none,UnitFormat::percent,25);
+    {std::istringstream unit("none");assert(readUnit(unit)==UnitFormat::none);}
     assert(std::isfinite(UnitConverterNode::evaluate(std::numeric_limits<double>::denorm_min(),UnitFormat::hz,UnitFormat::second)));
     UnitConverterNode node;std::istringstream config("-1 440 hz ms");node.configure(config);
     float input[]{1,2,4,0},out[4]{},zero[4]{};const float* inputs[]{input};char rates[]{'a'};

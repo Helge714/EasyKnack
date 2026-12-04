@@ -13,6 +13,51 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MeasurementRecorderTest {
+    @Test @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="easyknack.test.gl",matches="true")
+    void scrollingRebuildsTheCachedTableAndShowsTheLastEditableRow()throws Exception{
+        SwingUtilities.invokeAndWait(()->{
+            var profile=com.jogamp.opengl.GLProfile.get(com.jogamp.opengl.GLProfile.GL3);var caps=new com.jogamp.opengl.GLCapabilities(profile);caps.setOnscreen(false);
+            var drawable=com.jogamp.opengl.GLDrawableFactory.getFactory(profile).createOffscreenAutoDrawable(null,caps,null,1000,300);drawable.display();drawable.getContext().makeCurrent();
+            com.vingame.glswing.rendering.GLRenderer2D renderer=null;var fonts=new OffscreenFonts(drawable);
+            try{
+                var panel=new MeasurementRecorderPanel(v->{},true);panel.update(MeasurementTable.merge(MeasurementTable.empty(),frame(1,100,7,"0")));panel.setGLTheme(ApplicationTheme.current().theme());fonts.attach(panel);panel.setBounds(0,0,1000,300);
+                var scroll=panel.getGLChildren().stream().filter(com.vingame.glswing.ui.GLScrollPane.class::isInstance).map(com.vingame.glswing.ui.GLScrollPane.class::cast).findFirst().orElseThrow();var grid=panelGrid(panel);
+                var gl=drawable.getGL().getGL3();gl.glViewport(0,0,1000,300);renderer=com.vingame.glswing.rendering.GLRenderer2D.create(gl);
+                var frame=renderer.beginFrame(gl,1000,300,com.vingame.glswing.rendering.Projection2D.TOP_LEFT_PIXELS.create(1000,300));panel.renderComponent(frame);renderer.endFrame();assertFalse(grid.isRecordingDirty());
+                scroll.getVerticalScrollBar().setValue(scroll.getVerticalScrollBar().getMaximumValue());assertTrue(grid.isRecordingDirty(),"Scrolling must invalidate visible-row recordings");
+                frame=renderer.beginFrame(gl,1000,300,com.vingame.glswing.rendering.Projection2D.TOP_LEFT_PIXELS.create(1000,300));frame.clear(java.awt.Color.BLACK);panel.renderComponent(frame);renderer.endFrame();assertFalse(grid.isRecordingDirty());
+                var pixels=java.nio.ByteBuffer.allocateDirect(1000*300*4);gl.glReadPixels(0,0,1000,300,com.jogamp.opengl.GL.GL_RGBA,com.jogamp.opengl.GL.GL_UNSIGNED_BYTE,pixels);
+                var image=new java.awt.image.BufferedImage(1000,300,java.awt.image.BufferedImage.TYPE_INT_RGB);
+                for(int y=0;y<300;y++)for(int x=0;x<1000;x++){int at=((299-y)*1000+x)*4;image.setRGB(x,y,(pixels.get(at)&255)<<16|(pixels.get(at+1)&255)<<8|(pixels.get(at+2)&255));}
+                javax.imageio.ImageIO.write(image,"png",new java.io.File("target/recorder-last-row.png"));
+                var original=new java.awt.event.MouseEvent(new java.awt.Canvas(),java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,300,42+99*28,1,false,java.awt.event.MouseEvent.BUTTON1);
+                grid.mousePressed(new com.vingame.glswing.input.GLMouseEvent(original,new com.vingame.glswing.input.GLPickResult(1,grid,300,42+99*28,300,42+99*28,1,0,0,1,0,0),0,0));
+                assertTrue(grid.getGLChildren().get(0).isVisible());
+            }catch(java.io.IOException e){throw new AssertionError(e);}finally{fonts.dispose(renderer);}
+        });
+    }
+    @Test void channelDefaultsToLeftAndIsAnInspectorSetting(){
+        var d=new MeasurementRecorderNode();var state=new NodeState(d.defaults());
+        assertEquals("left",state.text(MeasurementRecorderNode.CHANNEL,""));
+        assertTrue(d.layout(state).rows().stream().anyMatch(r->r.key().equals(MeasurementRecorderNode.CHANNEL)&&r.isInspectorOnly()));
+    }
+    @Test @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
+    void hostRecordsBothChannelsAndTheirMixWithoutLosingRows()throws Exception{
+        var source=GLNodeId.random();var id=GLNodeId.random();var definition=new MeasurementRecorderNode();
+        try(var host=new com.vin.easyknack.audio.AudioHostClient()){
+            host.start(java.nio.file.Path.of(System.getProperty("easyknack.test.host")),true);GLNodeValue table=MeasurementTable.empty();
+            String[] modes={"left","right","mix"};double[] expected={-1,1,0};
+            for(int i=0;i<modes.length;i++){
+                var context=new ContextInputNode();var props=new HashMap<>(definition.defaults());props.put("channel",GLNodeValue.of(modes[i]));var graph=new GLNodeGraph();
+                graph.edit("Channels",e->{e.addNode(new GLGraphNode(source,context.registration().id(),context.defaults()));e.addNode(new GLGraphNode(id,definition.registration().id(),props));e.addConnection(new GLGraphConnection(GLNodeConnectionId.random(),new GLNodeEndpoint(source,"channel"),new GLNodeEndpoint(id,"value-0")));});
+                host.command(com.vin.easyknack.audio.AudioGraphEncoder.encode(graph.snapshot()));host.command("PLAY");host.command("TRIGGER "+id+":record");
+                long end=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+                while(MeasurementTable.rows(table).size()<i+1&&System.nanoTime()<end){Thread.sleep(25);table=MeasurementTable.merge(table,AudioAnalysis.parse(host.command("ANALYSIS")).get(id.toString()));}
+                assertEquals(i+1,MeasurementTable.rows(table).size());var row=((GLNodeValue.ListValue)MeasurementTable.rows(table).get(i)).values();assertEquals(expected[i],row.get(2).toJavaValue());
+            }
+            host.command("STOP");
+        }
+    }
     @Test void everyInputCountCapturesAndRetainsRowsAcrossUndo()throws Exception{
         SwingUtilities.invokeAndWait(()->{try(var c=new WorkspaceController()){
             for(int count=1;count<=8;count++){

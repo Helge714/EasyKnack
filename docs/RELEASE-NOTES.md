@@ -2,6 +2,14 @@
 
 ## Unreleased - 0.5.0
 
+- Grow Group-IO port lists up to six visible rows before scrolling, with fixed-size buttons anchored at the top right and finer one-row wheel steps from Core.
+
+- Redraw the recorder table's visible row cache on scrolling and viewport resize, including the final measurement and its editable test label.
+
+- Offer ordinary output unit menus on their text labels as well as ports. Add an explicit suffix-free No unit choice for dimensionless ratios; unformatted group endpoints default to it without changing their numeric scale.
+
+- Add Left/Right/Mix channel selection to Measurement Recorder in the inspector, matching Value Viewer. Mix records the arithmetic channel average; switching preserves earlier rows. Rebuild the audio host and source plugins/Bakes for the updated recorder parameter contract.
+
 - Share grouped unit selection across group inputs/outputs, Value Viewer and Measurement Recorder. Numeric group outputs expose default/allowed units in Group-IO.
 - Remove the eight-input limit from numeric viewers/recorders, grow viewer plots/readouts with their series, and retain measurements when inputs change. Export recorder CSV directly from either presentation. Variable native source lists and recorder packets require rebuilding the audio host, source plugins and Bakes together; existing document tables remain readable.
 

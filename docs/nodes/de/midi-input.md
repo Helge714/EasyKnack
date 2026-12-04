@@ -14,7 +14,7 @@ Empfängt MIDI von einem Gerät oder der Computertastatur.
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Reglerbereich](../../user/de/reference-tables.md#editor-range) | [Signalbereich](../../user/de/reference-tables.md#signal-range) | [Standardwert](../../user/de/reference-tables.md#default) | [Einheit](../../user/de/units.md) | [Rate](../../user/de/rates.md) | [Sichtbarkeit](../../user/de/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Gerät (Device) | [Editor](../../user/de/reference-tables.md) | Verfügbare MIDI-Geräte | — | Tastatur | — | — | Immer |
-| Transposition (Transpose) | [Editor](../../user/de/reference-tables.md) | −48–48 st | — | 0 st | [cent](../../user/de/units.md), [st](../../user/de/units.md), [oct](../../user/de/units.md), [Faktor](../../user/de/units.md) | — | Tastatur gewählt |
+| Transposition (Transpose) | [Editor](../../user/de/reference-tables.md) | −48–48 st | — | 0 st | [Keine Einheit](../../user/de/units.md#none), [cent](../../user/de/units.md), [st](../../user/de/units.md), [oct](../../user/de/units.md), [Faktor](../../user/de/units.md) | — | Tastatur gewählt |
 | Tastatur (Keyboard) | [Editor](../../user/de/reference-tables.md) | Tastaturfokus | — | Inaktiv | — | — | Tastatur gewählt |
 | Alle Noten aus (All notes off) | [Editor](../../user/de/reference-tables.md) | Schaltfläche | — | — | — | — | Immer |
 

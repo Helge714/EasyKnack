@@ -23,4 +23,14 @@ int main(){
     trigger[0]=1;inputs[0]=trigger;for(int i=0;i<4100;i++)next->process(c);
     assert(next->stored==4096&&next->rows[0]==3&&next->rows[5]==4);
     assert(next->observesWithoutInputs());
+    // Audio uses the exact trigger sample; Control reads sample zero on both sides.
+    auto stereo=std::make_unique<MeasurementRecorderNode>();stereo->count=2;stereo->prepare(48000,8);
+    float rightAudio[8]{10,20,30,40,50,60,70,80},rightControl[8]{100};
+    const float* rightInputs[]={nullptr,rightAudio,rightControl};c.rightInputs=rightInputs;
+    inputs[0]=trigger;inputs[1]=a;c.valueEventInputs=eventInputs;events.clear(8);events.push(3,1,ValueEventKind::trigger);
+    stereo->channel=0;stereo->process(c);assert(stereo->rows[5]==4&&stereo->rows[7]==42);
+    stereo->channel=1;stereo->process(c);assert(stereo->rows[8+5]==40&&stereo->rows[8+7]==100);
+    stereo->channel=2;stereo->process(c);assert(stereo->rows[16+5]==22&&stereo->rows[16+7]==71);
+    c.rightInputs=nullptr;stereo->process(c);assert(stereo->rows[24+5]==4&&stereo->rows[24+7]==42);
+    assert(stereo->separatesChannels());
 }

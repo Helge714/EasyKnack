@@ -10,12 +10,12 @@ Verringert den Dynamikumfang mit einem Feed-forward-Peak-Kompressor.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Audioeingang (Audio In) | [Audio](../../user/de/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/de/rates.md#audio) | Immer |
 | Sidechain | [Audio](../../user/de/data-types.md#audio) | — | ±∞ | — | — | [Audio](../../user/de/rates.md#audio) | Immer |
-| Schwelle (Threshold) | [Value](../../user/de/data-types.md#value) | −120–24 dB | −120–24 dB | −12 dB | [Factor](../../user/de/units.md) / [%](../../user/de/units.md) / [dB](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
+| Schwelle (Threshold) | [Value](../../user/de/data-types.md#value) | −120–24 dB | −120–24 dB | −12 dB | [Keine Einheit](../../user/de/units.md#none), [Factor](../../user/de/units.md) / [%](../../user/de/units.md) / [dB](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
 | Verhältnis (Ratio) | [Value](../../user/de/data-types.md#value) | 1–100 | 1–100 | 4 | — | [Auto](../../user/de/rates.md#auto) | Immer |
 | Übergangsbreite (Knee) | [Value](../../user/de/data-types.md#value) | 0–48 dB | 0–48 dB | 6 dB | [dB](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
 | Anstiegszeit (Attack) | [Value](../../user/de/data-types.md#value) | 0–2000 ms | 0–2000 ms | 10 ms | [ms](../../user/de/units.md) / [s](../../user/de/units.md) / [smp](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
 | Abklingzeit (Release) | [Value](../../user/de/data-types.md#value) | 0–10000 ms | 0–10000 ms | 100 ms | [ms](../../user/de/units.md) / [s](../../user/de/units.md) / [smp](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
-| Ausgangsverstärkung (Make-up Gain) | [Value](../../user/de/data-types.md#value) | −60–24 dB | −60–24 dB | 0 dB | [Factor](../../user/de/units.md) / [%](../../user/de/units.md) / [dB](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
+| Ausgangsverstärkung (Make-up Gain) | [Value](../../user/de/data-types.md#value) | −60–24 dB | −60–24 dB | 0 dB | [Keine Einheit](../../user/de/units.md#none), [Factor](../../user/de/units.md) / [%](../../user/de/units.md) / [dB](../../user/de/units.md) | [Auto](../../user/de/rates.md#auto) | Immer |
 | Stereokopplung (Stereo Link) | [Editor](../../user/de/reference-tables.md) | Aus / Ein | — | Ein | — | — | Immer |
 
 ## Ausgänge
