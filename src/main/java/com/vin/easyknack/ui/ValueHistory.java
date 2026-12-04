@@ -28,7 +28,7 @@ public final class ValueHistory {
     private long revision;
     public long revision(){return revision;}
     public void configure(int count,double duration){
-        if(count<1||count>8||!Double.isFinite(duration)||duration<=0)throw new IllegalArgumentException("Invalid value history settings");
+        if(count<1||!Double.isFinite(duration)||duration<=0)throw new IllegalArgumentException("Invalid value history settings");
         if(channels==count&&seconds==duration)return;
         channels=count;seconds=duration;resize();revision++;
     }

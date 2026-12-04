@@ -24,7 +24,7 @@ public final class ValueSeriesSettingsPanel extends GLContainer {
     private record Unit(String id){public String toString(){return id.equals("none")?NodeText.text("viewer.unit.none","None"):UnitFormat.fromId(id).toString();}}
     private record Controls(int input,GLLayoutGroup group,GLTextEditor name,GLComboBox<Unit> unit,GLButton up,GLButton down){}
     public ValueSeriesSettingsPanel(NodeState state,int count,Consumer<GLNodeValue> changed){
-        this.changed=changed;this.count=count;this.state=state;entries=ValueSeries.all(state);
+        this.changed=changed;this.count=count;this.state=state;entries=all(state);
         addGL(nameLabel);addGL(unitLabel);
         for(var e:ValueSeries.visible(state,count)){
             var row=new Controls(e.input(),new GLLayoutGroup(),new GLTextEditor(),unitChoices(),new GLButton(""),new GLButton(""));
@@ -45,17 +45,17 @@ public final class ValueSeriesSettingsPanel extends GLContainer {
         setPreferredGLSize(240,26+count*32);refresh();
     }
     private static GLComboBox<Unit> unitChoices(){
-        var combo=new GLComboBox<Unit>();combo.addItem(new Unit("none"));
-        var groups=new TreeMap<String,List<UnitFormat>>(Comparator.comparing(d->AppText.text("unit.group."+d),String.CASE_INSENSITIVE_ORDER));
-        for(var unit:UnitFormat.values())groups.computeIfAbsent(unit.dimension().toString(),key->new ArrayList<>()).add(unit);
-        groups.forEach((dimension,units)->combo.addSubMenu(AppText.text("unit.group."+dimension),units.stream().sorted(Comparator.comparing(UnitFormat::displayName,String.CASE_INSENSITIVE_ORDER)).map(u->new Unit(u.id())).toList()));
+        var combo=new GLComboBox<Unit>();
+        UnitChoices.populate(combo,List.of(UnitFormat.values()),true,u->new Unit(u.id()));
+        combo.addItem(new Unit("none"));
         return combo;
     }
+    private List<ValueSeries.Entry> all(NodeState state){var values=new HashMap<>(state.values());values.put("inputs",GLNodeValue.of(count));return ValueSeries.all(new NodeState(values));}
     private ValueSeries.Entry selected(int input){return entries.stream().filter(e->e.input()==input).findFirst().orElseThrow();}
     private void replace(int input,String name,String unit){if(updating)return;entries=entries.stream().map(e->e.input()==input?new ValueSeries.Entry(input,name,unit):e).toList();commit();}
     private void move(int input,int direction){entries=ValueSeries.move(entries,count,input,direction);commit();}
     private void commit(){changed.accept(ValueSeries.encode(entries));refresh();}
-    public void configure(NodeState state){this.state=state;entries=ValueSeries.all(state);refresh();}
+    public void configure(NodeState state){this.state=state;entries=all(state);refresh();}
     public void update(GLNodeValue value){var values=new HashMap<>(state.values());values.put(ValueSeries.SETTINGS.value(),value);configure(new NodeState(values));}
     private void refresh(){
         updating=true;try{

@@ -184,8 +184,8 @@ public class BasicNodeView extends GLNode {
                     var content=controls.get(row.key());
                     return content!=null && !Objects.equals(rowVisibility.get(row.key()),row.isVisible());
                 });
-                float previousPreferredHeight=geometryChanged?getPreferredGLSize().height():0;
-                boolean automaticHeight=geometryChanged&&(getHeight()<=0||Math.abs(getHeight()-previousPreferredHeight)<.5f);
+                float previousPreferredHeight=getPreferredGLSize().height();
+                boolean automaticHeight=getHeight()<=0||Math.abs(getHeight()-previousPreferredHeight)<.5f;
                 updates.forEach(update -> update.accept(state));
 
                 for (var row : layout.rows()) {
@@ -222,8 +222,8 @@ public class BasicNodeView extends GLNode {
 
                 }
                 invalidateRecording();
-                if(geometryChanged) {
-                    var preferred=getPreferredGLSize();
+                var preferred=getPreferredGLSize();
+                if(geometryChanged||Math.abs(preferred.height()-previousPreferredHeight)>.5f) {
                     if (getWidth() > 0)
                         setSize(Math.max(getWidth(),preferred.width()), automaticHeight ? preferred.height() : Math.max(getHeight(), preferred.height()));
                 }

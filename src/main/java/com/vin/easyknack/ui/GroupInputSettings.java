@@ -62,7 +62,11 @@ final class GroupInputSettings extends GLContainer {
         save(editor.selectedPort(),id,options,mode);
     }
     private void save(GLCompositePortMapping p,String id,Map<String,GLNodeValue> options,Kind mode){
-        if(p==null)return;var values=new HashMap<>(options);values.put(MODE,GLNodeValue.of(mode.name()));
+        if(p==null)return;
+        if(p.publicPort().direction()==GLPortDirection.OUTPUT){
+            editor.updateSelectedPort(new GLCompositePortMapping(p.publicPort(),p.internalEndpoint(),new GLCompositePortPresentation(p.presentation().inputEditorId(),p.presentation().socketVisible(),options),p.additionalEndpoints()));return;
+        }
+        var values=new HashMap<>(options);values.put(MODE,GLNodeValue.of(mode.name()));
         for(String key:List.of(FormulaGroups.ID,FormulaGroups.NAME))if(p.presentation().editorOptions().containsKey(key))values.put(key,p.presentation().editorOptions().get(key));
         var requested=rate.getSelectedItem()==null?selectedRate(p):rate.getSelectedItem();values.put(RATE,GLNodeValue.of(requested.id()));
         String type=id.equals(GroupVectorEditors.ID)?SignalCategory.VECTOR.valueTypeId():requested==ProcessingRate.EVENT?SignalCategory.TRIGGER.valueTypeId():p.publicPort().valueTypeId();
@@ -194,10 +198,7 @@ final class GroupInputSettings extends GLContainer {
         var base=GroupUnits.base(groups,asset().compositeDescriptor(),p);var allowed=GroupUnits.allowed(p,base);var initial=GroupUnits.initial(p,base);
         initialLabel.setVisible(true);initialUnit.setVisible(true);initialUnit.removeAllItems();
         var units=copied?allowed:List.of(UnitFormat.values());
-        if(copied)units.forEach(initialUnit::addItem);
-        else for(var dimension:units.stream().map(u->u.dimension().toString()).distinct().toList()){
-            var menu=initialUnit.addSubMenu(AppText.text("unit.group."+dimension));units.stream().filter(u->u.dimension().equals(dimension)).forEach(menu::addItem);
-        }initialUnit.setSelectedItem(initial);
+        UnitChoices.populate(initialUnit,units,!copied);initialUnit.setSelectedItem(initial);
         if(copied)return;unitsLabel.setVisible(true);
         for(var unit:base.compatible()){var box=new GLCheckBox(unit.toString());box.setSelected(allowed.contains(unit));box.setEnabled(unit!=initial);box.addActionListener(e->edit(()->{var options=new HashMap<>(editor.selectedPort().presentation().editorOptions());var next=new ArrayList<>(allowed);if(box.isSelected()){if(!next.contains(unit))next.add(unit);}else next.remove(unit);options.put(GroupUnits.BASE,GLNodeValue.of(base.id()));options.put(GroupUnits.ALLOWED,GLNodeValue.of(next.stream().map(UnitFormat::id).toList()));save(GLNodeInputEditorRegistry.SLIDER,options,selectedKind(editor.selectedPort()));}));unitRows.add(box);addGL(box);}
     }
@@ -209,7 +210,7 @@ final class GroupInputSettings extends GLContainer {
             var p=editor.selectedPort();boolean input=p!=null&&p.publicPort().direction()==GLPortDirection.INPUT;
             for(var r:rows)r.setVisible(false);for(var r:unitRows)removeGL(r);unitRows.clear();
             if(p!=null&&FormulaGroups.isFormula(asset())){formulaIdentifier.setText(FormulaGroups.codeName(p));formulaIdentifier.setVisible(true);formulaName.setToolTipText(AppText.text("formula.identifierHint"));formulaName.setVisible(true);}
-            status.setVisible(!status.getText().isEmpty());if(!input){resized(getWidth(),getHeight());return;}
+            status.setVisible(!status.getText().isEmpty());if(!input){if(p!=null&&GroupUnits.numeric(p))unitChoices(p,false);resized(getWidth(),getHeight());return;}
             rateLabel.setVisible(true);rate.setVisible(true);kindLabel.setVisible(true);kind.setVisible(true);status.setVisible(!status.getText().isEmpty());
             rate.removeAllItems();(numeric(p)?List.of(ProcessingRate.AUTO,ProcessingRate.AUDIO,ProcessingRate.CONTROL,ProcessingRate.EVENT):List.of(selectedRate(p))).forEach(rate::addItem);rate.setSelectedItem(selectedRate(p));rate.setEnabled(numeric(p));
             var choices=numeric(p)?selectedRate(p)==ProcessingRate.EVENT?List.of(Kind.NONE,Kind.BUTTON,Kind.COPY):List.of(Kind.NONE,Kind.SLIDER,Kind.CHECKBOX,Kind.COMBO,Kind.COPY):List.of(Kind.NONE,Kind.COPY);

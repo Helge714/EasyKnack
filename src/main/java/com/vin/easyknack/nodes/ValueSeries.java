@@ -18,17 +18,18 @@ public final class ValueSeries {
             if(!(item instanceof GLNodeValue.MapValue m))continue;
             var v=m.values();Object slot=v.getOrDefault("input",GLNodeValue.of(-1)).toJavaValue();
             if(!(slot instanceof Number n)||n.doubleValue()!=n.intValue())continue;
-            int index=n.intValue();if(index<0||index>=8||!seen.add(index))continue;
+            int index=n.intValue();if(index<0||!seen.add(index))continue;
             String name=v.get("name") instanceof GLNodeValue.TextValue t?t.value():fallback(state,index);
             String unit=v.get("unit") instanceof GLNodeValue.TextValue t?t.value():"none";
             entries.add(new Entry(index,name,validUnit(unit)));
         }
-        for(int i=0;i<8;i++)if(seen.add(i))entries.add(new Entry(i,fallback(state,i),validUnit(state.text("unit-"+i,"none"))));
+        int count=Math.max(1,ParameterContract.inputCount(state,"inputs",1));
+        for(int i=0;i<count;i++)if(seen.add(i))entries.add(new Entry(i,fallback(state,i),validUnit(state.text("unit-"+i,"none"))));
         return List.copyOf(entries);
     }
     private static String fallback(NodeState state,int i){return state.text("name-"+i,NodeText.text("viewer.series.value","Value")+" "+(i+1));}
-    private static String validUnit(String id){if(id.equals("none"))return id;try{UnitFormat.fromId(id);return id;}catch(IllegalArgumentException ex){return "none";}}
-    public static List<Entry> visible(NodeState state,int count){return all(state).stream().filter(e->e.input()<count).toList();}
+    private static String validUnit(String id){if(id.equals("none"))return id;try{UnitFormat.fromId(id);return id;}catch(IllegalArgumentException|NoSuchElementException ex){return "none";}}
+    public static List<Entry> visible(NodeState state,int count){var values=new HashMap<>(state.values());values.put("inputs",GLNodeValue.of(count));return all(new NodeState(values)).stream().filter(e->e.input()<count).toList();}
     public static GLNodeValue encode(List<Entry> entries){return new GLNodeValue.ListValue(entries.stream().map(e->GLNodeValue.of(Map.of("input",e.input(),"name",e.name(),"unit",e.unit()))).toList());}
     public static List<Entry> move(List<Entry> all,int count,int input,int direction){
         var visible=all.stream().filter(e->e.input()<count).toList();int from=-1;

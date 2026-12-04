@@ -8,12 +8,12 @@ import com.vingame.glswing.node.model.GLNodeValue;
 public final class MeasurementRecorderNode extends BasicNode {
     public static final PropertyId COUNT=new PropertyId("inputs"),RECORD=new PropertyId("record"),TABLE=new PropertyId("table");
     public static PropertyId input(int i){return new PropertyId("value-"+i);}
-    public static int count(NodeState s){return Math.max(1,Math.min(8,(int)s.number(COUNT,1)));}
+    public static int count(NodeState s){return Math.max(1,ParameterContract.inputCount(s,COUNT.value(),1));}
     public void define(NodeBuilder n,NodeState s){
         n.addEditor(TABLE,"Measurements",new TableEditor()).keepVisibleOnHide().editorCopyable(false);
         n.addInput(RECORD,"Record",new Editor.Trigger()).dataType(PortDataType.TRIGGER).signal(SignalCategory.TRIGGER).rate(ProcessingRate.EVENT)
             .tooltip("Append one row with all current input values at the trigger's sample position. Measurements are saved in this document.");
-        n.addEditor(COUNT,"Inputs",Editor.Slider.button(1,1.,8.).integers().discrete()).editorCopyable(false);
+        n.addEditor(COUNT,"Inputs",Editor.Slider.button(1,1.,null).integers().discrete()).editorCopyable(false);
         n.addEditor(ValueSeries.SETTINGS,"Values",new ValueSeriesEditor(s,count(s))).inspectorOnly().editorCopyable(false);
         for(var entry:ValueSeries.visible(s,count(s))){
             n.addInput(input(entry.input()),entry.name()).signal(SignalCategory.VALUE).rates(PortRates.AUDIO_CONTROL);
@@ -27,13 +27,8 @@ public final class MeasurementRecorderNode extends BasicNode {
     private static ParameterContract contract(){
         var b=ParameterContract.builder().source(RECORD).integer(COUNT)
             .mapped(new PropertyId("generation"),s->MeasurementTable.generation(s.values().get(TABLE.value())));
-        for(int i=0;i<8;i++){final int p=i;b.source(input(i),s->p<count(s)).value(input(i));}
-        return b.build();
-    }
-    // Inactive numeric inputs still need fallbacks in the fixed native contract.
-    @Override public java.util.Map<String,GLNodeValue> defaults(){
-        var defaults=new java.util.HashMap<>(super.defaults());
-        for(int i=0;i<8;i++)defaults.putIfAbsent(input(i).value(),GLNodeValue.of(0.));return java.util.Map.copyOf(defaults);
+        return b.sources(new PropertyId("values"),s->java.util.stream.IntStream.range(0,count(s)).mapToObj(MeasurementRecorderNode::input).toList())
+            .mapped(new PropertyId("fallbacks"),s->java.util.stream.IntStream.range(0,count(s)).mapToObj(i->Double.toString(s.number(input(i),0))).collect(java.util.stream.Collectors.joining(":"))).build();
     }
     @Override public NativeProcessor processor(){return new NativeProcessor("measurementrecorder","nodes/MeasurementRecorderNode.hpp",CONTRACT);}
     private record TableEditor() implements Editor {

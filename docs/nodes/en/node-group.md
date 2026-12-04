@@ -47,6 +47,8 @@ A Delay inside an ordinary or nested group protects the corresponding feedback p
 
 Bake and exported nodes preserve the inner Delay's sample/block read-and-commit schedule. When an outer loop crosses a compiled container, the host exposes that container's leaf nodes to the feedback planner; that region uses the scheduled implementation instead of fused loops. It adds no extra block delay. The expanded execution graph remains subject to the host's 256-node budget. Nodes without sample-feedback support still require a fixed Delay of at least one block.
 
+Group-IO assigns units to numeric outputs as well as inputs, using the same grouped unit menu. The selected default and allowed units are stored with the interface; boundary adapters preserve internal units.
+
 ## Mute
 
 | [Mutable](../../user/en/muting.md) | [Input](../../user/en/reference-tables.md#input-output) | [Output](../../user/en/reference-tables.md#input-output) |

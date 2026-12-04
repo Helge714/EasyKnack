@@ -42,19 +42,24 @@ public class MeasurementTable {
     }
     public static GLNodeValue merge(GLNodeValue previous,AudioAnalysis.Frame frame){
         if(previous==null)previous=empty();if(frame==null)return previous;
-        var v=frame.values();if(v.length<HEADER||v[0]!=MAGIC||v[1]!=1)return previous;
+        var v=frame.values();if(v.length<HEADER||v[0]!=MAGIC||(v[1]!=1&&v[1]!=2))return previous;
         int count=(int)v[2],stored=(int)v[3];
-        if(count<1||count>8||count!=v[2]||stored<0||stored>MAX_ROWS||stored!=v[3]||v.length!=HEADER+stored*(5+count)||!Double.isFinite(frame.confidence())||frame.confidence()<=0)return previous;
+        boolean cells=v[1]==2;int rowHeader=cells?4:5;long rowSize=rowHeader+(cells?2L:1L)*count;
+        if(count<1||count!=v[2]||stored<0||stored>MAX_ROWS||stored!=v[3]||v.length!=HEADER+stored*rowSize||!Double.isFinite(frame.confidence())||frame.confidence()<=0)return previous;
         if(!words(v,4).equals(generation(previous)))return previous;
         String session=words(v,8);
         long received=text(previous,"session","").equals(session)&&field(previous,"received") instanceof GLNodeValue.IntegerValue n?n.value():0;
         if(stored<=received||rows(previous).size()>=MAX_ROWS)return previous;
         var result=new ArrayList<>(rows(previous));
         for(int i=(int)received;i<stored&&result.size()<MAX_ROWS;i++){
-            int p=HEADER+i*(5+count);long samples=Long.parseUnsignedLong(words(v,p),16);
+            int p=(int)(HEADER+i*rowSize);long samples=Long.parseUnsignedLong(words(v,p),16);
             // The host's session clock is bounded far below signed overflow.
             var row=new ArrayList<GLNodeValue>();row.add(GLNodeValue.of(session));row.add(GLNodeValue.of(samples/frame.confidence()));
-            int valid=(int)v[p+4];for(int j=0;j<count;j++)row.add((valid&(1<<j))!=0&&Float.isFinite(v[p+5+j])?GLNodeValue.of(v[p+5+j]):GLNodeValue.NullValue.INSTANCE);
+            int valid=cells?0:(int)v[p+4];
+            for(int j=0;j<count;j++){
+                int at=p+rowHeader+(cells?2*j:j);boolean present=cells?v[at++]==1:j<8&&(valid&(1<<j))!=0;
+                row.add(present&&Float.isFinite(v[at])?GLNodeValue.of(v[at]):GLNodeValue.NullValue.INSTANCE);
+            }
             result.add(new GLNodeValue.ListValue(row));
         }
         var values=new HashMap<>(((GLNodeValue.MapValue)data(generation(previous),session,stored,result)).values());

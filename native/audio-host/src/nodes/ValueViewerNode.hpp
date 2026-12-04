@@ -7,10 +7,10 @@ namespace easyknack {
  * No allocation, locks, strings or UI work in process(). Header words preserve the
  * 64-bit sample clock exactly through the existing float analysis transport. */
 struct ValueViewerNode : NodeProcessor {
-    static constexpr std::size_t maxInputs=8,header=8;
+    static constexpr std::size_t header=8;
     std::size_t count=1,stride=480,partial=0,stored=0,cursor=0,capacity=128,publishSamples=0;
     unsigned channel=0;bool raw=false;std::uint64_t samples=0;
-    std::array<float,maxInputs> low{},high{},last{};
+    std::vector<float> low,high,last;
     std::vector<float> ring;
     std::shared_ptr<AnalysisMailbox> mailbox;
     std::unique_ptr<AnalysisFrame> packet=std::make_unique<AnalysisFrame>();
@@ -20,16 +20,19 @@ struct ValueViewerNode : NodeProcessor {
     bool supportsScalarInputs()const noexcept override{return true;}
     bool inputUsesBlockData(std::size_t)const noexcept override{return true;}
     char executionRate()const noexcept override{return 'a';}
-    void bindIdentity(const std::string& id)override{mailbox=analysisMailbox(id);}
+    void bindIdentity(const std::string& id)override{mailbox=std::make_shared<AnalysisMailbox>();analysisMailboxes[id]=mailbox;}
     void configure(std::istream& in)override{
         auto p=parameters::ValueViewerNodeParameters::read(in);sources=p.sources();
-        count=std::clamp<std::size_t>(p.inputs_value,1,maxInputs);raw=p.record_samples_value!=0;
+        if(p.inputs_value<1||static_cast<std::size_t>(p.inputs_value)!=p.values_sources.size())throw std::runtime_error("Invalid viewer input count");count=p.inputs_value;raw=p.record_samples_value!=0;
         if(p.channel_value!="left"&&p.channel_value!="right"&&p.channel_value!="mix")throw std::runtime_error("Invalid viewer channel");
         channel=p.channel_value=="right"?1:p.channel_value=="mix"?2:0;
     }
     void prepare(double rate,std::size_t)override{
         stride=raw?1:std::max<std::size_t>(1,std::llround(rate*.01));
-        capacity=std::min<std::size_t>(raw?4096:128,(AnalysisFrame::maxValues-header)/(3*count));
+        low.resize(count);high.resize(count);last.resize(count);
+        capacity=raw?4096:128;
+        const auto values=header+capacity*count*3;
+        if(values>AnalysisFrame::maxValues){packet->extended.resize(values);if(mailbox)for(auto& frame:mailbox->frames)frame.extended.resize(values);}
         ring.resize(capacity*count*3);packet->confidence=static_cast<float>(rate);packet->frequency=static_cast<float>(count);
     }
     void adoptState(NodeProcessor& previous)noexcept override{
@@ -59,9 +62,9 @@ struct ValueViewerNode : NodeProcessor {
         // 50 Hz telemetry, independent of audio block size. The rolling packet
         // includes older buckets, so the UI deduplicates rather than losing blocks.
         if(!stored||publishSamples<static_cast<std::size_t>(c.sampleRate/50))return;
-        publishSamples=0;auto& f=*packet;f.span=0;f.values[0]=1;f.values[1]=static_cast<float>(stride);f.values[2]=static_cast<float>(stored);f.values[3]=0;
-        auto completed=samples-partial;for(unsigned j=0;j<4;j++)f.values[4+j]=static_cast<float>((completed>>(16*j))&65535);
-        for(std::size_t b=0;b<stored;b++)for(std::size_t p=0;p<count*3;p++)f.values[header+b*count*3+p]=ring[((cursor+capacity-stored+b)%capacity)*count*3+p];
+        publishSamples=0;auto& f=*packet;auto* data=f.data();f.span=0;data[0]=1;data[1]=static_cast<float>(stride);data[2]=static_cast<float>(stored);data[3]=0;
+        auto completed=samples-partial;for(unsigned j=0;j<4;j++)data[4+j]=static_cast<float>((completed>>(16*j))&65535);
+        for(std::size_t b=0;b<stored;b++)for(std::size_t p=0;p<count*3;p++)data[header+b*count*3+p]=ring[((cursor+capacity-stored+b)%capacity)*count*3+p];
         f.valueCount=header+stored*count*3;mailbox->publish(f);
     }
 };

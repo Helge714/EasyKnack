@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Share grouped unit selection across group inputs/outputs, Value Viewer and Measurement Recorder. Numeric group outputs expose default/allowed units in Group-IO.
+- Remove the eight-input limit from numeric viewers/recorders, grow viewer plots/readouts with their series, and retain measurements when inputs change. Export recorder CSV directly from either presentation. Variable native source lists and recorder packets require rebuilding the audio host, source plugins and Bakes together; existing document tables remain readable.
+
 - Preserve live collapsed-node geometry, group-boundary ports, theme and connection presentation in graph image export. Export selected views by rendering a subset of the intact graph, retaining connected editor/port states; group boundaries can be selected for export too.
 
 - Show visible/available analysis value counts in captions and image exports, including lag limits and horizontal zoom. Mirrored copies count as the same underlying lag values.

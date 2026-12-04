@@ -9,6 +9,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace easyknack {
 
@@ -52,6 +53,12 @@ struct AnalysisFrame {
     bool symmetric = false;
 
     std::array<float, maxValues> values{};
+    // Large numeric recordings reserve extended storage on the control thread.
+    // Ordinary FFT/analysis frames retain their fixed, allocation-free storage.
+    std::vector<float> extended;
+    float* data() noexcept{return extended.empty()?values.data():extended.data();}
+    const float* data()const noexcept{return extended.empty()?values.data():extended.data();}
+    std::size_t capacity()const noexcept{return extended.empty()?values.size():extended.size();}
 };
 
 
@@ -227,7 +234,7 @@ inline std::string analysisResponse() {
             const std::size_t count =
                 std::min(
                     frame.valueCount,
-                    frame.values.size()
+                    frame.capacity()
                 );
 
             out
@@ -261,7 +268,7 @@ inline std::string analysisResponse() {
 
                 out
                     << ' '
-                    << frame.values[i];
+                    << frame.data()[i];
             }
         }
 

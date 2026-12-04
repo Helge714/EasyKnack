@@ -52,9 +52,19 @@ public final class MeasurementRecorderPanel extends GLContainer {
     }
     private void exportMenu(){
         grid.commitEditing();
-        var menu=new GLPopupMenu();menu.addItem("CSV",e->export(false));menu.addItem("CSV (Excel DE)",e->export(true));
-        var bounds=export.getLastRenderedScreenBounds();if(bounds!=null)menu.show(this,bounds[0],bounds[1]+bounds[3]);
+        var formats=new GLComboBox<String>(List.of("CSV","CSV (Excel DE)"));
+        var save=new GLButton(AppText.text("image.action"));var cancel=new GLButton(AppText.text("cancel"));
+        var dialog=new GLDialog[1];
+        var content=new GLContainer(){
+            {addGL(formats);addGL(save);addGL(cancel);}
+            @Override protected void record(GLContext2D c){}
+            @Override protected void resized(float w,float h){formats.setBounds(16,16,w-32,28);save.setBounds(w-240,h-44,108,28);cancel.setBounds(w-124,h-44,108,28);}
+        };
+        dialog[0]=new GLDialog(AppText.text("recorder.export"),content);dialog[0].setDecoration(GLDialog.Decoration.THEMED);dialog[0].setSize(380,140);
+        save.addActionListener(e->{boolean excel=formats.getSelectedIndex()==1;dialog[0].close();export(excel);});
+        cancel.addActionListener(e->dialog[0].close());dialog[0].show(this);
     }
+
     private void export(boolean excel){
         var files=new RememberingFileDialogs();var snapshot=table;var headings=names();var order=series().stream().mapToInt(ValueSeries.Entry::input).toArray();
         files.show("recorder.csv",GLFileDialogRequest.save().title(AppText.text("recorder.export")).filter("CSV","csv").suggestedFileName("Measurements.csv").build(),this)

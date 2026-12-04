@@ -6,7 +6,7 @@ int main(){
     float trigger[8]{},a[8]{1,2,3,4,5,6,7,8},b[8]{42},out[8]{};const float* inputs[]={trigger,a,b};char rates[]={'e','a','c'};
     ProcessContext c{inputs,3,out,8,48000,out,8};c.sourceRates=rates;
     ValueEventBuffer events;events.clear(8);events.push(3,1,ValueEventKind::trigger);const ValueEventBuffer* eventInputs[]={&events,nullptr,nullptr};c.valueEventInputs=eventInputs;
-    node->process(c);assert(node->stored==1&&node->rows[0]==3&&node->rows[5]==4&&node->rows[6]==42);
+    node->process(c);assert(node->stored==1&&node->rows[0]==3&&node->rows[5]==4&&node->rows[7]==42);
     // Polling can skip several capture blocks without losing any rows; the full table is retained.
     node->process(c);node->process(c);node->process(c);assert(node->stored==4&&node->submitted==3);
     auto frame=std::make_unique<AnalysisFrame>();assert(node->mailbox->latest(*frame));assert(frame->values[3]==3);
@@ -18,7 +18,7 @@ int main(){
     // Manual recording works without numeric connections, and missing/non-finite values are explicit.
     inputs[0]=nullptr;inputs[1]=nullptr;next->fallback[0]=12;next->fallback[1]=0;
     c.valueEventInputs=nullptr;submitManualTrigger("recorder-test:record");++manualTriggerEpoch;next->process(c);
-    assert(next->stored==5&&next->rows[4*7+5]==12);
+    assert(next->stored==5&&next->rows[4*8+5]==12);
     // Capture is bounded without overwriting earlier rows.
     trigger[0]=1;inputs[0]=trigger;for(int i=0;i<4100;i++)next->process(c);
     assert(next->stored==4096&&next->rows[0]==3&&next->rows[5]==4);

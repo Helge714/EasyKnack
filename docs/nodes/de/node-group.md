@@ -47,6 +47,8 @@ Ein Delay innerhalb einer normalen oder verschachtelten Gruppe sichert auch den 
 
 Bake und exportierte Nodes erhalten die sample- beziehungsweise blockweise Lese- und Schreibplanung des inneren Delays. Führt eine äußere Schleife durch einen kompilierten Container, stellt der Host dessen innere Nodes für die Feedbackplanung bereit. Dieser Bereich verwendet die geplante Ausführung statt zusammengefasster Schleifen; ein zusätzlicher Blockdelay entsteht nicht. Der aufgeklappte Ausführungsgraph unterliegt weiterhin dem Hostbudget von 256 Nodes. Nodes ohne Unterstützung für sampleweises Feedback benötigen weiterhin ein festes Delay von mindestens einem Block.
 
+Group-IO weist numerischen Ausgängen wie Eingängen Einheiten über dasselbe gruppierte Einheitenmenü zu. Standard und erlaubte Einheiten werden mit der Schnittstelle gespeichert; Adapter erhalten die internen Einheiten.
+
 ## Mute
 
 | [Mutable](../../user/de/muting.md) | [Eingang](../../user/de/reference-tables.md#input-output) | [Ausgang](../../user/de/reference-tables.md#input-output) |

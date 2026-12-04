@@ -109,7 +109,7 @@ public final class AudioAnalysis {
 
 			int count = parseInt(tokens[i++]);
 
-			if (count < 0 || count > MAX_VALUES || i + count > tokens.length) {
+			if (count < 0 || count > tokens.length - i) {
 				throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Invalid analysis value count"));
 			}
 

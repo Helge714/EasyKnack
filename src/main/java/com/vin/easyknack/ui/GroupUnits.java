@@ -12,9 +12,10 @@ final class GroupUnits {
     static UnitFormat target(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
         return target(registry,descriptor,port,new HashSet<>());
     }
-    /** Plain numeric inputs have no unit contract; they consume the group's stored number. */
+    /** Unformatted numeric endpoints use the group's declared base without implicit conversion. */
     static UnitFormat targetOrBase(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor d,GLCompositePortMapping p,UnitFormat base){
         if(!p.isBound())return base;
+        if(GLCompositeForwarding.isInput(p.internalEndpoint()))return target(registry,d,p);
         var node=registry.findAsset(d.assetId()).orElseThrow().graph().findNode(p.internalEndpoint().nodeId()).orElse(null);
         if(node==null)return base;
         if(registry.findComposite(node.typeId()).isPresent())return target(registry,d,p);

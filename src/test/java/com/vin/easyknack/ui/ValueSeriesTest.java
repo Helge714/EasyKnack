@@ -21,7 +21,7 @@ class ValueSeriesTest {
         var before=settings();var after=reordered(before);
         assertEquals(List.of(0,2,1),ValueSeries.visible(after,3).stream().map(ValueSeries.Entry::input).toList());
         assertEquals("Pitch [Hz]",ValueSeries.visible(after,3).get(0).heading());
-        assertEquals(8,ValueSeries.all(after).size());assertEquals(1,ValueSeries.visible(after,1).size());
+        assertEquals(3,ValueSeries.all(after).size());assertEquals(1,ValueSeries.visible(after,1).size());
         for(BasicNode node:List.of(new ValueViewerNode(),new MeasurementRecorderNode())){
             var a=new HashMap<>(node.defaults());a.putAll(before.values());var b=new HashMap<>(a);b.putAll(after.values());
             assertEquals(node.encode(new NodeState(a),p->p.value().equals("record")?-1:Integer.parseInt(p.value().substring(6))),node.encode(new NodeState(b),p->p.value().equals("record")?-1:Integer.parseInt(p.value().substring(6))));

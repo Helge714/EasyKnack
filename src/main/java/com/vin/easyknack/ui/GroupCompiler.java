@@ -45,7 +45,7 @@ final class GroupCompiler {
                     bindings.add(new Adapter(p,UnitFormat.FACTOR,key,unit,new NodeState(p.presentation().editorOptions()).number("default",0)));ports.add(p.withEndpoints(List.of()));continue;
                 }
                 if(p.publicPort().direction()==GLPortDirection.OUTPUT && p.isBound() && GroupUnits.numeric(p)) {
-                    var base=GroupUnits.base(original,d,p);var sourceUnit=GroupUnits.target(original,d,p);
+                    var base=GroupUnits.base(original,d,p);var sourceUnit=GroupUnits.targetOrBase(original,d,p,base);
                     var instances=java.util.stream.Stream.concat(java.util.stream.Stream.of(root),dependencies.stream()).flatMap(a->a.graph().nodes().stream()).filter(n->n.typeId().equals(d.nodeTypeId()));
                     boolean convert=GroupUnits.initial(p,base)!=sourceUnit || instances.anyMatch(n->GroupUnits.selected(n,p,base)!=sourceUnit);
                     if(!convert){ports.add(p);continue;}
