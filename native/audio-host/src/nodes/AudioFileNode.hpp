@@ -3,12 +3,15 @@
 #include "../NodeProcessor.hpp"
 #include "../AudioFileStream.hpp"
 #include "../Analysis.hpp"
+#include "../dsp/LoopSmoothing.hpp"
 
 namespace easyknack {
 struct AudioFileNode : NodeProcessor {
     std::shared_ptr<AudioFileStream> stream;
     std::string path;
     double playValue=0,seekValue=0,speedValue=1,start=0,end=1,position=0,lastSeek=0;
+    double smoothingWidth=0;std::uint64_t smoothingFirst=0,smoothingLength=0;
+    std::array<float,2> loopFirst{},loopLast{};
     bool loop=false,wasPlaying=false;std::uint64_t underruns=0;
     ManualTriggerReceiver reset;
     std::shared_ptr<AnalysisMailbox> mailbox;
@@ -30,6 +33,20 @@ struct AudioFileNode : NodeProcessor {
         playValue=p.play_value;seekValue=p.position_value;speedValue=p.speed_value;loop=p.loop_value!=0;start=p.loop_start_value;end=p.loop_end_value;
         if(end<=start)end=std::min(1.,start+1./48000);
         if(!path.empty())stream=std::make_shared<AudioFileStream>(path);
+        smoothingWidth=0;
+        if(stream&&loop&&p.loop_smoothing_value>0){
+            double low=std::min<double>(stream->frames-1,start*stream->frames);
+            double high=std::max(low+1,std::min<double>(stream->frames,end*stream->frames));
+            smoothingFirst=static_cast<std::uint64_t>(low);smoothingLength=static_cast<std::uint64_t>(std::ceil(high))-smoothingFirst;
+            smoothingWidth=loopSmoothingWidth(p.loop_smoothing_value,stream->rate,smoothingLength);
+            // Separate control-thread handle: the streaming worker owns its own file cursor.
+            std::ifstream anchors(std::filesystem::u8path(path),std::ios::binary);
+            auto read=[&](std::uint64_t frame,std::array<float,2>& values){
+                anchors.seekg(24+frame*stream->channels*4);anchors.read(reinterpret_cast<char*>(values.data()),stream->channels*4);
+                if(!anchors)throw std::runtime_error("Cannot read loop endpoints");if(stream->channels==1)values[1]=values[0];
+            };
+            read(smoothingFirst,loopFirst);read(smoothingFirst+smoothingLength-1,loopLast);
+        }
         position=stream?seekValue*stream->frames:0;lastSeek=seekValue;
     }
     void adoptState(NodeProcessor& previous)noexcept override{
@@ -61,6 +78,11 @@ struct AudioFileNode : NodeProcessor {
                     auto frame=static_cast<std::uint64_t>(position);auto next=frame+1;
                     if(loop&&next>=high)next=static_cast<std::uint64_t>(low);
                     float a=0,b=0;bool ready=stream->sample(frame,c.channelIndex,a)&&stream->sample(next,c.channelIndex,b);
+                    if(ready&&smoothingWidth>0){
+                        auto channel=std::min<std::size_t>(c.channelIndex,1);
+                        a=smoothLoopSample(a,frame-smoothingFirst,smoothingLength,smoothingWidth,loopFirst[channel],loopLast[channel]);
+                        b=smoothLoopSample(b,next-smoothingFirst,smoothingLength,smoothingWidth,loopFirst[channel],loopLast[channel]);
+                    }
                     if(ready){value=static_cast<float>(a+(b-a)*(position-frame));position+=speed*stream->rate/c.sampleRate;}
                     else{missed=true;stream->request(frame,static_cast<std::uint64_t>(low));}
                 }

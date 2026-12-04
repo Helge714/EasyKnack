@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add optional inspector-only Loop smoothing to Audio File Player and File Buffer. Both Buffer Readers reuse the corrected file-buffer samples. Endpoint correction preserves loop duration and defaults to off. Rebuild the audio host and source plugins/Bakes for the updated playback contracts.
+
 - Size shared unit-menu popups to their text instead of the combobox width. Preserve exterior rounding of short port lists and keep scrollbars inside the rounded group surface through Core fixes.
 
 - Grow Group-IO port lists up to six visible rows before scrolling, with fixed-size buttons anchored at the top right and finer one-row wheel steps from Core.

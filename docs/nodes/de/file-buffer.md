@@ -14,6 +14,7 @@ Lädt einen gewählten Audiodateiabschnitt als Buffer-Ressource.
 | Anfang (Start) | [Editor](../../user/de/reference-tables.md) | 0–Ende − 1 smp | — | 0 s | [s](../../user/de/units.md), [ms](../../user/de/units.md), [smp](../../user/de/units.md) | — | Immer |
 | Ende (End) | [Editor](../../user/de/reference-tables.md) | Anfang + 1 smp–Dateidauer | — | Dateidauer | [s](../../user/de/units.md), [ms](../../user/de/units.md), [smp](../../user/de/units.md) | — | Immer |
 | Speicher (Memory) | [Editor](../../user/de/reference-tables.md) | Speicheranzeige | — | — | — | — | Immer |
+| Loop-Glättung (Loop smoothing) | [Editor](../../user/de/reference-tables.md) | 0–20 ms | — | 0 ms | [ms](../../user/de/units.md), [s](../../user/de/units.md), [smp](../../user/de/units.md) | — | Inspektor |
 
 ## Ausgänge
 
@@ -24,6 +25,8 @@ Lädt einen gewählten Audiodateiabschnitt als Buffer-Ressource.
 | Samples | [Wert](../../user/de/data-types.md#value) | ≥ 1 | [Control](../../user/de/rates.md#control) | [Auto](../../user/de/data-types.md#channels) |
 
 ## Verhalten
+
+Loop-Glättung passt die Randwerte des ausgewählten Ausschnitts an ihren Mittelwert an. Die Kosinuskorrektur gilt je Seite für die eingestellte Dauer, höchstens die halbe Buffer-Länge. 0 deaktiviert sie. Beide Reader lesen diese korrigierten Samples; auch ohne Wrap bleiben die korrigierten Randwerte erhalten. Länge und Quelldatei bleiben unverändert.
 
 Nur der gewählte Abschnitt bleibt als abspielbares Audio erhalten. Anfang/Ende sind begrenzte Schieberegler mit mindestens einem Sample Abstand. Die Wellenformgriffe bearbeiten denselben Abschnitt; optionales Einrasten an Nulldurchgängen erleichtert die Grenzwahl. Dauer und Samples beschreiben den geladenen Abschnitt; Samples zählt Frames je Kanal. Der Buffer ist unveränderlich, sein Ende dient als Schreibkopf. [Speed](buffer-reader-speed.md)- und [Position](buffer-reader-position.md)-Reader können ihn abspielen. Abschnittsänderungen ersetzen den Buffer und setzen Reader zurück.
 

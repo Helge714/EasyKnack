@@ -1,6 +1,7 @@
 #pragma once
 #include "ParameterContracts.hpp"
 #include "../NodeProcessor.hpp"
+#include "../dsp/LoopSmoothing.hpp"
 #include <fstream>
 #include <filesystem>
 #include <mutex>
@@ -11,10 +12,10 @@ struct FileBufferLoadError:std::runtime_error {using std::runtime_error::runtime
 /** Immutable planar PCM; weak cache avoids duplicate allocations during graph replacement. */
 struct FileBufferData {
  HistoryResource channels[2]; unsigned channelCount=0;
- static std::shared_ptr<FileBufferData> load(const std::string& path,double start=0,double end=0){
+ static std::shared_ptr<FileBufferData> load(const std::string& path,double start=0,double end=0,double smoothingMs=0){
   static std::mutex mutex;static std::unordered_map<std::string,std::weak_ptr<FileBufferData>> cache;
   std::lock_guard<std::mutex> guard(mutex);
-  std::ostringstream keyStream;keyStream<<path<<"|"<<std::setprecision(17)<<start<<"|"<<end;auto key=keyStream.str();
+  std::ostringstream keyStream;keyStream<<path<<"|"<<std::setprecision(17)<<start<<"|"<<end<<"|"<<smoothingMs;auto key=keyStream.str();
   if(auto previous=cache[key].lock())return previous;
   for(auto i=cache.begin();i!=cache.end();)if(i->second.expired())i=cache.erase(i);else ++i;
   std::ifstream in(std::filesystem::u8path(path),std::ios::binary);
@@ -31,6 +32,15 @@ struct FileBufferData {
   while(offset<frames){auto n=std::min<std::uint64_t>(frames-offset,8192/count);in.read(reinterpret_cast<char*>(chunk),n*count*sizeof(float));if(!in)throw std::runtime_error("Cannot read file buffer PCM");
    for(std::size_t i=0;i<n;i++)for(unsigned c=0;c<count;c++){float v=chunk[i*count+c];result->channels[c].samples[offset+i]=std::isfinite(v)?v:0;}offset+=n;
   }
+  if(smoothingMs>0)for(unsigned c=0;c<count;c++){
+   auto& samples=result->channels[c].samples;float first=samples.front(),last=samples.back();
+   double width=loopSmoothingWidth(smoothingMs,rate,samples.size());
+   for(std::size_t i=0;i<static_cast<std::size_t>(width);i++){
+    auto j=samples.size()-1-i;
+    samples[i]=smoothLoopSample(samples[i],i,samples.size(),width,first,last);
+    samples[j]=smoothLoopSample(samples[j],j,samples.size(),width,first,last);
+   }
+  }
   cache[key]=result;return result;
  }
 };
@@ -46,7 +56,7 @@ struct FileBufferNode:NodeProcessor {
   auto& hex=p.file_value;if(hex.size()%2)throw std::runtime_error("Invalid file buffer path");std::string path;
   auto digit=[](char c)->unsigned{if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;throw std::runtime_error("Invalid file buffer path");};
   for(std::size_t i=0;i<hex.size();i+=2)path.push_back(static_cast<char>(digit(hex[i])*16+digit(hex[i+1])));
-  try{data=FileBufferData::load(path,p.start_value,p.end_value);}catch(const std::exception& error){throw FileBufferLoadError(std::string("FILE_BUFFER_LOAD: ")+error.what());}
+  try{data=FileBufferData::load(path,p.start_value,p.end_value,p.loop_smoothing_value);}catch(const std::exception& error){throw FileBufferLoadError(std::string("FILE_BUFFER_LOAD: ")+error.what());}
  }
  void process(ProcessContext& c)noexcept override{
   double frames=data?data->channels[0].samples.size():0;

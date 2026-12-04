@@ -14,6 +14,7 @@ Loads a selected audio-file region into a buffer resource.
 | Start | [Editor](../../user/en/reference-tables.md) | 0–End − 1 smp | — | 0 s | [s](../../user/en/units.md), [ms](../../user/en/units.md), [smp](../../user/en/units.md) | — | Always |
 | End | [Editor](../../user/en/reference-tables.md) | Start + 1 smp–file duration | — | File duration | [s](../../user/en/units.md), [ms](../../user/en/units.md), [smp](../../user/en/units.md) | — | Always |
 | Memory | [Editor](../../user/en/reference-tables.md) | Memory display | — | — | — | — | Always |
+| Loop smoothing | [Editor](../../user/en/reference-tables.md) | 0–20 ms | — | 0 ms | [ms](../../user/en/units.md), [s](../../user/en/units.md), [smp](../../user/en/units.md) | — | Inspector |
 
 ## Outputs
 
@@ -24,6 +25,8 @@ Loads a selected audio-file region into a buffer resource.
 | Samples | [Value](../../user/en/data-types.md#value) | ≥ 1 | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
 
 ## Behavior
+
+Loop smoothing matches the selected segment’s endpoints at their midpoint using a cosine correction on each side, capped at half the buffer length. 0 disables correction. Both readers read the corrected samples, including when Wrap is off. Buffer length and the source file remain unchanged.
 
 Only the selected region is retained as playable audio. Start/End are fixed-range sliders with at least one sample between them. Waveform handles edit the same region; optional zero snapping helps choose boundaries. Duration and Samples describe the loaded region, with Samples counting frames per channel. The buffer is immutable; its end acts as write head. Both [Speed](buffer-reader-speed.md) and [Position](buffer-reader-position.md) readers can play it. Changing the region replaces the buffer and resets readers.
 

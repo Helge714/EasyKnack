@@ -16,6 +16,7 @@ Plays an audio file with transport and looping controls.
 | Loop | [Editor](../../user/en/reference-tables.md) | Off / On | — | Off | — | — | Always |
 | Loop start | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 0 | [Factor](../../user/en/units.md), [s](../../user/en/units.md), [ms](../../user/en/units.md), [smp](../../user/en/units.md) | — | Always |
 | Loop end | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 1 | [Factor](../../user/en/units.md), [s](../../user/en/units.md), [ms](../../user/en/units.md), [smp](../../user/en/units.md) | — | Always |
+| Loop smoothing | [Editor](../../user/en/reference-tables.md) | 0–20 ms | — | 0 ms | [ms](../../user/en/units.md), [s](../../user/en/units.md), [smp](../../user/en/units.md) | — | Inspector |
 
 ## Outputs
 
@@ -27,6 +28,8 @@ Plays an audio file with transport and looping controls.
 | Buffer underruns | [Value](../../user/en/data-types.md#value) | ≥ 0 | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
 
 ## Behavior
+
+Loop smoothing matches the endpoint levels at their midpoint using a cosine correction. Duration applies on each side, capped at half the loop length; 0 disables correction. Loop length remains unchanged. Requires Loop or Wrap and file audio; recording buffers remain unchanged.
 
 A background stream supplies decoded audio. Speed changes pitch and duration; 0 stops advancement. Play ≥ 0.5 enables playback. Reset starts at Loop start when looping, otherwise at the file beginning. Seek values are fractions of the whole file; seconds and samples are alternative displays of that position. The unconnected position slider follows playback and can be dragged to seek. Without Loop, playback becomes silent at the end. Buffer underruns counts blocks missing decoded data. For reusable in-memory audio use [File Buffer](file-buffer.md).
 
