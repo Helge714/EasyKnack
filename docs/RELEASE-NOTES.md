@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Correct Blue noise to an approximately +3 dB/octave power-density slope and add Violet (+6 dB/octave, the former Blue algorithm). Existing Blue settings change sound; select Violet to preserve the previous algorithm. Rebuild the native host and Bakes/source plugins. White, Pink, Brown and seed/cache contracts are unchanged.
+
 - Use theme-configurable rows per value in the Value Viewer node preview (`easyknack.viewer.rowHeight`, default 20 pixels), preserving manual enlargement and expanded inspection. Hide vertical scale labels when history rows are too short to fit them.
 
 - Add an explicit Standard processing mode to Spectrum Blur: linear-bin magnitude smoothing with destination phases preserved. Extended remains the default, retaining octave widths and noise/continuous resynthesis. Both modes use the existing native contract.

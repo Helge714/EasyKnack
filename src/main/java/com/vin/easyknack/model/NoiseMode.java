@@ -5,7 +5,8 @@ public enum NoiseMode {
     WHITE("white"),
     PINK("pink"),
     BROWN("brown"),
-    BLUE("blue");
+    BLUE("blue"),
+    VIOLET("violet");
 
     private final String id;
 
@@ -33,6 +34,7 @@ public enum NoiseMode {
             case PINK -> "Pink";
             case BROWN -> "Brown";
             case BLUE -> "Blue";
+            case VIOLET -> "Violet";
         };
     }
 }

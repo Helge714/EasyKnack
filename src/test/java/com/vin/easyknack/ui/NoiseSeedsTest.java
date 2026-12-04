@@ -11,6 +11,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static com.vin.easyknack.ui.AdvancedSourceExportTest.quote;
 
 class NoiseSeedsTest {
+    @Test void violetIsAvailableWithoutRenamingExistingModes(){
+        assertEquals(com.vin.easyknack.model.NoiseMode.VIOLET,com.vin.easyknack.model.NoiseMode.fromId("violet"));
+        assertEquals(com.vin.easyknack.model.NoiseMode.BLUE,com.vin.easyknack.model.NoiseMode.fromId("blue"));
+    }
+    @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
+    void coloredNoiseHasDistinctBlueAndVioletSpectra()throws Exception{
+        var dir=Files.createTempDirectory(Path.of("target"),"noise-colors-").toAbsolutePath();
+        RateConverterTest.compileAndRun(Path.of("native/audio-host/tests/NoiseColorsTest.cpp").toAbsolutePath(),dir.resolve("test.exe"),dir);
+    }
     @Test void seedIsAControlInput(){
         var noise=new NoiseNode();assertTrue(noise.processor().inputs().contains(NoiseNode.SEED));
         assertEquals(-1.,((Number)noise.defaults().get("seed").toJavaValue()).doubleValue());
@@ -40,7 +49,7 @@ class NoiseSeedsTest {
                 float seed=123;const float* inputs[]{&seed};char control[]{'c'};
                 ProcessContext x{inputs,1,a.data(),256,48000,silence.data(),256};x.sourceRates=control;
                 auto y=x;y.output=b.data();
-                for(auto mode:{NoiseMode::white,NoiseMode::pink,NoiseMode::brown,NoiseMode::blue}){
+                for(auto mode:{NoiseMode::white,NoiseMode::pink,NoiseMode::brown,NoiseMode::blue,NoiseMode::violet}){
                     NoiseNode first,second;first.mode=second.mode=mode;first.bindIdentity("logical");second.bindIdentity("logical");
                     first.instanceCache=second.instanceCache=std::make_shared<NoiseBlockCache>();
                     seed=-1;first.process(x);second.process(y);assert(a==b);assert(first.instanceCache->renders==1&&first.instanceCache->hits==1);

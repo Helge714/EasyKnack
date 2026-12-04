@@ -17,7 +17,8 @@ enum class NoiseMode {
     white,
     pink,
     brown,
-    blue
+    blue,
+    violet
 };
 
 struct NoiseNode : NodeProcessor {
@@ -178,6 +179,9 @@ private:
         else if (name == "blue")
             mode = NoiseMode::blue;
 
+        else if (name == "violet")
+            mode = NoiseMode::violet;
+
         else
             throw std::runtime_error("unknown noise mode");
     }
@@ -216,7 +220,7 @@ private:
         return static_cast<float>(nextRandom()) * scale - 1.f;
     }
 
-    float pinkNoise() noexcept {
+    float pinkNoise(bool limit = true) noexcept {
 
         const float white = whiteNoise();
 
@@ -247,7 +251,7 @@ private:
          */
         result *= 0.25f;
 
-        return std::clamp(result, -1.f, 1.f);
+        return limit ? std::clamp(result, -1.f, 1.f) : result;
     }
 
     float brownNoise() noexcept {
@@ -271,6 +275,16 @@ private:
     }
 
     float blueNoise() noexcept {
+
+        // Differentiating the linear pink filter gives approximately +3 dB/octave.
+        // Avoid clipping pink before differentiation: it would add unwanted harmonics.
+        const float pink = pinkNoise(false);
+        const float result = 0.5f * (pink - previousWhite);
+        previousWhite = pink;
+        return std::clamp(result, -1.f, 1.f);
+    }
+
+    float violetNoise() noexcept {
 
         /*
          * First difference of white noise emphasizes
@@ -305,6 +319,9 @@ private:
 
         case NoiseMode::blue:
             return blueNoise();
+
+        case NoiseMode::violet:
+            return violetNoise();
         }
 
         return 0.f;
