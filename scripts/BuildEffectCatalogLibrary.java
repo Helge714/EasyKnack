@@ -59,6 +59,36 @@ public class BuildEffectCatalogLibrary {
         g.wire(ctx,"magnitude",out,"a");g.wire(random,"out",scale,"a");g.wire(scale,"audio-out",shift,"a");g.wire(shift,"audio-out",out,"b");
         var a=asset("22b Uniform Phase Randomization - Spectral",g,List.of(output("out",SignalCategory.SPECTRUM,out,"spectrum"),input("spectrum",SignalCategory.SPECTRUM,ctx,"spectrum")),Map.of(SpectralGroups.MARKER,GLNodeValue.of(true),"easyknack.kind",GLNodeValue.of("SPECTRUM")));assets.put(a.id(),a);audioSpectrum("22b Whisperization - uniform random phase",a);
     }
+    static final String[] ABLINGER_BANDS={"A","ASharp","B","C","CSharp","D","DSharp","E","F","FSharp","G","GSharp"};
+    static void ablinger(){
+        var reference=new Control("referenceHz",440,1,20000);
+        var classifier=formula("Internal - Ablinger pitch class", "double note = 0;\nif (signal > 0) note = floor(12 * log((double) signal / max(1.0, min(20000.0, (double) referenceHz))) / log(2.0) + 0.5);\nresult = (float) (note - 12 * floor(note / 12));",reference);
+        var spectralGraph=new Graph();var ctx=spectralGraph.add(new BinContextNode());
+        var classifierNode=spectralGraph.add(new GLGraphNode(GLNodeId.random(),classifier.compositeDescriptor().nodeTypeId(),Map.of()));
+        spectralGraph.wire(ctx,"frequency",classifierNode,"signal");
+        var ports=new ArrayList<GLCompositePortMapping>();
+        for(int i=0;i<12;i++){
+            var mask=formula("Internal - Ablinger mask "+ABLINGER_BANDS[i],"result = 0;\nif (classIndex == "+i+") result = signal;",new Control("classIndex",0,0,11));
+            var fn=spectralGraph.add(new GLGraphNode(GLNodeId.random(),mask.compositeDescriptor().nodeTypeId(),Map.of()));
+            spectralGraph.wire(ctx,"magnitude",fn,"signal");spectralGraph.wire(classifierNode,"result",fn,"classIndex");
+            var out=spectralGraph.add(new BinOutputNode(),"mode","polar");
+            spectralGraph.wire(fn,"result",out,"a");spectralGraph.wire(ctx,"phase",out,"b");
+            ports.add(output("band"+i,SignalCategory.SPECTRUM,out,"spectrum"));
+        }
+        ports.add(input("spectrum",SignalCategory.SPECTRUM,ctx,"spectrum"));ports.add(control(reference,classifierNode));
+        var spectral=asset("Internal - Ablinger 12-way spectral partition",spectralGraph,ports,Map.of(SpectralGroups.MARKER,GLNodeValue.of(true),"easyknack.kind",GLNodeValue.of("SPECTRUM")));assets.put(spectral.id(),spectral);
+        var g=new Graph();var fft=g.add(new SpectrumNode(),"size","16384","synchronous",true,"channel","all","window","hann","overlap",.75,"remove-dc",false);
+        var partition=g.add(new GLGraphNode(GLNodeId.random(),spectral.compositeDescriptor().nodeTypeId(),Map.of()));g.wire(fft,"analysis",partition,"spectrum");
+        ports=new ArrayList<>();
+        for(int i=0;i<12;i++){var ifft=g.add(new IFFTNode());g.wire(partition,"band"+i,ifft,"spectrum");ports.add(output(ABLINGER_BANDS[i],SignalCategory.AUDIO,ifft,"out"));}
+        var full=g.add(new IFFTNode());g.wire(fft,"analysis",full,"spectrum");ports.add(output("reference-out",SignalCategory.AUDIO,full,"out"));
+        ports.add(input("audio-in",SignalCategory.AUDIO,fft,"audio-in"));ports.add(control(reference,partition));
+        var splitter=asset("29 Ablinger - Complementary Band Splitter",g,ports,Map.of());keep(splitter);
+        g=new Graph();var noise=g.add(new NoiseNode(),"seed",0.);var split=g.add(new GLGraphNode(GLNodeId.random(),splitter.compositeDescriptor().nodeTypeId(),Map.of()));g.wire(noise,"audio-out",split,"audio-in");
+        ports=new ArrayList<>();for(var band:ABLINGER_BANDS)ports.add(output(band,SignalCategory.AUDIO,split,band));
+        ports.add(output("reference-out",SignalCategory.AUDIO,split,"reference-out"));ports.add(control(reference,split));ports.add(control(new Control("seed",0,-1,16777215),noise));
+        keep(asset("29 Ablinger - Complementary White Noise",g,ports,Map.of()));
+    }
     static GLNodeGraphDocument document(){var root=new GLNodeGraphAsset("effect-catalog.root",1,GLNodeGraphAssetKind.PROJECT,new GLNodeGraph().snapshot(),GLNodeEditorViewState.empty(),Map.of(DocumentSettings.PRESERVE,GLNodeValue.of(true),DocumentSettings.EXPERIMENTAL,GLNodeValue.of(true),EditorTemplates.KEY,GLNodeValue.of(templates.stream().map(t->t.value().toJavaValue()).toList())),null);return new GLNodeGraphDocument(root,assets,List.of());}
     static String validate(GLNodeGraphAsset a,GLNodeGraphDocument library){
         var g=new Graph();var source=g.add(new NoiseNode(),"seed",17.);var node=g.add(new GLGraphNode(GLNodeId.random(),a.compositeDescriptor().nodeTypeId(),Map.of()));
@@ -69,6 +99,8 @@ public class BuildEffectCatalogLibrary {
         try(var controller=new WorkspaceController()){controller.openDocument("Catalog check",new GLNodeGraphDocument(root,library.embeddedAssets(),List.of()));String graph=controller.audioGraph();if(!graph.startsWith("GRAPH "))throw new IllegalStateException(graph);return graph;}
     }
     public static void main(String[] args)throws Exception{
+        if(args.length>=2&&args[0].equals("--ablinger")){ablinger();finish(Path.of(args[1]),args.length>2?args[2]:null);System.exit(0);}
+
         if(Path.of(args[0]).toAbsolutePath().normalize().equals(Path.of(args[1]).toAbsolutePath().normalize()))throw new IllegalArgumentException("Source and output must differ");
         var sourceHash=java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(Path.of(args[0])));
         var codec=new KnackDocumentCodec();GLNodeGraphDocument source;try(var in=Files.newInputStream(Path.of(args[0]))){source=NodeDocuments.prepare(codec.read(in,codec.currentSchemaVersion()));}
@@ -89,15 +121,20 @@ public class BuildEffectCatalogLibrary {
         spectral("17 Spectral Gate - hard threshold","result = signal;\nif (signal < threshold) result = 0;",false,new Control("threshold",5,0,1024));
         spectral("18 Spectral Contrast - fixed reference","result = (float) (reference * pow(max(0.0, (double) signal / reference), exponent));",false,new Control("reference",512,.0001,65536),new Control("exponent",2,.01,8));
         spectral("23 Robotization - zero phase","result = signal;",true);
-        blurStandard();whisper();
+        blurStandard();whisper();ablinger();
+        finish(Path.of(args[1]),args.length>2?args[2]:null);
+        if(!Arrays.equals(sourceHash,java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(Path.of(args[0])))))throw new AssertionError("Source document changed");
+        System.exit(0);
+    }
+    static void finish(Path output,String hostPath)throws Exception{
+        var codec=new KnackDocumentCodec();
         var library=NodeDocuments.prepare(document());var programs=new LinkedHashMap<String,String>();final var checkingLibrary=library;
         SwingUtilities.invokeAndWait(()->{for(var a:top){var title=new NodeState(a.metadata()).text("easyknack.title",a.id());programs.put(title,validate(a,checkingLibrary));System.out.println("Compiled: "+title);}});
-        Path output=Path.of(args[1]);Files.createDirectories(output.toAbsolutePath().getParent());
-        library=ExampleLayout.arrange(library);try(var out=Files.newOutputStream(output)){codec.write(DocumentSettings.forSave(library),out);}
+        Files.createDirectories(output.toAbsolutePath().getParent());
+        library=ExampleLayout.arrange(library);try(var out=Files.newOutputStream(output,StandardOpenOption.CREATE_NEW)){codec.write(DocumentSettings.forSave(library),out);}
         try(var in=Files.newInputStream(output)){var restored=NodeDocuments.prepare(codec.read(in,codec.currentSchemaVersion()));if(restored.embeddedAssets().size()!=library.embeddedAssets().size())throw new AssertionError("Lost groups");}
-        if(args.length>2){try(var host=new com.vin.easyknack.audio.AudioHostClient()){host.start(Path.of(args[2]),true);for(var e:programs.entrySet()){if(!host.command(e.getValue()).equals("OK"))throw new AssertionError(e.getKey());System.out.println("Host accepted: "+e.getKey());}}}
-        if(!Arrays.equals(sourceHash,java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(Path.of(args[0])))))throw new AssertionError("Source document changed");
+        if(hostPath!=null){try(var host=new com.vin.easyknack.audio.AudioHostClient()){host.start(Path.of(hostPath),true);for(var e:programs.entrySet()){if(!host.command(e.getValue()).equals("OK"))throw new AssertionError(e.getKey());System.out.println("Host accepted: "+e.getKey());}}}
         Files.writeString(output.resolveSibling("groups.txt"),String.join("\n",programs.keySet())+"\n");
-        System.out.println("Saved "+top.size()+" examples and "+library.embeddedAssets().size()+" total groups: "+output);System.exit(0);
+        System.out.println("Saved "+top.size()+" examples and "+library.embeddedAssets().size()+" total groups: "+output);
     }
 }

@@ -26,3 +26,5 @@ Zwölf kurze Kapitel erklären die Bedienung und die wichtigsten Verarbeitungsko
 <a id="dokumentationssprache"></a>
 <a id="experimentelle-funktionen"></a>
 <a id="grundlagen"></a>
+
+- [Komplementäres Ablinger-Rauschen](ablinger-noise.md)

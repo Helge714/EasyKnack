@@ -17,6 +17,7 @@
 - [Additiver Oszillator](additive-oscillator.md)
 - [Taktgeber](clock.md)
 - [Digital Noise](digital-noise.md)
+- [Impulsrauschen](impulse-noise.md)
 - [Hüllkurve](envelope.md)
 - [Rauschen](noise.md)
 - [Oszillator](oscillator.md)

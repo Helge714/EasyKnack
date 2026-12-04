@@ -26,3 +26,5 @@ Twelve short chapters cover operation and essential processing concepts. Detaile
 <a id="documentation-language"></a>
 <a id="experimental-features"></a>
 <a id="fundamentals"></a>
+
+- [Complementary Ablinger noise](ablinger-noise.md)

@@ -4,7 +4,7 @@ Instance Groups execute independent DSP state per instance. Ordinary nested grou
 are flattened; nested Instance and Spectral Groups keep their execution domains.
 Formula Groups are materialized before instance validation.
 
-The supported set includes oscillators and noise, scalar math and mapping, filters,
+The supported set includes oscillators and noise (including Independent/Velvet Impulse Noise), scalar math and mapping, filters,
 panning and channel routing, vectors and spatial receivers, envelopes, trigger
 processing, live Buffers and both Buffer Readers. FFT, Spectral Groups, Spectrum
 Blur/Shift/Prune and IFFT can form a complete spectral processing chain per instance.

@@ -17,6 +17,7 @@
 - [Additive Oscillator](additive-oscillator.md)
 - [Clock](clock.md)
 - [Digital Noise](digital-noise.md)
+- [Impulse Noise](impulse-noise.md)
 - [Envelope](envelope.md)
 - [Noise](noise.md)
 - [Oscillator](oscillator.md)

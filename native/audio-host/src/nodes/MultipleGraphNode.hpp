@@ -27,6 +27,7 @@
 #include "AdditiveOscillatorNode.hpp"
 #include "DigitalNoiseNode.hpp"
 #include "NoiseNode.hpp"
+#include "ImpulseNoiseNode.hpp"
 #include "PanNode.hpp"
 #include "ChannelSeparateNode.hpp"
 #include "ChannelCombineNode.hpp"

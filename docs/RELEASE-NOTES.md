@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Add Impulse Noise with Independent and Velvet timing, Density/Seed inputs and sample-aligned Audio/Trigger outputs, including Instance and source-export support. Rebuild the native host.
+- Add importable Ablinger complementary-noise and band-splitter groups: twelve phase-preserving pitch-class bands plus an aligned reconstruction reference. The authoring helper can generate these separately without modifying existing documents.
+
 - Correct Blue noise to an approximately +3 dB/octave power-density slope and add Violet (+6 dB/octave, the former Blue algorithm). Existing Blue settings change sound; select Violet to preserve the previous algorithm. Rebuild the native host and Bakes/source plugins. White, Pink, Brown and seed/cache contracts are unchanged.
 
 - Use theme-configurable rows per value in the Value Viewer node preview (`easyknack.viewer.rowHeight`, default 20 pixels), preserving manual enlargement and expanded inspection. Hide vertical scale labels when history rows are too short to fit them.
