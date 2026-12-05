@@ -28,3 +28,5 @@ Twelve short chapters cover operation and essential processing concepts. Detaile
 <a id="fundamentals"></a>
 
 - [Complementary Ablinger noise](ablinger-noise.md)
+
+- [Stochastic bin synthesis](stochastic-bin-synthesis.md)

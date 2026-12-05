@@ -15,6 +15,7 @@ public class BuildEffectCatalogLibrary {
     static final Map<String,GLNodeGraphAsset> assets=new LinkedHashMap<>();
     static final List<GLNodeGraphAsset> top=new ArrayList<>();
     static int sequence;
+    static GLNodeGraphAsset libraryRoot;
     static List<EditorTemplates.Template> templates=List.of();
     static String id(){return "effect-catalog-"+(++sequence);}
     static Map<String,GLNodeValue> meta(String title){return new HashMap<>(Map.of("easyknack.title",GLNodeValue.of(title),"easyknack.kind",GLNodeValue.of("AUDIO"),"easyknack.category",GLNodeValue.of("EFFECT")));}
@@ -59,6 +60,57 @@ public class BuildEffectCatalogLibrary {
         g.wire(ctx,"magnitude",out,"a");g.wire(random,"out",scale,"a");g.wire(scale,"audio-out",shift,"a");g.wire(shift,"audio-out",out,"b");
         var a=asset("22b Uniform Phase Randomization - Spectral",g,List.of(output("out",SignalCategory.SPECTRUM,out,"spectrum"),input("spectrum",SignalCategory.SPECTRUM,ctx,"spectrum")),Map.of(SpectralGroups.MARKER,GLNodeValue.of(true),"easyknack.kind",GLNodeValue.of("SPECTRUM")));assets.put(a.id(),a);audioSpectrum("22b Whisperization - uniform random phase",a);
     }
+    static void stochasticBins(){
+        var count=new Control("count",32,0,32767);var minimum=new Control("minimum",20,0,24000);var maximum=new Control("maximum",20000,0,24000);var seed=new Control("seed",0,0,16777215);var variation=new Control("amplitudeVariation",0,0,1);
+        var selector=formula("Internal - Exact K affine bin selector", """
+            result = 0;
+            if (binIndex > 0 && binPosition > 0) {
+                double width = sampleRate * binPosition / (2 * binIndex);
+                int first = (int) max(1.0, ceil(max(0.0, min((double) minimum, (double) maximum)) / width));
+                int last = (int) min(floor(sampleRate / (2 * width)) - 1, floor(max((double) minimum, (double) maximum) / width));
+                int m = max(1, last - first + 1);
+                int k = (int) clamp(floor(count), 0.0, (double) m);
+                int a = 1 + (int) floor(strideRandom * m);
+                int x = a;
+                int y = m;
+                for (int j = 0; j < 24; j++) {
+                    if (y != 0) {
+                        int r = x % y;
+                        x = y;
+                        y = r;
+                    }
+                }
+                if (x != 1) a = 1;
+                int offset = (int) floor(signal * m);
+                int rank = (a * ((int) binIndex - first) + offset) % m;
+                if (binIndex >= first && binIndex <= last && rank < k) {
+                    result = 512 * (1 - clamp(amplitudeVariation, 0.0, 1.0) * amplitudeRandom) / sqrt(max(1, k));
+                }
+            }
+            """,count,minimum,maximum,variation,new Control("binIndex",0,0,32768),new Control("binPosition",0,0,1),new Control("strideRandom",0,0,1),new Control("amplitudeRandom",0,0,1));
+        var g=new Graph();var ctx=g.add(new BinContextNode());var fn=g.add(new GLGraphNode(GLNodeId.random(),selector.compositeDescriptor().nodeTypeId(),Map.of()));
+        var randoms=new ArrayList<GLGraphNode>();
+        for(int j=0;j<4;j++){
+            var r=g.add(new BinRandomNode(),"by-bin",j>=2,"by-frame",true);randoms.add(r);
+        }
+        // A shared Seed input fans out via offset nodes, keeping random streams distinct.
+        // Use a Math relay so Seed remains one ordinary, editable group input.
+        var relay=g.add(new MathNode(),"operation","add","b",0.);
+        for(int j=0;j<4;j++){
+            var add=g.add(new MathNode(),"operation","add","b",(double)j);g.wire(relay,"audio-out",add,"a");g.wire(add,"audio-out",randoms.get(j),"seed");
+        }
+        g.wire(randoms.get(0),"out",fn,"signal");g.wire(randoms.get(1),"out",fn,"strideRandom");g.wire(randoms.get(3),"out",fn,"amplitudeRandom");g.wire(ctx,"index",fn,"binIndex");g.wire(ctx,"position",fn,"binPosition");
+        var scale=g.add(new MathNode(),"operation","multiply","b",2*Math.PI);var phase=g.add(new MathNode(),"operation","add","b",-Math.PI);g.wire(randoms.get(2),"out",scale,"a");g.wire(scale,"audio-out",phase,"a");
+        var out=g.add(new BinOutputNode(),"mode","polar");g.wire(fn,"result",out,"a");g.wire(phase,"audio-out",out,"b");
+        var ports=new ArrayList<GLCompositePortMapping>();ports.add(output("out",SignalCategory.SPECTRUM,out,"spectrum"));ports.add(input("spectrum",SignalCategory.SPECTRUM,ctx,"spectrum"));
+        for(var c:List.of(count,minimum,maximum,variation))ports.add(control(c,fn));
+        ports.add(new GLCompositePortMapping(GLNodePortDescriptor.input("seed",SignalCategory.VALUE.valueTypeId(),false,1),new GLNodeEndpoint(relay.id(),"a"),editor(seed)));
+        var spectral=asset("Internal - Stochastic Bin Synthesis",g,ports,Map.of(SpectralGroups.MARKER,GLNodeValue.of(true),"easyknack.kind",GLNodeValue.of("SPECTRUM")));assets.put(spectral.id(),spectral);
+        g=new Graph();var clock=g.add(new SpectrumNode(),"size","2048","synchronous",true,"channel","all","window","hann","overlap",.75);
+        var s=g.add(new GLGraphNode(GLNodeId.random(),spectral.compositeDescriptor().nodeTypeId(),Map.of()));var ifft=g.add(new IFFTNode());g.wire(clock,"analysis",s,"spectrum");g.wire(s,"out",ifft,"spectrum");
+        ports=new ArrayList<>();ports.add(output("out",SignalCategory.AUDIO,ifft,"out"));for(var c:List.of(count,minimum,maximum,seed,variation))ports.add(control(c,s));
+        keep(asset("34 Stochastic Bin Synthesis",g,ports,Map.of()));
+    }
     static final String[] ABLINGER_BANDS={"A","ASharp","B","C","CSharp","D","DSharp","E","F","FSharp","G","GSharp"};
     static void ablinger(){
         var reference=new Control("referenceHz",440,1,20000);
@@ -89,7 +141,7 @@ public class BuildEffectCatalogLibrary {
         ports.add(output("reference-out",SignalCategory.AUDIO,split,"reference-out"));ports.add(control(reference,split));ports.add(control(new Control("seed",0,-1,16777215),noise));
         keep(asset("29 Ablinger - Complementary White Noise",g,ports,Map.of()));
     }
-    static GLNodeGraphDocument document(){var root=new GLNodeGraphAsset("effect-catalog.root",1,GLNodeGraphAssetKind.PROJECT,new GLNodeGraph().snapshot(),GLNodeEditorViewState.empty(),Map.of(DocumentSettings.PRESERVE,GLNodeValue.of(true),DocumentSettings.EXPERIMENTAL,GLNodeValue.of(true),EditorTemplates.KEY,GLNodeValue.of(templates.stream().map(t->t.value().toJavaValue()).toList())),null);return new GLNodeGraphDocument(root,assets,List.of());}
+    static GLNodeGraphDocument document(){var root=new GLNodeGraphAsset("effect-catalog.root",1,GLNodeGraphAssetKind.PROJECT,new GLNodeGraph().snapshot(),GLNodeEditorViewState.empty(),Map.of(DocumentSettings.PRESERVE,GLNodeValue.of(true),DocumentSettings.EXPERIMENTAL,GLNodeValue.of(true),EditorTemplates.KEY,GLNodeValue.of(templates.stream().map(t->t.value().toJavaValue()).toList())),null);return new GLNodeGraphDocument(libraryRoot==null?root:libraryRoot,assets,List.of());}
     static String validate(GLNodeGraphAsset a,GLNodeGraphDocument library){
         var g=new Graph();var source=g.add(new NoiseNode(),"seed",17.);var node=g.add(new GLGraphNode(GLNodeId.random(),a.compositeDescriptor().nodeTypeId(),Map.of()));
         for(var p:a.compositeDescriptor().portMappings())if(p.publicPort().direction()==GLPortDirection.INPUT&&(p.publicPort().valueTypeId().equals(SignalCategory.AUDIO.valueTypeId())||Set.of("audio-in","signal","modulator","MOD").contains(p.publicPort().id())))g.wire(source,"audio-out",node,p.publicPort().id());
@@ -99,6 +151,16 @@ public class BuildEffectCatalogLibrary {
         try(var controller=new WorkspaceController()){controller.openDocument("Catalog check",new GLNodeGraphDocument(root,library.embeddedAssets(),List.of()));String graph=controller.audioGraph();if(!graph.startsWith("GRAPH "))throw new IllegalStateException(graph);return graph;}
     }
     public static void main(String[] args)throws Exception{
+        if(args.length>=3&&args[0].equals("--append-stochastic")){
+            var codec=new KnackDocumentCodec();GLNodeGraphDocument existing;
+            try(var in=Files.newInputStream(Path.of(args[1]))){existing=NodeDocuments.prepare(codec.read(in,codec.currentSchemaVersion()));}
+            if(existing.embeddedAssets().values().stream().anyMatch(a->new NodeState(a.metadata()).text("easyknack.title","").equals("34 Stochastic Bin Synthesis")))throw new IllegalArgumentException("Stochastic group already exists");
+            stochasticBins();var addition=GroupImport.copyMany(ExampleLayout.arrange(document()),top.stream().map(GLNodeGraphAsset::id).toList(),"Stochastic Bins");
+            assets.clear();assets.putAll(existing.embeddedAssets());for(var a:addition.assets())assets.put(a.id(),a);
+            top.clear();top.addAll(addition.selected());libraryRoot=existing.root();
+            finish(Path.of(args[2]),args.length>3?args[3]:null);System.exit(0);
+        }
+        if(args.length>=2&&args[0].equals("--stochastic")){stochasticBins();finish(Path.of(args[1]),args.length>2?args[2]:null);System.exit(0);}
         if(args.length>=2&&args[0].equals("--ablinger")){ablinger();finish(Path.of(args[1]),args.length>2?args[2]:null);System.exit(0);}
 
         if(Path.of(args[0]).toAbsolutePath().normalize().equals(Path.of(args[1]).toAbsolutePath().normalize()))throw new IllegalArgumentException("Source and output must differ");
@@ -121,7 +183,7 @@ public class BuildEffectCatalogLibrary {
         spectral("17 Spectral Gate - hard threshold","result = signal;\nif (signal < threshold) result = 0;",false,new Control("threshold",5,0,1024));
         spectral("18 Spectral Contrast - fixed reference","result = (float) (reference * pow(max(0.0, (double) signal / reference), exponent));",false,new Control("reference",512,.0001,65536),new Control("exponent",2,.01,8));
         spectral("23 Robotization - zero phase","result = signal;",true);
-        blurStandard();whisper();ablinger();
+        blurStandard();whisper();ablinger();stochasticBins();
         finish(Path.of(args[1]),args.length>2?args[2]:null);
         if(!Arrays.equals(sourceHash,java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(Path.of(args[0])))))throw new AssertionError("Source document changed");
         System.exit(0);
@@ -131,7 +193,7 @@ public class BuildEffectCatalogLibrary {
         var library=NodeDocuments.prepare(document());var programs=new LinkedHashMap<String,String>();final var checkingLibrary=library;
         SwingUtilities.invokeAndWait(()->{for(var a:top){var title=new NodeState(a.metadata()).text("easyknack.title",a.id());programs.put(title,validate(a,checkingLibrary));System.out.println("Compiled: "+title);}});
         Files.createDirectories(output.toAbsolutePath().getParent());
-        library=ExampleLayout.arrange(library);try(var out=Files.newOutputStream(output,StandardOpenOption.CREATE_NEW)){codec.write(DocumentSettings.forSave(library),out);}
+        if(libraryRoot==null)library=ExampleLayout.arrange(library);try(var out=Files.newOutputStream(output,StandardOpenOption.CREATE_NEW)){codec.write(DocumentSettings.forSave(library),out);}
         try(var in=Files.newInputStream(output)){var restored=NodeDocuments.prepare(codec.read(in,codec.currentSchemaVersion()));if(restored.embeddedAssets().size()!=library.embeddedAssets().size())throw new AssertionError("Lost groups");}
         if(hostPath!=null){try(var host=new com.vin.easyknack.audio.AudioHostClient()){host.start(Path.of(hostPath),true);for(var e:programs.entrySet()){if(!host.command(e.getValue()).equals("OK"))throw new AssertionError(e.getKey());System.out.println("Host accepted: "+e.getKey());}}}
         Files.writeString(output.resolveSibling("groups.txt"),String.join("\n",programs.keySet())+"\n");

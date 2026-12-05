@@ -4,7 +4,7 @@
 
 Compile it with the current application/dependency classpath, then run `com.vin.easyknack.ui.BuildEffectCatalogLibrary <source.knack> <output.knack> [audio-host.exe]`. Source and output must differ; an existing output is never overwritten. The source hash is checked before/after generation. Generated documents belong in `target/effect-catalog-library/` or a user-selected destination, not Git.
 
-The full library contains 26 main examples and their embedded dependencies/editor templates. Copying allocates new group/node identities, preserves the authored source and excludes the source root graph, recorded measurements and audio-file sources. Unused groups are explicitly retained so opening/saving the library does not discard its contents. All groups receive normal application layout and a codec round-trip check. Each main example is connected to a seeded noise source and output for Java graph compilation; optionally the real test-mode host accepts each encoded graph. This is structural/protocol validation, not a listening test or proof of acoustic equivalence to every cited paper.
+The full library contains 27 main examples and their embedded dependencies/editor templates. Copying allocates new group/node identities, preserves the authored source and excludes the source root graph, recorded measurements and audio-file sources. Unused groups are explicitly retained so opening/saving the library does not discard its contents. All groups receive normal application layout and a codec round-trip check. Each main example is connected to a seeded noise source and output for Java graph compilation; optionally the real test-mode host accepts each encoded graph. This is structural/protocol validation, not a listening test or proof of acoustic equivalence to every cited paper.
 
 ## Variants that must remain distinct
 
@@ -18,10 +18,18 @@ The full library contains 26 main examples and their embedded dependencies/edito
 
 ## Scope
 
-Existing native effects/generators are not wrapped merely to duplicate their menus. Missing PCM bit operations, a live Buffer Capture, full phase-continuous Spectral Freeze, exact-K random selection/permutation and autonomous stochastic Spectrum generation are not represented by placeholder groups. Blue/Violet are available as native Noise colors. Impulse Noise provides Independent and Velvet modes as one native generator. The library is a usable partial realization of the catalog, not a claim that all 35 entries are already implemented.
+Existing native effects/generators are not wrapped merely to duplicate their menus. Missing PCM bit operations, a live Buffer Capture, full phase-continuous Spectral Freeze, fully random exact-K selection/permutation of existing bins are not represented by placeholder groups. Blue/Violet are available as native Noise colors. Impulse Noise provides Independent and Velvet modes as one native generator. The library is a usable partial realization of the catalog, not a claim that all 35 entries are already implemented.
 
 ## Ablinger complementary noise (29)
 
 `BuildEffectCatalogLibrary --ablinger <new-output.knack> [audio-host.exe]` builds only the two reusable Ablinger groups and their dependencies, without reading an authored test setup. The splitter accepts audio and produces twelve pitch-class outputs plus a full-band IFFT reference. The generator feeds the splitter from one seeded white source. Each bin is assigned to exactly one nearest equal-tempered semitone class relative to referenceHz (default A=440 Hz); DC belongs to A. All masks preserve phase. The default 16384-sample synchronous Hann FFT uses 75% overlap. Band boundaries are quantized to FFT bins; increase the inner FFT size for narrower low-frequency bands. No per-band level normalization is applied.
 
 `scripts/TestAblingerCatalog.java` compiles the saved library into native regression graphs: each band must be audible and finite, and the sum of all twelve bands must match the aligned reference within 1e-5 peak error. Compile it alongside the authoring helper using the application/test dependency classpath. Run `TestAblingerCatalog <library.knack> <generated-test.cpp>`, then compile that C++ file with the same includes/Loris source as other native graph regressions. This is a reconstruction test, not a reconstruction of the physical twelve-speaker installation.
+
+## Stochastic bin synthesis (34)
+
+`BuildEffectCatalogLibrary --stochastic <new-output.knack> [audio-host.exe]` builds the autonomous group from a silent FFT clock, Spectral Group with exact-K affine bin selection and IFFT. `--append-stochastic <existing-library.knack> <new-output.knack> [audio-host.exe]` copies its dependencies to fresh IDs and preserves the existing library root, assets, templates and layouts. Existing output files are never overwritten. The full catalog build also includes this group.
+
+Selection is a randomly shifted coprime affine permutation (non-coprime candidate stride falls back to 1); per-bin marginals are uniform, but subsets are correlated rather than uniformly sampled from all K-subsets. DC/Nyquist are excluded. Frame phases are independent uniform; amplitudes optionally vary. Default FFT 2048/Hann/75%; no inter-frame persistence. See the bilingual user reference for level and time/frequency limitations.
+
+Compile `scripts/TestStochasticCatalog.java` alongside the authoring helper. Run it with the saved library and an output C++ path, then compile that source like `TestAblingerCatalog`: the real native graph checks K=0/1/7/32/saturated, frequency limits, phases changing per frame, deterministic seeded audio and nonzero output without audio input.

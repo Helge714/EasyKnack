@@ -28,3 +28,5 @@ Zwölf kurze Kapitel erklären die Bedienung und die wichtigsten Verarbeitungsko
 <a id="grundlagen"></a>
 
 - [Komplementäres Ablinger-Rauschen](ablinger-noise.md)
+
+- [Stochastische Binsynthese](stochastic-bin-synthesis.md)
