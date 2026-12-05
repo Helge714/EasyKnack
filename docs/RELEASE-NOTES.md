@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add sampling jitter and seeded 16-bit PCM bit flipping groups to the effect catalog library.
+
 - Add group 34, autonomous stochastic bin synthesis, to the effect catalog library, with exact-K affine bin selection, fresh frame phases and optional amplitude variation. The append helper preserves existing library groups and layouts.
 
 - Extend Sine Cloud with an optional live additive mode: continuous even/uniform/log-uniform frequencies, random amplitudes, phase-continuous drift and Hann-windowed random lifetimes. Live has a separate 16384-voice cap, expected-energy scaling and undetermined period telemetry; the existing ten-million-tone table mode remains the default. Old table contracts remain readable; rebuild the host and source plugins/Bakes for the new controls.

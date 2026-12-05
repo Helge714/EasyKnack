@@ -111,6 +111,59 @@ public class BuildEffectCatalogLibrary {
         ports=new ArrayList<>();ports.add(output("out",SignalCategory.AUDIO,ifft,"out"));for(var c:List.of(count,minimum,maximum,seed,variation))ports.add(control(c,s));
         keep(asset("34 Stochastic Bin Synthesis",g,ports,Map.of()));
     }
+    static void digitalArtifacts(){
+        var depth=new Control("depthSamples",.5,0,2);
+        var seed=new Control("seed",0,0,16777215);
+        var rate=new Control("periodicHz",0,0,2000);
+        var jitterGraph=new Graph();
+        var formulaPorts=new ArrayList<GLCompositePortMapping>();
+        formulaPorts.add(FormulaGroups.normalize(output("result",SignalCategory.AUDIO,null,"")));
+        formulaPorts.add(FormulaGroups.normalize(input("history",SignalCategory.HISTORY,null,"")));
+        for(var c:List.of(depth,seed,rate))formulaPorts.add(FormulaGroups.normalize(control(c,null)));
+        var jitter=asset("Internal - Jitter from buffer",new Graph(),formulaPorts,Map.of(
+            FormulaGroups.MARKER,GLNodeValue.of(true),FormulaGroups.MARKER+".version",GLNodeValue.of(3),FormulaGroups.RATE,GLNodeValue.of("audio")));
+        jitter=FormulaGroups.accept(jitter,"""
+            double depth = clamp((double) depthSamples, 0.0, 2.0);
+            double offset = depth * rand(-1, 1, floor(seed));
+            if (periodicHz > 0) {
+                offset = depth * sin(tau * (double) samplePosition * periodicHz / sampleRate);
+            }
+            result = history.read((double) history.end - 4.0 + offset, Zero, Linear);
+            """);
+        assets.put(jitter.id(),jitter);
+        var buffer=jitterGraph.add(new HistoryBufferNode(),"seconds",.02);
+        var reader=jitterGraph.add(new GLGraphNode(GLNodeId.random(),jitter.compositeDescriptor().nodeTypeId(),Map.of()));
+        jitterGraph.wire(buffer,"history",reader,"history");
+        var ports=new ArrayList<GLCompositePortMapping>();
+        ports.add(input("audio-in",SignalCategory.AUDIO,buffer,"audio-in"));
+        ports.add(output("out",SignalCategory.AUDIO,reader,"result"));
+        for(var c:List.of(depth,seed,rate))ports.add(control(c,reader));
+        keep(asset("07A Sampling Jitter",jitterGraph,ports,Map.of()));
+
+        keep(formula("08 PCM Bit Flipping", """
+            int pcm = (int) clamp(round((double) signal * 32768.0), -32768.0, 32767.0);
+            if (rand(0, 1, floor(seed)) < probability) {
+                int word = pcm;
+                if (word < 0) word += 65536;
+                int selected = (int) clamp(floor(bit), 0.0, 15.0);
+                int pattern = (int) clamp(floor(mask), 0.0, 65535.0);
+                if (pattern == 0) pattern = (int) pow(2.0, selected);
+                int place = 1;
+                // XOR on 16 integer bits using division and parity.
+                for (int i = 0; i < 16; i++) {
+                    if ((pattern / place) % 2 == 1) {
+                        if ((word / place) % 2 == 0) word += place;
+                        else word -= place;
+                    }
+                    place *= 2;
+                }
+                pcm = word;
+                if (pcm >= 32768) pcm -= 65536;
+            }
+            result = pcm / 32768.0;
+            """,new Control("bit",7,0,15),new Control("mask",0,0,65535),
+            new Control("probability",.01,0,1),seed));
+    }
     static final String[] ABLINGER_BANDS={"A","ASharp","B","C","CSharp","D","DSharp","E","F","FSharp","G","GSharp"};
     static void ablinger(){
         var reference=new Control("referenceHz",440,1,20000);
@@ -151,11 +204,14 @@ public class BuildEffectCatalogLibrary {
         try(var controller=new WorkspaceController()){controller.openDocument("Catalog check",new GLNodeGraphDocument(root,library.embeddedAssets(),List.of()));String graph=controller.audioGraph();if(!graph.startsWith("GRAPH "))throw new IllegalStateException(graph);return graph;}
     }
     public static void main(String[] args)throws Exception{
-        if(args.length>=3&&args[0].equals("--append-stochastic")){
+        if(args.length>=3&&(args[0].equals("--append-stochastic")||args[0].equals("--append-digital-artifacts"))){
             var codec=new KnackDocumentCodec();GLNodeGraphDocument existing;
             try(var in=Files.newInputStream(Path.of(args[1]))){existing=NodeDocuments.prepare(codec.read(in,codec.currentSchemaVersion()));}
-            if(existing.embeddedAssets().values().stream().anyMatch(a->new NodeState(a.metadata()).text("easyknack.title","").equals("34 Stochastic Bin Synthesis")))throw new IllegalArgumentException("Stochastic group already exists");
-            stochasticBins();var addition=GroupImport.copyMany(ExampleLayout.arrange(document()),top.stream().map(GLNodeGraphAsset::id).toList(),"Stochastic Bins");
+            if(args[0].equals("--append-stochastic"))stochasticBins();else digitalArtifacts();
+            var titles=top.stream().map(a->new NodeState(a.metadata()).text("easyknack.title","")).toList();
+            if(existing.embeddedAssets().values().stream().anyMatch(a->titles.contains(new NodeState(a.metadata()).text("easyknack.title",""))))
+                throw new IllegalArgumentException("An added group already exists");
+            var addition=GroupImport.copyMany(ExampleLayout.arrange(document()),top.stream().map(GLNodeGraphAsset::id).toList(),"Effect Catalog");
             assets.clear();assets.putAll(existing.embeddedAssets());for(var a:addition.assets())assets.put(a.id(),a);
             top.clear();top.addAll(addition.selected());libraryRoot=existing.root();
             finish(Path.of(args[2]),args.length>3?args[3]:null);System.exit(0);
@@ -183,7 +239,7 @@ public class BuildEffectCatalogLibrary {
         spectral("17 Spectral Gate - hard threshold","result = signal;\nif (signal < threshold) result = 0;",false,new Control("threshold",5,0,1024));
         spectral("18 Spectral Contrast - fixed reference","result = (float) (reference * pow(max(0.0, (double) signal / reference), exponent));",false,new Control("reference",512,.0001,65536),new Control("exponent",2,.01,8));
         spectral("23 Robotization - zero phase","result = signal;",true);
-        blurStandard();whisper();ablinger();stochasticBins();
+        blurStandard();whisper();ablinger();stochasticBins();digitalArtifacts();
         finish(Path.of(args[1]),args.length>2?args[2]:null);
         if(!Arrays.equals(sourceHash,java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(Path.of(args[0])))))throw new AssertionError("Source document changed");
         System.exit(0);
