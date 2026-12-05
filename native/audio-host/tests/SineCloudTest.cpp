@@ -12,7 +12,46 @@ void operator delete(void* p)noexcept{assert(!rendering);std::free(p);}
 void operator delete[](void* p)noexcept{::operator delete(p);}
 void operator delete(void* p,std::size_t)noexcept{::operator delete(p);}
 void operator delete[](void* p,std::size_t)noexcept{::operator delete(p);}
+static void liveCloud(){
+    LiveSineCloud a,b;a.prepare(48000);b.prepare(48000);
+    LiveSineCloud::Settings p;p.count=1;p.minimum=p.maximum=440.123;p.randomPhases=false;
+    rendering=true;a.update(p);
+    for(int i=0;i<12000;i++)assert(std::abs(a.sample()-std::sin(LiveSineCloud::tau*440.123*i/48000))<2e-6);
+    rendering=false;
+    p.count=8192;p.minimum=100;p.maximum=10000;p.randomPhases=true;p.seed=42;p.amplitudeVariation=.8;
+    for(int distribution:{1,2}){
+        p.distribution=distribution;a.update(p);b.update(p);double mean=0;
+        for(unsigned j=0;j<p.count;j++){
+            auto& v=a.voices[j];assert(v.frequency>=100&&v.frequency<=10000&&v.amplitude>=.2&&v.amplitude<=1);
+            mean+=distribution==1?v.frequency:std::log(v.frequency);
+        }
+        mean/=p.count;assert(std::abs(mean-(distribution==1?5050:std::log(1000)))<(distribution==1?150:.08));
+        for(int i=0;i<100;i++)assert(a.sample()==b.sample());
+    }
+    p.count=7;p.drift=300;p.driftTime=.01;p.lifetime=.02;a.update(p);b.update(p);
+    for(int block=0;block<21;block++){
+        rendering=true;a.update(p);b.update(p);
+        for(int i=0;i<123;i++){auto x=a.sample();assert(x==b.sample()&&std::isfinite(x));}
+        rendering=false;
+    }
+    for(unsigned j=0;j<p.count;j++)assert(std::abs(std::hypot(a.voices[j].x,a.voices[j].y)-1)<1e-10);
+    p.count=1;p.lifetime=.01;p.drift=0;p.randomPhases=false;a.update(p);
+    for(int i=0;i<2000;i++){
+        bool birth=a.voices[0].age>=a.voices[0].length;
+        float x=a.sample();if(birth)assert(std::abs(x)<1e-7);
+    }
+    p.count=10000000;a.update(p);assert(a.current.count==LiveSineCloud::maximumCount);
+    // New contract also runs in Live mode, publishes honest telemetry and retains state.
+    SineCloudNode node;node.liveMode=true;node.settings.count=2;node.prepare(48000,256);
+    float out[256]{},counts[256]{},period[256]{},silence[256]{};float* outputs[]={out,counts,period};
+    ProcessContext c{nullptr,0,out,256,48000,silence,256};c.outputs=outputs;c.outputCount=3;
+    rendering=true;node.process(c);rendering=false;
+    assert(counts[255]==2&&period[255]==0);
+    SineCloudNode replacement;replacement.liveMode=true;replacement.settings=node.settings;replacement.prepare(48000,256);
+    auto* engine=node.live.get();rendering=true;replacement.adoptState(node);rendering=false;assert(replacement.live.get()==engine);
+}
 int main(){
+    liveCloud();
     // Mixed-radix output must match direct additive synthesis, not a rounded-bin approximation.
     constexpr double tau=6.283185307179586476925286766559;
     for(std::size_t n:{2,6,10,15,30,125}){
@@ -84,9 +123,9 @@ int main(){
     }
     bool rejected=false;try{SineCloudTable::plan({1,0,20,20000,false,true,.00001},48000);}catch(const std::length_error&){rejected=true;}assert(rejected);
     SineCloudNode node;std::istringstream encoded(SINE_CLOUD_PAYLOAD);node.configure(encoded);
-    assert(node.sources.size()==4&&node.settings.binSpacing==.01);
+    assert(node.sources.size()==6&&node.settings.binSpacing==.01);
     node.settings={7,42,0,800,false,true,1};node.prepare(65536,256);
-    for(const char* payload:{"!2303724719fab0c8 -1 7 -1 20 -1 20000 -1 42","!19022bc74d228d07 -1 7 -1 20 -1 20000 -1 42 1","!46e3c55a54e309e8 -1 7 -1 20 -1 24000 -1 42 1 0"}){
+    for(const char* payload:{"!2303724719fab0c8 -1 7 -1 20 -1 20000 -1 42","!19022bc74d228d07 -1 7 -1 20 -1 20000 -1 42 1","!46e3c55a54e309e8 -1 7 -1 20 -1 24000 -1 42 1 0","!1df0442db6734a69 -1 7 -1 20 -1 24000 -1 42 1 0.01"}){
         SineCloudNode legacy;std::istringstream old(payload);legacy.configure(old);assert(legacy.sources.size()==4&&legacy.settings.binSpacing==.01);
     }
     float output[256]{},count[256]{},period[256]{},silence[256]{};float* outputs[]={output,count,period};

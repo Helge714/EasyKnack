@@ -2,7 +2,7 @@
 
 ## Overview
 
-Generates a research stimulus of up to ten million equal-amplitude, uniformly distributed sinusoids with optional random initial phases.
+Generates a periodic table stimulus with up to ten million sinusoids or a stochastic live sine cloud with up to 16,384 voices.
 
 ## Inputs
 
@@ -13,17 +13,35 @@ Generates a research stimulus of up to ten million equal-amplitude, uniformly di
 | Max Frequency | [Value](../../user/en/data-types.md#value) | 0.00001 Hz–half the DSP sample rate | 0.00001 Hz–half the sample rate | 20,000 Hz | [Hz, kHz](../../user/en/units.md#frequency) | [Control](../../user/en/rates.md#control) | Always |
 | Seed | [Value](../../user/en/data-types.md#value) | 0–16,777,215 | 0–16,777,215, rounded | 0 | — | [Control](../../user/en/rates.md#control) | Always |
 | Randomize phases | [Editor](../../user/en/reference-tables.md) | Off, On | — | On | — | — | Always |
-| Max Bin Spacing | [Editor](../../user/en/reference-tables.md) | 0.001–1,000 Hz | — | 0.01 Hz | [Hz, kHz](../../user/en/units.md#frequency) | — | Always |
+| Max Bin Spacing | [Editor](../../user/en/reference-tables.md) | 0.001–1,000 Hz | — | 0.01 Hz | [Hz, kHz](../../user/en/units.md#frequency) | — | Table |
+| Synthesis | [Editor](../../user/en/reference-tables.md) | Table / Live | — | Table | — | — | Always |
+| Frequency distribution | [Editor](../../user/en/reference-tables.md) | Even / Uniform / Log uniform | — | Uniform | — | — | Inspector, Live |
+| Amplitude variation | [Editor](../../user/en/reference-tables.md) | 0–1 | — | 0 | — | — | Inspector, Live |
+| Drift | [Value](../../user/en/data-types.md#value) | 0–2400 | 0–2400, clamped | 0 | cents | [Control](../../user/en/rates.md#control) | Live |
+| Drift time | [Editor](../../user/en/reference-tables.md) | 0.01–60 | — | 1 | seconds | — | Inspector, Live |
+| Lifetime | [Value](../../user/en/data-types.md#value) | 0–60 | 0–60, clamped | 0 | seconds | [Control](../../user/en/rates.md#control) | Live |
 
 ## Outputs
 
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Range](../../user/en/reference-tables.md#range) | [Rate](../../user/en/rates.md) | [Channel](../../user/en/data-types.md#channels) |
 | --- | --- | --- | --- | --- |
-| Audio Out | [Audio](../../user/en/data-types.md#audio) | ±1 | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
-| Actual count | [Value](../../user/en/data-types.md#value) | 0–10,000,000 | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
-| Period | [Value](../../user/en/data-types.md#value) | 0 or N / (sample rate × bin GCD) | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
+| Audio Out | [Audio](../../user/en/data-types.md#audio) | Table: ±1; Live: not peak-normalized | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Actual count | [Value](../../user/en/data-types.md#value) | Table: 0–10,000,000; Live: 1–16,384 | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
+| Period | [Value](../../user/en/data-types.md#value) | Table: 0 or N / (sample rate × bin GCD); Live: 0 (undetermined) | [Control](../../user/en/rates.md#control) | [Auto](../../user/en/data-types.md#channels) |
 
 ## Behavior
+
+### Live: stochastic additive synthesis
+
+Synthesis = Live adds double-precision oscillators with continuous frequencies independent of FFT bins. Count is capped at 16,384 and reported by Actual count. CPU cost grows with Count; start experiments with 20–200 voices. Even uses uniform interior subdivisions, Uniform draws uniformly in Hz and Log uniform on the logarithmic frequency axis. Bounds are sorted. Max Bin Spacing only applies to Table. The existing Table mode remains the default with its previous behavior.
+
+Amplitude variation v draws each amplitude from [1−v, 1]. The sum is divided by sqrt(Count × (1−v+v²/3)). This keeps expected sustained-voice power comparable for independent phases; peaks can exceed ±1. It is not peak or perceptual loudness normalization. Randomize phases draws a phase at birth/rebirth; disabled voices start with sine phase zero. Seed reproduces all random parameters.
+
+Drift draws a target offset within ±Drift cents every Drift time seconds per voice, using half-cosine interpolation. Rotation updates every 16 samples while phase stays continuous. Frequencies remain inside the bounds. Drift zero holds them constant.
+
+Lifetime zero sustains voices. Otherwise each voice draws a duration between half and all of Lifetime with a Hann envelope from zero to one and back to zero. Initial ages are randomized. At the end it redraws frequency, amplitude, phase and duration; the envelope avoids hard cuts. Average power is lower than for sustained voices. Live parameter changes restart the sequence; only internal drift preserves phase. Period reports zero (undetermined) in Live even for static settings. There is no precomputed common loop. Voice storage is allocated during preparation, never in the audio path.
+
+### Table: periodic research stimulus
 
 Max Bin Spacing sets the frequency grid independently of Count and the frequency interval. The generator chooses the smallest supported table with N ≥ sample rate / spacing, at least 65,536 and at most 67,108,864 samples. Supported lengths have only factors 2, 3 and 5; they need not be powers of two. This selection grid has spacing sample rate / N and never exceeds the requested maximum. At 48 kHz, 0.01 Hz uses exactly 4,800,000 samples (100 seconds, 19.2 MB of mono float audio); 0.001 Hz uses 48,000,000 samples. A narrower frequency interval does not enlarge the selection grid. After selecting the occupied bins, the generator divides N and all bin indices by their common divisor before synthesis. This removes exact sample repetitions without changing any selected frequency, initial phase or waveform; the stored table can therefore be much shorter than the selection-grid duration. For Count = 2 in 0–24,000 Hz at 48 kHz, the tones are 8,000 and 16,000 Hz and need only six samples (0.125 ms). Some combinations remain irreducible and still need the full table.
 

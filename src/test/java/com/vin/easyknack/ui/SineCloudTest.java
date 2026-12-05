@@ -45,8 +45,9 @@ class SineCloudTest {
     }
     @Test void registeredNodeEncodesControlInputsAndPersists()throws Exception{
         var node=new SineCloudNode();assertTrue(NodeRegistry.find(node.registration().id()).isPresent());
-        assertEquals(4,node.processor().inputs().size());
+        assertEquals(6,node.processor().inputs().size());
         assertFalse(node.supportsSampleFeedback());
+        assertEquals(GLNodeValue.of("table"),node.defaults().get("mode"));
         var values=new java.util.HashMap<>(node.defaults());values.put("count",GLNodeValue.of(10000000));values.put("bin-spacing",GLNodeValue.of(.01));
         assertEquals(GLNodeValue.of(true),values.get("randomize"));values.put("randomize",GLNodeValue.of(false));
         double nyquist=com.vin.easyknack.audio.AudioProcessing.SAMPLE_RATE*.5;
