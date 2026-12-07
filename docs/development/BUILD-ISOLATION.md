@@ -12,6 +12,13 @@ packaging. Maven Update Project reads the IDE profile automatically; manual
 the IDE profile for its resource-copy step only. Generated node sources remain
 under `target/generated-sources/annotations`, which Eclipse compiles itself.
 
+The shared **EasyKnack Build Nodes** launch uses `.local/maven-eclipse` so it
+can run alongside a terminal build using `target`. Both build launches disable
+`eclipse-output` explicitly. **EasyKnack Build Nodes and Audio** still publishes
+the development audio host under `target/native`. For another independent Java
+build from the terminal, use
+`mvn "-P!eclipse-output" "-Deasyknack.buildDirectory=.local/maven-check" verify`.
+
 This separates Java compiler output and incremental compiler status. It does
 not make simultaneous Maven builds in one checkout safe, nor permit Maven
 `clean` while Eclipse is building: clean removes the whole target directory.
