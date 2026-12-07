@@ -14,7 +14,7 @@ final class GroupUnits {
         return target(registry,descriptor,port,new HashSet<>());
     }
     /** A null source means the producer has no established numeric unit. */
-    static UnitFormat outputSource(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
+    private static UnitFormat outputSource(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
         return outputSource(registry,descriptor,port,new HashSet<>());
     }
     private static UnitFormat outputSource(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port,Set<String> path){

@@ -190,7 +190,7 @@ Audio format settings: `audio/AudioProcessing.Format` publishes the selected clo
 
 Ungroup unit cleanup: `ui/UngroupUnits` resolves the selected instance and folds only generated identity adapters with equivalent target defaults/control behavior before Core expansion. `UngroupTest` covers fanout, real conversions, authored converters and Undo.
 
-Group output units: `ui/GroupUnits` resolves the producer unit across nested outputs and through Value Average. `ui/GroupCompiler` checks stored output metadata before creating an adapter. `GroupUnitsTest` covers reopening old dB and octave measurements and retaining explicit converters.
+Group output units: `ui/GroupUnits` infers the label from the producer across nested outputs and through Value Average. `ui/GroupCompiler` passes outputs through without conversion. `GroupUnitsTest` covers reopening old dB and octave measurements and retaining explicit converters.
 
 External source additions in Eclipse: refresh the project (F5) before testing an IDE launch. Verify new helper classes exist under `target/classes`; ECJ error stubs containing `Unresolved compilation problems` are not runnable build artifacts. CLI Maven output remains isolated under `target/maven-classes`.
 

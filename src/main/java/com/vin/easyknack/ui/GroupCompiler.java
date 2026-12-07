@@ -44,34 +44,6 @@ final class GroupCompiler {
                     properties.add(new GLCompositePropertyDescriptor(unit,"text",GLCompositeValueKind.TEXT,GLNodeValue.of("factor")));
                     bindings.add(new Adapter(p,UnitFormat.FACTOR,key,unit,new NodeState(p.presentation().editorOptions()).number("default",0)));ports.add(p.withEndpoints(List.of()));continue;
                 }
-                if(p.publicPort().direction()==GLPortDirection.OUTPUT && p.isBound() && GroupUnits.numeric(p)) {
-                    var stored=original.findAsset(asset.id()).orElseThrow().compositeDescriptor().portMappings().stream()
-                        .filter(mapping->mapping.publicPort().id().equals(p.publicPort().id())).findFirst().orElse(p);
-                    var base=GroupUnits.base(original,d,stored);
-                    var sourceUnit=GroupUnits.outputSource(original,d,stored);
-                    if(sourceUnit!=null && sourceUnit!=base && !(sourceUnit==UnitFormat.NONE&&base==UnitFormat.FACTOR)
-                            && !(sourceUnit==UnitFormat.FACTOR&&base==UnitFormat.NONE))
-                        throw invalidOutputUnit(asset,p,base,sourceUnit);
-                    var instances=java.util.stream.Stream.concat(java.util.stream.Stream.of(root),dependencies.stream()).flatMap(a->a.graph().nodes().stream()).filter(n->n.typeId().equals(d.nodeTypeId()));
-                    if(sourceUnit==null){
-                        if(GroupUnits.initial(p,base)!=base || instances.anyMatch(n->GroupUnits.selected(n,p,base)!=base))
-                            throw invalidOutputUnit(asset,p,base,null);
-                        ports.add(p);continue;
-                    }
-                    boolean convert=GroupUnits.initial(p,base)!=sourceUnit || instances.anyMatch(n->GroupUnits.selected(n,p,base)!=sourceUnit);
-                    if(!convert){ports.add(p);continue;}
-                    String ukey=GroupUnits.unitKey(p.publicPort().id());
-                    var id=new GLNodeId(UUID.nameUUIDFromBytes((asset.id()+"/output-unit/"+p.publicPort().id()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-                    var def=new UnitConverterNode();var values=new HashMap<>(def.defaults());
-                    values.put("from",GLNodeValue.of(sourceUnit.id()));values.put("to",GLNodeValue.of(base.id()));
-                    nodes.add(new GLGraphNode(id,def.registration().id(),values));
-                    wires.add(new GLGraphConnection(new GLNodeConnectionId(UUID.nameUUIDFromBytes((id+"/wire").getBytes(java.nio.charset.StandardCharsets.UTF_8))),p.internalEndpoint(),new GLNodeEndpoint(id,"value")));
-                    ports.add(p.withEndpoints(List.of(new GLNodeEndpoint(id,"out"))));
-                    properties.removeIf(property->property.id().equals(ukey));
-                    properties.add(new GLCompositePropertyDescriptor(ukey,"text",GLCompositeValueKind.TEXT,GLNodeValue.of(base.id())));
-                    mappings.add(new GLCompositePropertyMapping(ukey,id,"to"));
-                    bindings.add(new Adapter(p,base,"",ukey,0));continue;
-                }
                 // Unbound inputs still own their editor values (including pending Formula ports).
                 // Declare them without creating DSP adapters until an internal target exists.
                 if(p.publicPort().direction()==GLPortDirection.INPUT && !p.isBound() && Set.of(SignalCategory.AUDIO.valueTypeId(),SignalCategory.VALUE.valueTypeId()).contains(p.publicPort().valueTypeId())
@@ -149,13 +121,6 @@ final class GroupCompiler {
         for(var asset:expanded.values())registry.registerAsset(rewriteNested?rewrite(asset,adapters,declared):asset);
         return new Prepared(rewrite(GroupChoices.normalizeSelections(root,original),adapters,declared),registry);
     }
-    private static IllegalArgumentException invalidOutputUnit(GLNodeGraphAsset asset,GLCompositePortMapping port,UnitFormat base,UnitFormat source){
-        var title=new NodeState(asset.metadata()).text("easyknack.title",asset.id());
-        var message=source==null
-            ? com.vin.easyknack.i18n.AppText.format("group.output.unit.unknown",title,port.publicPort().id())
-            : com.vin.easyknack.i18n.AppText.format("group.output.unit.conflict",title,port.publicPort().id(),base,source);
-        return new IllegalArgumentException(message);
-    }
     private static GLNodeGraphAsset rewrite(GLNodeGraphAsset asset,Map<String,List<Adapter>> adapters,Map<String,Set<String>> declared){
         var graph=asset.graph();var nodes=graph.nodes().stream().map(raw->{
             var node=raw.withoutProperty(GroupBakes.PROPERTY);
@@ -163,8 +128,6 @@ final class GroupCompiler {
             var values=new HashMap<>(node.properties());
             for(var binding:bindings){
                 var selected=GroupUnits.selected(node,binding.port,binding.base);
-                if(binding.port.publicPort().direction()==GLPortDirection.OUTPUT){values.put(binding.unitKey,GLNodeValue.of(selected.id()));continue;}
-
                 double fallback=binding.fallback;
                 double value=new NodeState(node.properties()).number(binding.valueKey,MultipleGroups.countPort(binding.port)?new NodeState(node.properties()).number(MultipleGroups.COUNT_PROPERTY,fallback):fallback);
                 if(GroupInputSettings.checkbox(binding.port))value=value==0?0:1;

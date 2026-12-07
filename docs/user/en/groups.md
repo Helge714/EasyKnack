@@ -18,7 +18,7 @@ Select nodes and create a group. Open it to edit; Input and Output connect its i
 
 Dragging a connection onto a boundary node creates a port quickly. Then check type, rate, editor and routing. Allowed units must include the default unit. A connected input takes priority over its manual value.
 
-When units conflict, the audio diagnostic names the group and output. Select its unit again in Group Settings. If the source has no unit and you want to convert its numeric value, place a **Unit Converter** before the output.
+A group output passes the incoming number through unchanged. Its unit defaults to the connected source unit when known. Set the label in Group Settings, and place a **Unit Converter** before the output if you want to change the number.
 
 ## Copy Editor
 

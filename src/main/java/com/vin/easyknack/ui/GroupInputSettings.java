@@ -201,9 +201,7 @@ final class GroupInputSettings extends GLContainer {
         var base=GroupUnits.base(groups,descriptor,port);
         var allowed=new ArrayList<>(GroupUnits.allowed(port,base));
         if(port.publicPort().direction()==GLPortDirection.OUTPUT){
-            var source=GroupUnits.outputSource(groups,descriptor,port);
-            if(source!=null && !source.compatible(selected))return;
-            base=source==null?selected:source;
+            base=selected;
             allowed.removeIf(unit->!unit.compatible(selected));
         }else if(!base.compatible(selected)){
             if(selectedKind(port)==Kind.COPY)return;
