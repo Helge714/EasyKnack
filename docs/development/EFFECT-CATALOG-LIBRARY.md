@@ -44,6 +44,8 @@ Use `--append-digital-artifacts <existing-library.knack> <new-output.knack> [aud
 
 ## Spectral scrambling (20)
 
-Use `--append-scramble <existing-library.knack> <new-output.knack> [audio-host.exe]` to add the group. The group uses a synchronous 2048-point Hann FFT at 75% overlap. Between minimumHz and maximumHz inclusive it reads a permutation of the complex coefficients via Bin Reader. DC, Nyquist and bins outside that interval retain their coefficients, subject to the normal numeric precision of the bin graph.
+Use `--append-scramble <existing-library.knack> <new-output.knack> [audio-host.exe]` to add or replace group 20 in a copy of the library. Existing uses of the old group in the library prevent replacement. The group uses a synchronous 2048-point Hann FFT at 75% overlap.
 
-Seed chooses a fixed coprime stride and an offset. VaryByFrame below 0.5 keeps the permutation fixed. At 0.5 or above the offset is redrawn per frame, while the stride stays fixed. This is a seeded affine permutation, not a uniform draw over all permutations. Coefficients carry their source phases. They are not phase-compensated for the destination frequencies, so the spectrum after IFFT and reanalysis can differ from the permuted frame.
+The local source selection follows [SuperCollider PV_BinScramble](https://doc.sccode.org/Classes/PV_BinScramble.html): width is a fraction of the number of interior positive bins, and wipe specifies the proportion of destination bins that draw a local source. Source bins can be reused or omitted. Complex coefficients retain the source phase. A width of 0.01 limits the displacement to 10 bins with the default FFT. DC, Nyquist and bins outside the minimumHz/maximumHz band remain unchanged.
+
+EasyKnack ranks affected destinations with a seeded affine ordering. Seed changes the mapping, and varyByFrame selects a fixed mapping or fresh local draws per frame. SuperCollider uses a trigger and a different destination ordering.

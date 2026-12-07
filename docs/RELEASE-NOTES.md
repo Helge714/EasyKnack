@@ -2,7 +2,7 @@
 
 ## Unreleased - 0.5.0
 
-- Add spectral scrambling with a seeded one-to-one bin permutation and optional frame-by-frame variation.
+- Add spectral scrambling with seeded local source selection, width and wipe controls, and optional frame-by-frame variation.
 
 - Add sampling jitter and seeded 16-bit PCM bit flipping groups to the effect catalog library.
 

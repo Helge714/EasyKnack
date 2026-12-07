@@ -64,14 +64,17 @@ public class BuildEffectCatalogLibrary {
     static void scramble(){
         var minimum=new Control("minimumHz",0,0,24000);
         var maximum=new Control("maximumHz",24000,0,24000);
-        var seed=new Control("seed",0,0,16777214);
+        var seed=new Control("seed",0,0,16777213);
         var vary=new Control("varyByFrame",0,0,1);
-        var selector=formula("Internal - Scramble permutation", """
+        var width=new Control("width",.2,0,1);
+        var wipe=new Control("wipe",1,0,1);
+        var selector=formula("Internal - Local scramble selection", """
             result = binIndex;
             if (binIndex > 0 && binPosition > 0 && binPosition < 1) {
-                double width = sampleRate * (double) binPosition / (2 * binIndex);
-                int first = (int) max(1.0, ceil(min((double) minimumHz, (double) maximumHz) / width));
-                int last = (int) min(round(sampleRate / (2 * width)) - 1, floor(max((double) minimumHz, (double) maximumHz) / width));
+                int nyquist = (int) round(binIndex / (double) binPosition);
+                double binHz = sampleRate / (2 * nyquist);
+                int first = (int) max(1.0, ceil(min((double) minimumHz, (double) maximumHz) / binHz));
+                int last = (int) min(nyquist - 1, floor(max((double) minimumHz, (double) maximumHz) / binHz));
                 if (binIndex >= first && binIndex <= last && last > first) {
                     int count = last - first + 1;
                     int stride = 1 + (int) floor(strideRandom * (count - 1));
@@ -84,16 +87,30 @@ public class BuildEffectCatalogLibrary {
                             b = remainder;
                         }
                     }
-                    // A stride coprime to count visits every bin exactly once.
+                    // Rank the destinations once each. Source draws are independent.
                     if (a != 1) stride = count - 1;
-                    double draw = signal;
-                    if (varyByFrame >= 0.5) draw = frameRandom;
-                    int shift = (int) floor(draw * count);
-                    result = first + (stride * ((int) binIndex - first) + shift) % count;
+                    double orderDraw = signal;
+                    double sourceDraw = fixedSource;
+                    if (varyByFrame >= 0.5) {
+                        orderDraw = frameRandom;
+                        sourceDraw = frameSource;
+                    }
+                    int target = (int) binIndex;
+                    int shift = (int) floor(orderDraw * count);
+                    int rank = (stride * (target - first) + shift) % count;
+                    int affected = (int) floor(clamp((double) wipe, 0.0, 1.0) * count);
+                    if (rank < affected) {
+                        int radius = (int) floor(clamp((double) width, 0.0, 1.0) * (nyquist - 1));
+                        int low = max(first, target - radius);
+                        int high = min(last, target + radius);
+                        // Match PV_BinScramble's upper-exclusive draw.
+                        result = low + (int) floor(sourceDraw * (high - low));
+                    }
                 }
             }
-            """,minimum,maximum,vary,new Control("binIndex",0,0,32768),new Control("binPosition",0,0,1),
-            new Control("strideRandom",0,0,1),new Control("frameRandom",0,0,1));
+            """,minimum,maximum,vary,width,wipe,new Control("binIndex",0,0,32768),new Control("binPosition",0,0,1),
+            new Control("strideRandom",0,0,1),new Control("frameRandom",0,0,1),
+            new Control("fixedSource",0,0,1),new Control("frameSource",0,0,1));
         var spectralGraph=new Graph();
         var context=spectralGraph.add(new BinContextNode());
         var select=spectralGraph.add(new GLGraphNode(GLNodeId.random(),selector.compositeDescriptor().nodeTypeId(),Map.of()));
@@ -101,16 +118,24 @@ public class BuildEffectCatalogLibrary {
         var out=spectralGraph.add(new BinOutputNode());
         var seedRelay=spectralGraph.add(new MathNode(),"operation","add","b",0.);
         var strideSeed=spectralGraph.add(new MathNode(),"operation","add","b",1.);
+        var sourceSeed=spectralGraph.add(new MathNode(),"operation","add","b",2.);
         var stride=spectralGraph.add(new BinRandomNode(),"by-bin",false,"by-frame",false);
         var fixed=spectralGraph.add(new BinRandomNode(),"by-bin",false,"by-frame",false);
         var frame=spectralGraph.add(new BinRandomNode(),"by-bin",false,"by-frame",true);
+        var fixedSource=spectralGraph.add(new BinRandomNode(),"by-bin",true,"by-frame",false);
+        var frameSource=spectralGraph.add(new BinRandomNode(),"by-bin",true,"by-frame",true);
         spectralGraph.wire(seedRelay,"audio-out",strideSeed,"a");
         spectralGraph.wire(strideSeed,"audio-out",stride,"seed");
         spectralGraph.wire(seedRelay,"audio-out",fixed,"seed");
         spectralGraph.wire(seedRelay,"audio-out",frame,"seed");
+        spectralGraph.wire(seedRelay,"audio-out",sourceSeed,"a");
+        spectralGraph.wire(sourceSeed,"audio-out",fixedSource,"seed");
+        spectralGraph.wire(sourceSeed,"audio-out",frameSource,"seed");
         spectralGraph.wire(stride,"out",select,"strideRandom");
         spectralGraph.wire(fixed,"out",select,"signal");
         spectralGraph.wire(frame,"out",select,"frameRandom");
+        spectralGraph.wire(fixedSource,"out",select,"fixedSource");
+        spectralGraph.wire(frameSource,"out",select,"frameSource");
         spectralGraph.wire(context,"index",select,"binIndex");
         spectralGraph.wire(context,"position",select,"binPosition");
         spectralGraph.wire(select,"result",reader,"index");
@@ -120,14 +145,14 @@ public class BuildEffectCatalogLibrary {
         ports.add(input("spectrum",SignalCategory.SPECTRUM,context,"spectrum").withEndpoints(List.of(
             new GLNodeEndpoint(context.id(),"spectrum"),new GLNodeEndpoint(reader.id(),"spectrum"))));
         ports.add(output("out",SignalCategory.SPECTRUM,out,"spectrum"));
-        for(var c:List.of(minimum,maximum,vary))ports.add(control(c,select));
+        for(var c:List.of(minimum,maximum,vary,width,wipe))ports.add(control(c,select));
         ports.add(new GLCompositePortMapping(GLNodePortDescriptor.input("seed",SignalCategory.VALUE.valueTypeId(),false,1),
             new GLNodeEndpoint(seedRelay.id(),"a"),editor(seed)));
         var spectral=asset("Internal - Scramble spectrum",spectralGraph,ports,Map.of(
             SpectralGroups.MARKER,GLNodeValue.of(true),SpectralGroups.SKIP_EMPTY,GLNodeValue.of("false"),
             "easyknack.kind",GLNodeValue.of("SPECTRUM")));
         assets.put(spectral.id(),spectral);
-        audioSpectrum(SCRAMBLE_TITLE,spectral,minimum,maximum,seed,vary);
+        audioSpectrum(SCRAMBLE_TITLE,spectral,minimum,maximum,seed,vary,width,wipe);
     }
     static void stochasticBins(){
         var count=new Control("count",32,0,32767);var minimum=new Control("minimum",20,0,24000);var maximum=new Control("maximum",20000,0,24000);var seed=new Control("seed",0,0,16777215);var variation=new Control("amplitudeVariation",0,0,1);
@@ -272,6 +297,21 @@ public class BuildEffectCatalogLibrary {
         var root=new GLNodeGraphAsset("check",1,GLNodeGraphAssetKind.PROJECT,g.graph.snapshot(),new GLNodeEditorViewState(g.views),Map.of(DocumentSettings.EXPERIMENTAL,GLNodeValue.of(true)),null);
         try(var controller=new WorkspaceController()){controller.openDocument("Catalog check",new GLNodeGraphDocument(root,library.embeddedAssets(),List.of()));String graph=controller.audioGraph();if(!graph.startsWith("GRAPH "))throw new IllegalStateException(graph);return graph;}
     }
+    static void removeOldScramble(GLNodeGraphDocument existing,Map<String,GLNodeGraphAsset> retained){
+        // Remove the previous catalog entry and its private helpers only if unreferenced elsewhere.
+        for(String title:List.of(SCRAMBLE_TITLE,"Internal - Scramble spectrum","Internal - Scramble permutation")){
+            var matches=retained.values().stream().filter(a->a.compositeDescriptor()!=null
+                && new NodeState(a.metadata()).text("easyknack.title","").equals(title)).toList();
+            if(matches.size()>1)throw new IllegalArgumentException("Ambiguous existing group: "+title);
+            if(matches.isEmpty())continue;
+            var old=matches.get(0);
+            String type=old.compositeDescriptor().nodeTypeId();
+            boolean referenced=java.util.stream.Stream.concat(java.util.stream.Stream.of(existing.root()),retained.values().stream())
+                .anyMatch(a->a.graph().nodes().stream().anyMatch(n->n.typeId().equals(type)));
+            if(referenced&&title.equals(SCRAMBLE_TITLE))throw new IllegalArgumentException("Group 20 is in use");
+            if(!referenced)retained.remove(old.id());
+        }
+    }
     public static void main(String[] args)throws Exception{
         if(args.length>=3&&Set.of("--append-stochastic","--append-digital-artifacts","--append-scramble").contains(args[0])){
             var codec=new KnackDocumentCodec();GLNodeGraphDocument existing;
@@ -282,10 +322,12 @@ public class BuildEffectCatalogLibrary {
                 case "--append-scramble" -> scramble();
             }
             var titles=top.stream().map(a->new NodeState(a.metadata()).text("easyknack.title","")).toList();
-            if(existing.embeddedAssets().values().stream().anyMatch(a->titles.contains(new NodeState(a.metadata()).text("easyknack.title",""))))
+            var retained=new LinkedHashMap<>(existing.embeddedAssets());
+            if(args[0].equals("--append-scramble"))removeOldScramble(existing,retained);
+            if(retained.values().stream().anyMatch(a->titles.contains(new NodeState(a.metadata()).text("easyknack.title",""))))
                 throw new IllegalArgumentException("An added group already exists");
             var addition=GroupImport.copyMany(ExampleLayout.arrange(document()),top.stream().map(GLNodeGraphAsset::id).toList(),"Effect Catalog");
-            assets.clear();assets.putAll(existing.embeddedAssets());for(var a:addition.assets())assets.put(a.id(),a);
+            assets.clear();assets.putAll(retained);for(var a:addition.assets())assets.put(a.id(),a);
             top.clear();top.addAll(addition.selected());libraryRoot=existing.root();
             finish(Path.of(args[2]),args.length>3?args[3]:null);System.exit(0);
         }
