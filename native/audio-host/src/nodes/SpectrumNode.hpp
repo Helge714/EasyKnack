@@ -46,6 +46,10 @@ struct SpectrumNode : NodeProcessor {
         }
         if(!std::isfinite(intervalMs)||intervalMs<0||intervalMs>60000)throw std::runtime_error("Invalid FFT frame interval");
         if(size<64||size>SpectrumFrame::maxWindowSize||(size&(size-1)))throw std::runtime_error("Invalid FFT size");
+        if(offlineRendering()&&!synchronous){
+            hop=std::max(hop,static_cast<std::size_t>(std::ceil(easyknack::sampleRate*intervalMs/1000.)));
+            synchronous=true;
+        }
         if(synchronous)hop=std::max(hop,SpectrumStream::minimumHop(size));
     }
     void prepare(double sampleRate,std::size_t block)override{

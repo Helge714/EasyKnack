@@ -8,15 +8,27 @@ int main(){
     std::complex<double> bins[8]{};bins[2]=1;bins[4]=std::sqrt(2.); // equal one-sided energy
     auto evaluate=[&](std::uint64_t end){node.evaluate(bins,8,8,4,800,7,end,SpectrumWindow::rectangular,false);};
     evaluate(8);
+    assert(approximately(node.values[8],1));
     assert(approximately(node.values[0],300));assert(approximately(node.values[1],100));
     assert(approximately(node.values[2],0));assert(approximately(node.values[3],1));assert(approximately(node.values[4],0));
     assert(approximately(node.values[5],400));assert(approximately(node.values[6],.001));assert(node.values[7]<.01);
     bins[2]=0;bins[4]=0;bins[1]=1;evaluate(12);assert(approximately(node.values[4],std::sqrt(1.5)));
     auto held=node.values;evaluate(12);assert(node.values==held); // repeated block is not a new frame
-    bins[1]=0;evaluate(16);assert(approximately(node.values[4],1));for(int p:{0,1,2,3,5,6,7})assert(node.values[p]==0);
+    bins[1]=0;evaluate(16);assert(node.values[8]==0);assert(approximately(node.values[4],1));for(int p:{0,1,2,3,5,6,7})assert(node.values[p]==0);
     bins[0]=std::sqrt(2.);bins[4]=std::sqrt(2.);for(int k=1;k<4;k++)bins[k]=1;
     evaluate(20);assert(approximately(node.values[0],200));assert(approximately(node.values[7],1));assert(approximately(node.values[6],0));
     node.evaluate(bins,8,8,4,800,8,24,SpectrumWindow::rectangular,false);assert(node.values[4]==0);
+    {
+        SpectralFeaturesNode variation;
+        variation.prepare(800,256);
+        std::complex<double> adjacent[8]{};
+        adjacent[1]=adjacent[2]=adjacent[3]=3;
+        variation.evaluate(adjacent,8,8,4,800,7,8,SpectrumWindow::rectangular,false);
+        assert(approximately(variation.values[8],1./3));
+        for(auto& bin:adjacent)bin*=.0001;
+        variation.evaluate(adjacent,8,8,4,800,7,12,SpectrumWindow::rectangular,false);
+        assert(approximately(variation.values[8],1./3));
+    }
     // Equal energy at 220 and 880 Hz: linear centre 550 Hz, log centre 440 Hz.
     SpectralFeaturesNode linear,log;linear.prepare(1760,256);log.prepare(1760,256);log.logarithmic=true;
     std::complex<double> octaveBins[8]{};octaveBins[1]=1;octaveBins[4]=std::sqrt(2.);

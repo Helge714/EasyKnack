@@ -8,12 +8,12 @@ struct SpectralFeaturesNode : NodeProcessor {
     bool power=true,normalized=true,ready=false,logarithmic=false;
     double fraction=.85;
     std::vector<double> weights,previous,coordinates;
-    std::array<double,8> values{};
+    std::array<double,9> values{};
     std::uint64_t identity=0,end=0;
     std::size_t size=0,windowSize=0,hop=0;
     double rate=0,amplitudeScale=1;
     SpectrumWindow window=SpectrumWindow::hann;bool dc=false;
-    std::size_t outputCount()const noexcept override{return 8;}
+    std::size_t outputCount()const noexcept override{return values.size();}
     char executionRate()const noexcept override{return 'a';}
     bool supportsControlRate()const noexcept override{return true;}
     bool canShareChannels()const noexcept override{return true;}
@@ -49,7 +49,13 @@ struct SpectralFeaturesNode : NodeProcessor {
         double momentTotal=0,momentFirst=0;
         if(!ready||windowSize!=win||window!=shape){double sum=0;for(std::size_t i=0;i<win;i++)sum+=spectrumWindowValue(shape,i,win);amplitudeScale=sum>0?1/sum:1;}
         double scale=amplitudeScale;
+        double powerSum=0,variation=0,lastPower=0;
         for(std::size_t k=0;k<count;k++){
+            const double binPower=std::norm(bins[k]);
+            const double finitePower=std::isfinite(binPower)?binPower:0;
+            powerSum+=finitePower;
+            variation+=std::abs(finitePower-lastPower);
+            lastPower=finitePower;
             double a=std::abs(bins[k])*scale,multiplier=k==0||k==fft/2?1:2;
             double w=(power?a*a:a)*multiplier;
             if(!std::isfinite(w)||w<0)w=0;
@@ -57,6 +63,7 @@ struct SpectralFeaturesNode : NodeProcessor {
             if(!logarithmic||k){momentTotal+=w;momentFirst+=w*coordinates[k];}
         }
         values.fill(0);
+        if(powerSum>0)values[8]=std::clamp((variation+lastPower)*.5/powerSum,0.,1.);
         if(total>1e-30){
             double center=momentTotal>1e-30?momentFirst/momentTotal:0,m2=0,m3=0,m4=0,flux=0,cumulative=0;
             double floor=std::max(1e-300,total/count*1e-12),arithmetic=0;
@@ -87,7 +94,7 @@ struct SpectralFeaturesNode : NodeProcessor {
     }
     void process(ProcessContext& c)noexcept override{
         auto write=[&](std::size_t begin,std::size_t end){
-            for(std::size_t p=0;p<8;p++)if(auto* out=c.outputAt(p)){
+            for(std::size_t p=0;p<values.size();p++)if(auto* out=c.outputAt(p)){
                 double value=values[p];if(!std::isfinite(value))value=0;
                 std::fill(out+begin,out+end,static_cast<float>(std::clamp(value,-static_cast<double>(std::numeric_limits<float>::max()),static_cast<double>(std::numeric_limits<float>::max()))));
             }

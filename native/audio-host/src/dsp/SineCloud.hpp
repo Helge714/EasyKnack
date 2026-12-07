@@ -102,7 +102,7 @@ public:
 private:
     const double rate;
     std::atomic<bool> stopping{false};
-    std::atomic<std::uint64_t> version{0};
+    std::atomic<std::uint64_t> version{0},completed{0};
     std::atomic<unsigned> count{10000},seed{0};
     std::atomic<bool> randomPhases{true};
     std::atomic<double> minimum{20},maximum{20000},binSpacing{.01};
@@ -110,10 +110,9 @@ private:
     bool requested=false;
     std::thread thread;
     void loop(){
-        std::uint64_t completed=0;
         while(!stopping.load()){
             auto v=version.load();
-            if(v&&!(v&1)&&v!=completed){
+            if(v&&!(v&1)&&v!=completed.load()){
                 SineCloudTable::Settings p{count.load(),seed.load(),minimum.load(),maximum.load(),false,randomPhases.load(),binSpacing.load()};
                 if(version.load()!=v)continue;
                 for(auto& slot:slots){
@@ -123,7 +122,7 @@ private:
                         slot.table.build(p,rate);slot.version=v;
                         slot.state.store(version.load()==v?ready:free);
                     }catch(...){slot.state.store(free);} // Retain the previous playable table on failure.
-                    completed=v;break;
+                    completed.store(v);break;
                 }
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -132,6 +131,13 @@ private:
 public:
     explicit SineCloudWorker(double sampleRate):rate(sampleRate),thread([this]{loop();}){}
     ~SineCloudWorker(){stopping.store(true);thread.join();}
+    void await(std::uint64_t wanted)noexcept{
+        while(completed.load()!=wanted){
+            // A stale ready table can hold the slot needed for the new request.
+            for(auto& slot:slots)if(slot.state.load()==ready&&slot.version!=wanted)slot.state.store(free);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
     std::uint64_t request(SineCloudTable::Settings p)noexcept{
         p.gaussian=false; // Retained only for old source configurations.
         if(!p.randomPhases)p.seed=0; // Seed changes cannot restart an unrandomized stimulus.

@@ -1,5 +1,7 @@
 package com.vin.easyknack.ui;
 
+import com.vin.easyknack.app.ApplicationSettings.AudioRenderMode;
+
 import java.util.*;
 import com.vingame.glswing.component.*;
 import com.vingame.glswing.ui.*;
@@ -40,6 +42,7 @@ final class SettingsDialog {
         final GLSlider nodeRounding=GLSlider.fixed(AppText.text("settings.nodeRounding"),0,64,oldNodes);
         final GLSlider editorRounding=GLSlider.fixed(AppText.text("settings.editorRounding"),0,64,oldEditors);
         final GLComboBox<Integer> sampleRate=new GLComboBox<>(java.util.stream.Stream.concat(java.util.stream.Stream.of(8000,16000,22050,32000,44100,48000,88200,96000,176400,192000),java.util.stream.Stream.of(com.vin.easyknack.app.ApplicationSettings.audioSampleRate())).distinct().sorted().toList());
+        final GLComboBox<AudioRenderMode> renderMode=new GLComboBox<>(List.of(AudioRenderMode.values()));
         final GLComboBox<Integer> blockFrames=new GLComboBox<>(List.of(32,64,128,256,512,1024,2048));
         final GLLabel message=new GLLabel("");
         final GLShortcutEditor shortcuts;
@@ -54,6 +57,9 @@ final class SettingsDialog {
             curvature.setToolTipText(AppText.text("settings.curvature.hint"));
             nodeRounding.setUnit("px");editorRounding.setUnit("px");
             sampleRate.setSelectedItem(com.vin.easyknack.app.ApplicationSettings.audioSampleRate());blockFrames.setSelectedItem(com.vin.easyknack.app.ApplicationSettings.audioBlockFrames());
+            renderMode.setSelectedItem(com.vin.easyknack.app.ApplicationSettings.audioRenderMode());
+            renderMode.setItemTextProvider(mode->AppText.text("settings.renderMode."+mode.name()));
+            renderMode.setToolTipText(AppText.text("settings.renderMode.help"));
             sampleRate.setItemTextProvider(v->v+" Hz");blockFrames.setItemTextProvider(v->v+" "+AppText.text("settings.samples"));
             nodeRounding.setToolTipText(AppText.text("settings.rounding.hint"));editorRounding.setToolTipText(AppText.text("settings.rounding.hint"));
             pages.addPage("general",()->AppText.text("settings.general"),new GLContainer(){
@@ -68,10 +74,11 @@ final class SettingsDialog {
             });
             pages.addPage("audio-midi",()->AppText.text("settings.audioMidi"),new GLContainer(){
                 final GLLabel info=new GLLabel(AppText.text("settings.audioMidi.document")),rateLabel=new GLLabel(AppText.text("settings.sampleRate")),blockLabel=new GLLabel(AppText.text("settings.blockSize")),restartHint=new GLLabel(AppText.text("settings.audioRestart"));
+                final GLLabel renderLabel=new GLLabel(AppText.text("settings.renderMode"));
                 final GLButton document=new GLButton(AppText.text("document.settings")),devices=new GLButton(AppText.text("settings.refreshDevices"));
-                {for(var c:List.of(info,document,devices,rateLabel,blockLabel,restartHint,sampleRate,blockFrames))addGL(c);document.addActionListener(e->owner.showDocumentSettings());devices.addActionListener(e->owner.refreshDevices());}
+                {for(var c:List.of(info,document,devices,rateLabel,blockLabel,restartHint,sampleRate,blockFrames,renderLabel,renderMode))addGL(c);document.addActionListener(e->owner.showDocumentSettings());devices.addActionListener(e->owner.refreshDevices());}
                 protected void record(GLContext2D c){}
-                protected void resized(float w,float h){rateLabel.setBounds(0,0,170,28);sampleRate.setBounds(180,0,Math.max(1,w-180),28);blockLabel.setBounds(0,44,170,28);blockFrames.setBounds(180,44,Math.max(1,w-180),28);restartHint.setBounds(0,84,w,36);info.setBounds(0,140,w,48);document.setBounds(0,204,w,28);devices.setBounds(0,252,w,28);}
+                protected void resized(float w,float h){rateLabel.setBounds(0,0,170,28);sampleRate.setBounds(180,0,Math.max(1,w-180),28);blockLabel.setBounds(0,44,170,28);blockFrames.setBounds(180,44,Math.max(1,w-180),28);renderLabel.setBounds(0,88,170,28);renderMode.setBounds(180,88,Math.max(1,w-180),28);restartHint.setBounds(0,128,w,36);info.setBounds(0,178,w,48);document.setBounds(0,236,w,28);devices.setBounds(0,280,w,28);}
             });
             pages.addPage("appearance",()->AppText.text("settings.appearance"),new GLContainer(){
                 {for(var c:List.of(themeLabel,theme,curvature,nodeRounding,editorRounding))addGL(c);}
@@ -124,6 +131,7 @@ final class SettingsDialog {
                 com.vin.easyknack.app.ApplicationSettings.saveCornerRadiiAndShortcuts(nodeRounding.getValue(),editorRounding.getValue(),owner.shortcuts.overrides());
                 boolean formatChanged=sampleRate.getSelectedItem()!=com.vin.easyknack.app.ApplicationSettings.audioSampleRate()||blockFrames.getSelectedItem()!=com.vin.easyknack.app.ApplicationSettings.audioBlockFrames();
                 com.vin.easyknack.app.ApplicationSettings.saveAudioFormat(sampleRate.getSelectedItem(),blockFrames.getSelectedItem());
+                com.vin.easyknack.app.ApplicationSettings.saveAudioRenderMode(renderMode.getSelectedItem());
                 if(formatChanged)owner.audioFormatChanged();
                 owner.previewAppearance(java.util.Locale.forLanguageTag(language.getSelectedItem().equals("Deutsch")?"de":"en"),selected);
                 committed=true;owner.applySettings();close.run();

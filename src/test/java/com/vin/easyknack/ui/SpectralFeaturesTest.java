@@ -25,7 +25,7 @@ class SpectralFeaturesTest {
     }
     @Test void nodeContractsExposeAllDescriptorsAndDynamicViewerInputs(){
         var features=new SpectralFeaturesNode();var layout=features.layout(new NodeState(features.defaults()));
-        assertEquals(8,layout.rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.OUTPUT).count());
+        assertEquals(9,layout.rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.OUTPUT).count());
         assertTrue(layout.rows().stream().filter(r->r.kind()==NodeBuilder.RowKind.OUTPUT).allMatch(r->r.rate()==ProcessingRate.AUDIO));
         assertTrue(NodeRegistry.find(features.registration().id()).isPresent());
         var viewer=new ValueViewerNode();var values=new HashMap<>(viewer.defaults());values.put("inputs",com.vingame.glswing.node.model.GLNodeValue.of(8.));

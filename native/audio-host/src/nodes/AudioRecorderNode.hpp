@@ -31,7 +31,7 @@ struct AudioRecorderNode : NodeProcessor {
         channels=static_cast<unsigned>(std::stoul(p.channels_value));digits=std::clamp(p.digits_value,1,12);overwrite=p.overwrite_value!=0;
         if(channels<1||channels>2)throw std::runtime_error("Invalid recording channels");
     }
-    void prepare(double rate,std::size_t frames)override{if(secondary)return;block.resize(frames*channels);starts.resize(2048);stops.resize(2048);recording=AudioRecording::create(path,overwrite,digits,channels,static_cast<unsigned>(std::lround(rate)),frames,id);}
+    void prepare(double rate,std::size_t frames)override{if(secondary||renderMode==RenderMode::offlineDiscard)return;block.resize(frames*channels);starts.resize(2048);stops.resize(2048);recording=AudioRecording::create(path,overwrite,digits,channels,static_cast<unsigned>(std::lround(rate)),frames,id);}
     void shareChannelState(NodeProcessor&)override{secondary=true;}
     void adoptState(NodeProcessor& old)noexcept override{
         auto& p=static_cast<AudioRecorderNode&>(old);if(path!=p.path||channels!=p.channels||digits!=p.digits||overwrite!=p.overwrite)return;

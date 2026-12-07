@@ -1,5 +1,6 @@
 #pragma once
 #include "Analysis.hpp"
+#include "AudioFormat.hpp"
 #include "platform/Mp3Recording.hpp"
 #include <thread>
 #include <chrono>
@@ -187,6 +188,9 @@ public:
     static void stopAll(){std::lock_guard<std::mutex> lock(registryMutex());for(auto& weak:registry())if(auto p=weak.lock())p->stopEpoch.fetch_add(1,std::memory_order_release);}
     bool push(unsigned kind,const float* data=nullptr,std::size_t samples=0)noexcept{
         auto w=write.load(std::memory_order_relaxed);auto next=(w+1)%capacity;
+        // Offline rendering can wait for disk/encoding rather than dropping a take.
+        if(renderMode==RenderMode::offlineRecord)
+            while(next==read.load(std::memory_order_acquire))std::this_thread::yield();
         if(next==read.load(std::memory_order_acquire)||samples>queue[w].data.size()){failure.store(2,std::memory_order_release);return false;}
         if(kind==1)failure.store(0,std::memory_order_release);
         auto& p=queue[w];p.kind=kind;p.samples=samples;if(samples)std::copy_n(data,samples,p.data.data());write.store(next,std::memory_order_release);return true;

@@ -78,6 +78,7 @@ struct SineCloudNode:NodeProcessor {
             return;
         }
         auto wanted=worker->request(p);
+        if(offlineRendering()&&!fading)worker->await(wanted);
         for(int i=0;i<3;i++)if(worker->slots[i].state.load()==SineCloudWorker::ready){
             if(worker->slots[i].version!=wanted){worker->slots[i].state.store(SineCloudWorker::free);continue;}
             if(!fading){

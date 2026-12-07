@@ -13,6 +13,7 @@
 #include "AudioGraph.hpp"
 #include "AudioRecording.hpp"
 #include "platform/HostPlatform.hpp"
+#include "platform/OfflineAudio.hpp"
 #include <iostream>
 #include <chrono>
 #include "CommandReader.hpp"
@@ -45,13 +46,16 @@ int main(int argc, char** argv) {
         for(int i=2;i<argc;i++){
             std::string option=argv[i];
             if(option=="--null")nullDevice=true;
+            else if(option=="--offline-discard")easyknack::renderMode=easyknack::RenderMode::offlineDiscard;
+            else if(option=="--offline-record")easyknack::renderMode=easyknack::RenderMode::offlineRecord;
             else if(option=="--sample-rate"&&i+1<argc)rate=static_cast<unsigned>(std::stoul(argv[++i]));
             else if(option=="--block-size"&&i+1<argc)frames=std::stoi(argv[++i]);
             else throw std::runtime_error("Invalid audio host option: "+option);
         }
         easyknack::configureAudioFormat(rate,frames);
         engine=std::make_unique<easyknack::AudioEngine>();
-        auto services=easyknack::platform::createHostServices(*engine,nullDevice);
+        const bool offline=easyknack::offlineRendering();
+        auto services=offline?easyknack::platform::createOfflineHostServices(*engine):easyknack::platform::createHostServices(*engine,nullDevice);
         auto* midi=services.midi.get();auto& backend=*services.audio;auto& volume=*services.volume;
         auto listener=easyknack::platform::ControlSocket::listenLoopback();
         std::cout << "READY 13 " << listener.port() << std::endl;
@@ -89,7 +93,7 @@ int main(int argc, char** argv) {
                     sendLine(client,response); continue;
                 }
                 if (line == "QUIT") { sendLine(client, "OK"); break; }
-                if (line == "PLAY") { midi->setRunning(true); backend.setRunning(true); engine->playing.store(true); }
+                if (line == "PLAY") { midi->setRunning(!offline); engine->playing.store(true); backend.setRunning(true); }
                 else if (line == "STOP") { midi->setRunning(false); engine->playing.store(false); backend.setRunning(false); easyknack::AudioRecording::stopAll(); }
                 else if(line=="MIDI_PANIC"){midi->panic();}
                 else if(line.rfind("TRIGGER ",0)==0){
@@ -109,7 +113,7 @@ int main(int argc, char** argv) {
                     std::istringstream input(line.substr(13));int learning,count;
                     if(!(input>>learning>>count)||(learning!=0&&learning!=1)||count<0||count>64)throw std::runtime_error("invalid MIDI driver subscription");
                     std::vector<std::uint64_t> devices(count);for(auto& id:devices)if(!(input>>id))throw std::runtime_error("invalid driver device");
-                    std::string extra;if(input>>extra)throw std::runtime_error("unexpected driver data");midi->prepareDrivers(std::move(devices),learning!=0);
+                    std::string extra;if(input>>extra)throw std::runtime_error("unexpected driver data");if(!offline)midi->prepareDrivers(std::move(devices),learning!=0);
                 }
                 else if(line=="MIDI_DRIVER_EVENTS"){
                     auto events=midi->driverEvents();std::string response="OK "+std::to_string(events.size());
@@ -176,7 +180,7 @@ int main(int argc, char** argv) {
                     auto configuration=easyknack::AudioGraph::compile(line,easyknack::createNodeProcessor,true);
                     if(!engine->publishParameters(std::move(configuration))) {
                         auto graph = easyknack::AudioGraph::parse(line);
-                        backend.prepare(graph.routes());midi->prepare(graph.midiDevices());engine->publish(std::move(graph));
+                        backend.prepare(graph.routes());if(!offline)midi->prepare(graph.midiDevices());engine->publish(std::move(graph));
                     }
                 }
                 else throw std::runtime_error("unknown command");

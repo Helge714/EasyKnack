@@ -26,6 +26,7 @@ Measures the frequency distribution and its frame-to-frame change.
 | Rolloff | [Value](../../user/en/data-types.md#value) | 0–Nyquist Hz | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
 | Slope | [Value](../../user/en/data-types.md#value) | ±∞ / Hz | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
 | Flatness | [Value](../../user/en/data-types.md#value) | 0–1 | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Irregularity | [Value](../../user/en/data-types.md#value) | 0–1 | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
 
 ## Behavior
 
@@ -39,6 +40,7 @@ Let A[k] = abs(X[k])/Σw[n] and m[k] = 1 at DC/Nyquist, otherwise 2. Weight is W
 - Roll-off: first frequency whose cumulative weight reaches the selected fraction.
 - Slope: least-squares slope of p against f, per Hz.
 - Flatness: geometric mean of floored W divided by its arithmetic mean; floor = max(1e−300, mean(W)·1e−12).
+- Irregularity: sum absolute power differences between neighboring bins, divided by twice the total bin power. Both edges are compared to zero. It always uses squared FFT magnitudes without one-sided doubling, independently of Weighting and Frequency scale. Silence gives zero. Connect Analysis Average before Spectral Features for irregularity of the mean power spectrum. Averaging individual irregularity values measures a different quantity.
 
 Logarithmic scale changes only the four moments. Silence and undefined zero-spread moments return zero. Outputs hold between frames. Mean spectral flatness of a single white-noise FFT is below 1; averaging power spectra first reduces estimator variation.
 

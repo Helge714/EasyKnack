@@ -31,6 +31,12 @@ public final class ApplicationSettings {
     public static double nodeCornerRadius(double theme){return radius("nodeCornerRadius",theme*nodeRounding());}
     public static double controlCornerRadius(double theme){return radius("controlCornerRadius",theme*editorRounding());}
     private static double radius(String key,double fallback){double v=PREFS.getDouble(key,fallback);return Double.isFinite(v)&&v>=0&&v<=64?v:fallback;}
+    public enum AudioRenderMode { REALTIME, OFFLINE_DISCARD, OFFLINE_RECORD }
+    public static AudioRenderMode audioRenderMode(){
+        try{return AudioRenderMode.valueOf(PREFS.get("audioRenderMode",AudioRenderMode.REALTIME.name()));}
+        catch(IllegalArgumentException ignored){return AudioRenderMode.REALTIME;}
+    }
+    public static void saveAudioRenderMode(AudioRenderMode mode){PREFS.put("audioRenderMode",mode.name());}
     public static int audioSampleRate(){int value=PREFS.getInt("audioSampleRate",48000);return value>=8000&&value<=192000?value:48000;}
     public static int audioBlockFrames(){int value=PREFS.getInt("audioBlockFrames",256);return value>=32&&value<=2048&&(value&(value-1))==0?value:256;}
     public static void saveAudioFormat(int rate,int frames)throws java.util.prefs.BackingStoreException{

@@ -2,6 +2,9 @@
 
 ## Unreleased - 0.5.0
 
+- Add unpaced offline rendering with a choice of discarding audio or using graph Audio Recorder nodes. Hardware audio and MIDI are available in real-time mode.
+- Add a gain-independent Irregularity output to Spectral Features. Earlier graphs retain their original port indices. Rebuild the native audio host.
+
 - Add spectral scrambling with seeded local source selection, width and wipe controls, and optional frame-by-frame variation.
 
 - Add sampling jitter and seeded 16-bit PCM bit flipping groups to the effect catalog library.

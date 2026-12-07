@@ -21,13 +21,14 @@ public final class SpectralFeaturesNode extends BasicNode {
         values.put("spread.unit",com.vingame.glswing.node.model.GLNodeValue.of(formats.initial().id()));
         return new NodeState(values,state.connectedInputs());
     }
-    public static final List<String> OUTPUTS=List.of("centroid","spread","skewness","kurtosis","flux","rolloff","slope","flatness");
+    public static final List<String> OUTPUTS=List.of("centroid","spread","skewness","kurtosis","flux","rolloff","slope","flatness","irregularity");
     @Override public void define(NodeBuilder n,NodeState s){
         boolean logarithmic=s.text(SCALE,"linear").equals("logarithmic");
         for(String name:OUTPUTS){
             var row=n.addOutput(new PropertyId(name),Character.toUpperCase(name.charAt(0))+name.substring(1))
                 .signal(SignalCategory.VALUE).rate(ProcessingRate.AUDIO);
             if(name.equals("centroid")||name.equals("rolloff"))row.formats(UnitFormats.FREQUENCY);
+            if(name.equals("irregularity"))row.tooltip(NodeText.text("spectral.irregularity.help","Normalized absolute differences between adjacent bin powers. 0–1, independent of gain. Feed an Analysis Average spectrum to measure irregularity after averaging."));
             if(name.equals("spread"))row.formats(logarithmic?LOG_SPREAD:UnitFormats.FREQUENCY);
         }
         n.addInput(IN,"Spectrum").dataType(PortDataType.ANALYSIS).signal(SignalCategory.ANALYSIS).rate(ProcessingRate.CONTROL);

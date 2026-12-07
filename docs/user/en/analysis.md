@@ -22,3 +22,20 @@ Export offers CSV and images from a captured snapshot. CSV contains measurement 
 **Value Average** averages numbers; **Analysis Average** spectra or autocorrelation. Start triggers a finite measurement window, Finished marks completion, and the result stays held. Spectral averaging uses power rather than averaging arbitrary phases. **Measurement Recorder** collects series for export. Node references explain the individual measurement modes and limits.
 
 [Manual](index.md) · [Node index](../../nodes/en/index.md) · [Deutsch](../de/analysis.md)
+
+
+## Offline measurement
+
+Choose an offline option under **Settings → Audio/MIDI → Render mode**.
+**Discard audio** runs the graph without hardware output or Audio Recorder files.
+**Use Audio Recorders** lets the existing recorders write files using their usual
+start and stop triggers. Hardware inputs are silent and hardware MIDI is
+unavailable offline. Changing the mode restarts the audio host. Start and stop
+processing as usual.
+
+The offline audio sample clock runs as fast as the graph and any file output
+allow. Measurement duration is still counted in audio samples. Timed and
+frame-counted measurements therefore keep the same duration in audio time.
+FFT frames run synchronously offline. For irregularity of the mean power
+spectrum, connect **FFT → Analysis Average → Spectral Features** and read the output
+after averaging completes.

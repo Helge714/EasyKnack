@@ -26,6 +26,7 @@ Misst die Frequenzverteilung und ihre Änderung zwischen Frames.
 | Roll-off (Rolloff) | [Wert](../../user/de/data-types.md#value) | 0–Nyquist Hz | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
 | Neigung (Slope) | [Wert](../../user/de/data-types.md#value) | ±∞ / Hz | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
 | Flachheit (Flatness) | [Wert](../../user/de/data-types.md#value) | 0–1 | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Irregularität (Irregularity) | [Wert](../../user/de/data-types.md#value) | 0–1 | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
 
 ## Verhalten
 
@@ -39,6 +40,7 @@ Sei A[k] = abs(X[k])/Σw[n] und m[k] = 1 bei DC/Nyquist, sonst 2. Die Gewichtung
 - Roll-off: erste Frequenz, deren kumuliertes Gewicht den gewählten Anteil erreicht.
 - Neigung: Steigung der linearen Ausgleichsgeraden von p über f, je Hz.
 - Flachheit: geometrisches Mittel der nach unten begrenzten W geteilt durch ihr arithmetisches Mittel; Untergrenze = max(1e−300, mean(W)·1e−12).
+- Irregularität: Summe der absoluten Leistungsdifferenzen benachbarter Bins, geteilt durch die doppelte gesamte Binleistung. Beide Ränder werden gegen null gerechnet. Verwendet immer quadrierte FFT-Beträge ohne einseitige Verdopplung, unabhängig von Gewichtung und Frequenzskala. Stille ergibt null. Für die Variation des gemittelten Leistungsspektrums Analysis Average vor Spectral Features anschließen. Das Mittel einzelner Irregularitätswerte ist eine andere Messgröße.
 
 Die logarithmische Skala verändert nur die vier Momente. Stille und undefinierte Momente bei Streuung null ergeben null. Ausgänge halten zwischen Frames. Die mittlere Flachheit einer einzelnen Rausch-FFT liegt unter 1; vorherige Leistungsmittelung verringert die Schätzstreuung.
 

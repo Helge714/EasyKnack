@@ -204,6 +204,7 @@ struct AudioGraph {
             if(node.processorId=="digitalnoise"&&node.outputRates=="ae"&&node.processor->outputCount()==3)node.outputRates+="a";
             // Period was appended after Audio/Actual count; preserve older exports.
             if(node.processorId=="sinecloud"&&node.outputRates=="ac"&&node.processor->outputCount()==3)node.outputRates+="c";
+            if(node.processorId=="spectralfeatures"&&node.outputRates.size()==8)node.outputRates+='a';
             if(node.outputRates.size()!=node.processor->outputCount())throw std::runtime_error("output rate count mismatch");
             if(node.processor->executionRate())rate=std::string(1,node.processor->executionRate());
             node.controlRate = rate.find_first_not_of('c')==std::string::npos;

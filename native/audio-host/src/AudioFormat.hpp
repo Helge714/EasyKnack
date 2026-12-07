@@ -8,6 +8,9 @@ namespace easyknack {
 inline constexpr int maxBlockSize=2048;
 inline int blockSize=256;
 inline unsigned sampleRate=48000;
+enum class RenderMode { realtime, offlineDiscard, offlineRecord };
+inline RenderMode renderMode=RenderMode::realtime;
+inline bool offlineRendering() noexcept { return renderMode!=RenderMode::realtime; }
 inline void configureAudioFormat(unsigned rate,int frames){
     if(rate<8000||rate>192000||frames<32||frames>maxBlockSize||(frames&(frames-1)))
         throw std::invalid_argument("Invalid audio format: sample rate 8000..192000 Hz, power-of-two block size 32..2048 required");
