@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add spectral scrambling with a seeded one-to-one bin permutation and optional frame-by-frame variation.
+
 - Add sampling jitter and seeded 16-bit PCM bit flipping groups to the effect catalog library.
 
 - Add group 34, autonomous stochastic bin synthesis, to the effect catalog library, with exact-K affine bin selection, fresh frame phases and optional amplitude variation. The append helper preserves existing library groups and layouts.

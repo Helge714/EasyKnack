@@ -4,7 +4,7 @@
 
 Compile it with the current application/dependency classpath, then run `com.vin.easyknack.ui.BuildEffectCatalogLibrary <source.knack> <output.knack> [audio-host.exe]`. Source and output must differ; an existing output is never overwritten. The source hash is checked before/after generation. Generated documents belong in `target/effect-catalog-library/` or a user-selected destination, not Git.
 
-The full library contains 29 main examples and their embedded dependencies/editor templates. Copying allocates new group/node identities, preserves the authored source and excludes the source root graph, recorded measurements and audio-file sources. Unused groups are explicitly retained so opening/saving the library does not discard its contents. All groups receive normal application layout and a codec round-trip check. Each main example is connected to a seeded noise source and output for Java graph compilation; optionally the real test-mode host accepts each encoded graph. This is structural/protocol validation, not a listening test or proof of acoustic equivalence to every cited paper.
+The full library contains 30 main examples and their embedded dependencies/editor templates. Copying allocates new group/node identities, preserves the authored source and excludes the source root graph, recorded measurements and audio-file sources. Unused groups are explicitly retained so opening/saving the library does not discard its contents. All groups receive normal application layout and a codec round-trip check. Each main example is connected to a seeded noise source and output for Java graph compilation; optionally the real test-mode host accepts each encoded graph. This is structural/protocol validation, not a listening test or proof of acoustic equivalence to every cited paper.
 
 ## Variants that must remain distinct
 
@@ -41,3 +41,9 @@ Use `--append-digital-artifacts <existing-library.knack> <new-output.knack> [aud
 
 - **07A Sampling Jitter** reads a short live buffer with linear interpolation and a fixed three-sample baseline delay. Depth is the peak offset in samples (0–2). Periodic Hz = 0 draws one seeded uniform offset per sample. Positive values select a sinusoidal offset. Use depth zero as the aligned measurement reference. Formula buffer positions currently have float metadata precision, so use short runs for fractional-sample measurements.
 - **08 PCM Bit Flipping** rounds and saturates to signed 16-bit PCM, applies a two's-complement XOR mask per sample with the selected probability, and divides by 32768. Mask zero selects the single bit numbered 0–15. Nonzero masks select all set bits. Probability zero leaves the PCM quantization active and serves as its reference.
+
+## Spectral scrambling (20)
+
+Use `--append-scramble <existing-library.knack> <new-output.knack> [audio-host.exe]` to add the group. The group uses a synchronous 2048-point Hann FFT at 75% overlap. Between minimumHz and maximumHz inclusive it reads a permutation of the complex coefficients via Bin Reader. DC, Nyquist and bins outside that interval retain their coefficients, subject to the normal numeric precision of the bin graph.
+
+Seed chooses a fixed coprime stride and an offset. VaryByFrame below 0.5 keeps the permutation fixed. At 0.5 or above the offset is redrawn per frame, while the stride stays fixed. This is a seeded affine permutation, not a uniform draw over all permutations. Coefficients carry their source phases. They are not phase-compensated for the destination frequencies, so the spectrum after IFFT and reanalysis can differ from the permuted frame.

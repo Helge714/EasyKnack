@@ -60,6 +60,75 @@ public class BuildEffectCatalogLibrary {
         g.wire(ctx,"magnitude",out,"a");g.wire(random,"out",scale,"a");g.wire(scale,"audio-out",shift,"a");g.wire(shift,"audio-out",out,"b");
         var a=asset("22b Uniform Phase Randomization - Spectral",g,List.of(output("out",SignalCategory.SPECTRUM,out,"spectrum"),input("spectrum",SignalCategory.SPECTRUM,ctx,"spectrum")),Map.of(SpectralGroups.MARKER,GLNodeValue.of(true),"easyknack.kind",GLNodeValue.of("SPECTRUM")));assets.put(a.id(),a);audioSpectrum("22b Whisperization - uniform random phase",a);
     }
+    static final String SCRAMBLE_TITLE="20 Spectral Scrambling";
+    static void scramble(){
+        var minimum=new Control("minimumHz",0,0,24000);
+        var maximum=new Control("maximumHz",24000,0,24000);
+        var seed=new Control("seed",0,0,16777214);
+        var vary=new Control("varyByFrame",0,0,1);
+        var selector=formula("Internal - Scramble permutation", """
+            result = binIndex;
+            if (binIndex > 0 && binPosition > 0 && binPosition < 1) {
+                double width = sampleRate * (double) binPosition / (2 * binIndex);
+                int first = (int) max(1.0, ceil(min((double) minimumHz, (double) maximumHz) / width));
+                int last = (int) min(round(sampleRate / (2 * width)) - 1, floor(max((double) minimumHz, (double) maximumHz) / width));
+                if (binIndex >= first && binIndex <= last && last > first) {
+                    int count = last - first + 1;
+                    int stride = 1 + (int) floor(strideRandom * (count - 1));
+                    int a = stride;
+                    int b = count;
+                    for (int j = 0; j < 24; j++) {
+                        if (b != 0) {
+                            int remainder = a % b;
+                            a = b;
+                            b = remainder;
+                        }
+                    }
+                    // A stride coprime to count visits every bin exactly once.
+                    if (a != 1) stride = count - 1;
+                    double draw = signal;
+                    if (varyByFrame >= 0.5) draw = frameRandom;
+                    int shift = (int) floor(draw * count);
+                    result = first + (stride * ((int) binIndex - first) + shift) % count;
+                }
+            }
+            """,minimum,maximum,vary,new Control("binIndex",0,0,32768),new Control("binPosition",0,0,1),
+            new Control("strideRandom",0,0,1),new Control("frameRandom",0,0,1));
+        var spectralGraph=new Graph();
+        var context=spectralGraph.add(new BinContextNode());
+        var select=spectralGraph.add(new GLGraphNode(GLNodeId.random(),selector.compositeDescriptor().nodeTypeId(),Map.of()));
+        var reader=spectralGraph.add(new BinReadNode());
+        var out=spectralGraph.add(new BinOutputNode());
+        var seedRelay=spectralGraph.add(new MathNode(),"operation","add","b",0.);
+        var strideSeed=spectralGraph.add(new MathNode(),"operation","add","b",1.);
+        var stride=spectralGraph.add(new BinRandomNode(),"by-bin",false,"by-frame",false);
+        var fixed=spectralGraph.add(new BinRandomNode(),"by-bin",false,"by-frame",false);
+        var frame=spectralGraph.add(new BinRandomNode(),"by-bin",false,"by-frame",true);
+        spectralGraph.wire(seedRelay,"audio-out",strideSeed,"a");
+        spectralGraph.wire(strideSeed,"audio-out",stride,"seed");
+        spectralGraph.wire(seedRelay,"audio-out",fixed,"seed");
+        spectralGraph.wire(seedRelay,"audio-out",frame,"seed");
+        spectralGraph.wire(stride,"out",select,"strideRandom");
+        spectralGraph.wire(fixed,"out",select,"signal");
+        spectralGraph.wire(frame,"out",select,"frameRandom");
+        spectralGraph.wire(context,"index",select,"binIndex");
+        spectralGraph.wire(context,"position",select,"binPosition");
+        spectralGraph.wire(select,"result",reader,"index");
+        spectralGraph.wire(reader,"real",out,"a");
+        spectralGraph.wire(reader,"imaginary",out,"b");
+        var ports=new ArrayList<GLCompositePortMapping>();
+        ports.add(input("spectrum",SignalCategory.SPECTRUM,context,"spectrum").withEndpoints(List.of(
+            new GLNodeEndpoint(context.id(),"spectrum"),new GLNodeEndpoint(reader.id(),"spectrum"))));
+        ports.add(output("out",SignalCategory.SPECTRUM,out,"spectrum"));
+        for(var c:List.of(minimum,maximum,vary))ports.add(control(c,select));
+        ports.add(new GLCompositePortMapping(GLNodePortDescriptor.input("seed",SignalCategory.VALUE.valueTypeId(),false,1),
+            new GLNodeEndpoint(seedRelay.id(),"a"),editor(seed)));
+        var spectral=asset("Internal - Scramble spectrum",spectralGraph,ports,Map.of(
+            SpectralGroups.MARKER,GLNodeValue.of(true),SpectralGroups.SKIP_EMPTY,GLNodeValue.of("false"),
+            "easyknack.kind",GLNodeValue.of("SPECTRUM")));
+        assets.put(spectral.id(),spectral);
+        audioSpectrum(SCRAMBLE_TITLE,spectral,minimum,maximum,seed,vary);
+    }
     static void stochasticBins(){
         var count=new Control("count",32,0,32767);var minimum=new Control("minimum",20,0,24000);var maximum=new Control("maximum",20000,0,24000);var seed=new Control("seed",0,0,16777215);var variation=new Control("amplitudeVariation",0,0,1);
         var selector=formula("Internal - Exact K affine bin selector", """
@@ -204,10 +273,14 @@ public class BuildEffectCatalogLibrary {
         try(var controller=new WorkspaceController()){controller.openDocument("Catalog check",new GLNodeGraphDocument(root,library.embeddedAssets(),List.of()));String graph=controller.audioGraph();if(!graph.startsWith("GRAPH "))throw new IllegalStateException(graph);return graph;}
     }
     public static void main(String[] args)throws Exception{
-        if(args.length>=3&&(args[0].equals("--append-stochastic")||args[0].equals("--append-digital-artifacts"))){
+        if(args.length>=3&&Set.of("--append-stochastic","--append-digital-artifacts","--append-scramble").contains(args[0])){
             var codec=new KnackDocumentCodec();GLNodeGraphDocument existing;
             try(var in=Files.newInputStream(Path.of(args[1]))){existing=NodeDocuments.prepare(codec.read(in,codec.currentSchemaVersion()));}
-            if(args[0].equals("--append-stochastic"))stochasticBins();else digitalArtifacts();
+            switch(args[0]){
+                case "--append-stochastic" -> stochasticBins();
+                case "--append-digital-artifacts" -> digitalArtifacts();
+                case "--append-scramble" -> scramble();
+            }
             var titles=top.stream().map(a->new NodeState(a.metadata()).text("easyknack.title","")).toList();
             if(existing.embeddedAssets().values().stream().anyMatch(a->titles.contains(new NodeState(a.metadata()).text("easyknack.title",""))))
                 throw new IllegalArgumentException("An added group already exists");
@@ -239,7 +312,7 @@ public class BuildEffectCatalogLibrary {
         spectral("17 Spectral Gate - hard threshold","result = signal;\nif (signal < threshold) result = 0;",false,new Control("threshold",5,0,1024));
         spectral("18 Spectral Contrast - fixed reference","result = (float) (reference * pow(max(0.0, (double) signal / reference), exponent));",false,new Control("reference",512,.0001,65536),new Control("exponent",2,.01,8));
         spectral("23 Robotization - zero phase","result = signal;",true);
-        blurStandard();whisper();ablinger();stochasticBins();digitalArtifacts();
+        blurStandard();whisper();ablinger();stochasticBins();digitalArtifacts();scramble();
         finish(Path.of(args[1]),args.length>2?args[2]:null);
         if(!Arrays.equals(sourceHash,java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(Path.of(args[0])))))throw new AssertionError("Source document changed");
         System.exit(0);
