@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Detect conflicting units on group outputs, including measurements routed through Value Average. Affected documents show the group and output in the audio diagnostic. Review the output's unit in Group Settings or use a Unit Converter for an explicit conversion.
+
 - Add unpaced offline rendering with a choice of discarding audio or using graph Audio Recorder nodes. Hardware audio and MIDI are available in real-time mode.
 - Add a gain-independent Irregularity output to Spectral Features. Earlier graphs retain their original port indices. Rebuild the native audio host.
 

@@ -45,8 +45,19 @@ final class GroupCompiler {
                     bindings.add(new Adapter(p,UnitFormat.FACTOR,key,unit,new NodeState(p.presentation().editorOptions()).number("default",0)));ports.add(p.withEndpoints(List.of()));continue;
                 }
                 if(p.publicPort().direction()==GLPortDirection.OUTPUT && p.isBound() && GroupUnits.numeric(p)) {
-                    var base=GroupUnits.base(original,d,p);var sourceUnit=GroupUnits.targetOrBase(original,d,p,base);
+                    var stored=original.findAsset(asset.id()).orElseThrow().compositeDescriptor().portMappings().stream()
+                        .filter(mapping->mapping.publicPort().id().equals(p.publicPort().id())).findFirst().orElse(p);
+                    var base=GroupUnits.base(original,d,stored);
+                    var sourceUnit=GroupUnits.outputSource(original,d,stored);
+                    if(sourceUnit!=null && sourceUnit!=base && !(sourceUnit==UnitFormat.NONE&&base==UnitFormat.FACTOR)
+                            && !(sourceUnit==UnitFormat.FACTOR&&base==UnitFormat.NONE))
+                        throw invalidOutputUnit(asset,p,base,sourceUnit);
                     var instances=java.util.stream.Stream.concat(java.util.stream.Stream.of(root),dependencies.stream()).flatMap(a->a.graph().nodes().stream()).filter(n->n.typeId().equals(d.nodeTypeId()));
+                    if(sourceUnit==null){
+                        if(GroupUnits.initial(p,base)!=base || instances.anyMatch(n->GroupUnits.selected(n,p,base)!=base))
+                            throw invalidOutputUnit(asset,p,base,null);
+                        ports.add(p);continue;
+                    }
                     boolean convert=GroupUnits.initial(p,base)!=sourceUnit || instances.anyMatch(n->GroupUnits.selected(n,p,base)!=sourceUnit);
                     if(!convert){ports.add(p);continue;}
                     String ukey=GroupUnits.unitKey(p.publicPort().id());
@@ -137,6 +148,13 @@ final class GroupCompiler {
         var registry=new GLCompositeGraphRegistry();
         for(var asset:expanded.values())registry.registerAsset(rewriteNested?rewrite(asset,adapters,declared):asset);
         return new Prepared(rewrite(GroupChoices.normalizeSelections(root,original),adapters,declared),registry);
+    }
+    private static IllegalArgumentException invalidOutputUnit(GLNodeGraphAsset asset,GLCompositePortMapping port,UnitFormat base,UnitFormat source){
+        var title=new NodeState(asset.metadata()).text("easyknack.title",asset.id());
+        var message=source==null
+            ? com.vin.easyknack.i18n.AppText.format("group.output.unit.unknown",title,port.publicPort().id())
+            : com.vin.easyknack.i18n.AppText.format("group.output.unit.conflict",title,port.publicPort().id(),base,source);
+        return new IllegalArgumentException(message);
     }
     private static GLNodeGraphAsset rewrite(GLNodeGraphAsset asset,Map<String,List<Adapter>> adapters,Map<String,Set<String>> declared){
         var graph=asset.graph();var nodes=graph.nodes().stream().map(raw->{

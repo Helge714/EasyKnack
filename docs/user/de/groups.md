@@ -18,6 +18,8 @@ Markiere Nodes und erstelle eine Gruppe. Öffne sie zum Bearbeiten; Input und Ou
 
 Ziehen einer Verbindung auf einen Grenz-Node legt schnell einen Port an. Prüfe danach Typ, Rate, Editor und Routing. Die erlaubten Einheiten müssen die Standardeinheit enthalten. Ein verbundener Eingang hat Vorrang vor seinem manuellen Wert.
 
+Bei einem Einheitenkonflikt nennt die Audiomeldung Gruppe und Ausgang. Wähle die Einheit in den Gruppeneinstellungen neu. Wenn die Quelle keine Einheit vorgibt und du den Zahlenwert umrechnen willst, setze einen **Unit Converter** vor den Ausgang.
+
 ## Copy Editor
 
 Copy Editor übernimmt einen passenden inneren Editor mit Typ, Grenzen und Einheiten. Auch öffentliche Editoren verschachtelter Gruppen können Quellen sein. Bei unterstützten Editoren ohne eigenen Port wählst du das zu steuernde Ziel ausdrücklich aus. Gekoppelte Originale erscheinen deaktiviert; ein Ziel kann nicht gleichzeitig von mehreren öffentlichen Editoren gesteuert werden. Nicht jeder Spezialeditor ist kopierbar. Änderungen an der Schnittstelle können unbrauchbare Verknüpfungen entfernen; prüfe danach deine Verdrahtung.

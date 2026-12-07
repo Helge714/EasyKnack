@@ -35,6 +35,47 @@ class GroupUnitsTest {
         return new GLNodeGraphDocument(new GLNodeGraphAsset("root",1,GLNodeGraphAssetKind.PROJECT,root.snapshot(),GLNodeEditorViewState.empty()),assets,List.of());
     }
     static GLNode group(WorkspaceController c){return c.workspace().editor().getNodes().stream().filter(n->n instanceof GroupViewFactory.GroupView).findFirst().orElseThrow();}
+    @Test void reloadedAverageOutputsRejectStaleUnitsAndKeepDeliberateConversions()throws Exception{
+        for(var unit:List.of("db","octave")){
+            var average=new ValueAverageNode();
+            var converter=new UnitConverterNode();
+            var producer=GLNodeId.random();
+            var mean=GLNodeId.random();
+            var graph=new GLNodeGraph();
+            graph.edit("Measurement",e->{
+                var values=new HashMap<>(converter.defaults());
+                values.put("to",GLNodeValue.of(unit));
+                e.addNode(new GLGraphNode(producer,converter.registration().id(),values));
+                e.addNode(new GLGraphNode(mean,average.registration().id(),average.defaults()));
+                e.addConnection(new GLGraphConnection(GLNodeConnectionId.random(),new GLNodeEndpoint(producer,"out"),new GLNodeEndpoint(mean,"in")));
+            });
+            for(var base:List.of("factor",unit)){
+                var port=new GLCompositePortMapping(GLNodePortDescriptor.output("Measurement",SignalCategory.VALUE.valueTypeId()),
+                    new GLNodeEndpoint(mean,"out"),new GLCompositePortPresentation(GLNodeInputEditorRegistry.NONE,true,Map.of(
+                        GroupUnits.BASE,GLNodeValue.of(base),GroupUnits.INITIAL,GLNodeValue.of(unit),
+                        GroupUnits.ALLOWED,GLNodeValue.of(List.of(unit)))));
+                var descriptor=new GLCompositeNodeDescriptor("test.measurement","test.measurement.asset",1,List.of(port));
+                var asset=new GLNodeGraphAsset(descriptor.assetId(),1,GLNodeGraphAssetKind.COMPOSITE,graph.snapshot(),GLNodeEditorViewState.empty(),Map.of(),descriptor);
+                var rootGraph=new GLNodeGraph();
+                rootGraph.edit("Use measurement",e->e.addNode(new GLGraphNode(GLNodeId.random(),descriptor.nodeTypeId(),Map.of())));
+                var root=new GLNodeGraphAsset("root",1,GLNodeGraphAssetKind.PROJECT,rootGraph.snapshot(),GLNodeEditorViewState.empty());
+                var document=new GLNodeGraphDocument(root,Map.of(asset.id(),asset),List.of());
+                var codec=new KnackDocumentCodec();
+                var bytes=new java.io.ByteArrayOutputStream();
+                codec.write(document,bytes);
+                var loaded=codec.read(new java.io.ByteArrayInputStream(bytes.toByteArray()),codec.currentSchemaVersion());
+                var registry=new GLCompositeGraphRegistry();
+                loaded.embeddedAssets().values().forEach(registry::registerAsset);
+                if(base.equals(unit)){
+                    var prepared=GroupCompiler.prepare(loaded.root(),registry);
+                    assertEquals(2,prepared.registry().findAsset(asset.id()).orElseThrow().graph().nodes().size());
+                }else{
+                    var error=assertThrows(IllegalArgumentException.class,()->GroupCompiler.prepare(loaded.root(),registry));
+                    assertTrue(error.getMessage().contains("Measurement"),error.getMessage());
+                }
+            }
+        }
+    }
     static GLSlider slider(WorkspaceController c){return group(c).getContents().stream().filter(GLSlider.class::isInstance).map(GLSlider.class::cast).findFirst().orElseThrow();}
     @Test void localAndConnectedUnitsRoundTripAndPreserveTheInternalHzContract()throws Exception{
         SwingUtilities.invokeAndWait(()->{for(boolean nested:new boolean[]{false,true})try(var c=new WorkspaceController();var reopened=new WorkspaceController()){

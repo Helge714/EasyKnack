@@ -18,6 +18,8 @@ Select nodes and create a group. Open it to edit; Input and Output connect its i
 
 Dragging a connection onto a boundary node creates a port quickly. Then check type, rate, editor and routing. Allowed units must include the default unit. A connected input takes priority over its manual value.
 
+When units conflict, the audio diagnostic names the group and output. Select its unit again in Group Settings. If the source has no unit and you want to convert its numeric value, place a **Unit Converter** before the output.
+
 ## Copy Editor
 
 Copy Editor inherits a suitable inner editor's type, bounds and units. Public editors of nested groups can also be sources. For supported editors without their own socket, explicitly select the controlled target. Coupled originals appear disabled; a target cannot be controlled by several public editors at once. Not every custom editor supports copying. Interface changes may remove unusable bindings; check your wiring afterwards.

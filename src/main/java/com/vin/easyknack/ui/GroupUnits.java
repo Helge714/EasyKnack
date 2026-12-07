@@ -2,6 +2,7 @@ package com.vin.easyknack.ui;
 import java.util.*;
 import com.vin.easyknack.nodes.*;
 import com.vingame.glswing.node.composite.*;
+import com.vingame.glswing.node.document.GLNodeGraphAsset;
 import com.vingame.glswing.node.model.*;
 
 /** Application unit policy stored in otherwise generic composite editor options. */
@@ -11,6 +12,45 @@ final class GroupUnits {
     static String unitKey(String port){return key(port)+".unit";}
     static UnitFormat target(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
         return target(registry,descriptor,port,new HashSet<>());
+    }
+    /** A null source means the producer has no established numeric unit. */
+    static UnitFormat outputSource(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
+        return outputSource(registry,descriptor,port,new HashSet<>());
+    }
+    private static UnitFormat outputSource(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port,Set<String> path){
+        if(!port.isBound())return null;
+        var asset=registry.findAsset(descriptor.assetId()).orElseThrow();
+        var endpoint=port.internalEndpoint();
+        if(GLCompositeForwarding.isInput(endpoint)){
+            return descriptor.portMappings().stream()
+                .filter(p->p.publicPort().id().equals(endpoint.portId()))
+                .findFirst().map(p->base(registry,descriptor,p)).orElse(null);
+        }
+        return outputSource(registry,asset,endpoint,path);
+    }
+    private static UnitFormat outputSource(GLCompositeGraphRegistry registry,GLNodeGraphAsset asset,GLNodeEndpoint endpoint,Set<String> path){
+        if(!path.add(asset.id()+"/"+endpoint))return null;
+        var node=asset.graph().findNode(endpoint.nodeId()).orElse(null);
+        if(node==null)return null;
+        var nested=registry.findComposite(node.typeId()).orElse(null);
+        if(nested!=null){
+            var inner=nested.portMappings().stream()
+                .filter(p->p.publicPort().id().equals(endpoint.portId())).findFirst().orElse(null);
+            if(inner==null)return null;
+            var source=outputSource(registry,nested,inner,path);
+            if(source==null&&!inner.presentation().editorOptions().containsKey(BASE))return null;
+            var declared=declaredBase(inner,source);
+            return selected(node,inner,declared);
+        }
+        var definition=NodeRegistry.find(node.typeId()).orElse(null);
+        if(definition instanceof ValueAverageNode && Set.of("out","deviation","minimum","maximum").contains(endpoint.portId())){
+            var input=new GLNodeEndpoint(node.id(),ValueAverageNode.IN.value());
+            return asset.graph().connections().stream().filter(w->w.input().equals(input)).findFirst()
+                .map(w->outputSource(registry,asset,w.output(),path)).orElse(null);
+        }
+        return definition==null?null:definition.layout(new NodeState(node.properties())).rows().stream()
+            .filter(r->r.id().equals(endpoint.portId())&&r.formats()!=null)
+            .map(NodeBuilder.Row::unit).findFirst().orElse(null);
     }
     /** Unformatted numeric endpoints use the group's declared base without implicit conversion. */
     static UnitFormat targetOrBase(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor d,GLCompositePortMapping p,UnitFormat base){
@@ -75,7 +115,14 @@ final class GroupUnits {
     }
     static UnitFormat base(GLCompositeGraphRegistry registry,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
         if(GroupInputSettings.checkbox(port))return UnitFormat.FACTOR;
-        return port.presentation().editorOptions().containsKey(BASE)?UnitFormat.fromId(new NodeState(port.presentation().editorOptions()).text(BASE,"factor")):target(registry,descriptor,port);
+        if(port.presentation().editorOptions().containsKey(BASE))return declaredBase(port,UnitFormat.NONE);
+        if(port.publicPort().direction()==GLPortDirection.OUTPUT)
+            return Objects.requireNonNullElse(outputSource(registry,descriptor,port),UnitFormat.NONE);
+        return target(registry,descriptor,port);
+    }
+    private static UnitFormat declaredBase(GLCompositePortMapping port,UnitFormat fallback){
+        var stored=port.presentation().editorOptions().get(BASE);
+        return stored==null?fallback:UnitFormat.fromId((String)stored.toJavaValue());
     }
     static List<UnitFormat> allowed(GLCompositePortMapping port,UnitFormat base){
         var raw=port.presentation().editorOptions().get(ALLOWED);

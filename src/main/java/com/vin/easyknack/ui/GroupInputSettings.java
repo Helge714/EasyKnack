@@ -48,7 +48,7 @@ final class GroupInputSettings extends GLContainer {
         source.addActionListener(e->edit(this::copySource));
         integer.addActionListener(e->edit(()->{var p=editor.selectedPort();save(p.presentation().inputEditorId(),integerOptions(p.presentation().editorOptions(),integer.isSelected()),selectedKind(p));}));
         sliderStyle.addActionListener(e->edit(()->{var p=editor.selectedPort();if(p==null||sliderStyle.getSelectedItem()==null)return;var options=new HashMap<>(p.presentation().editorOptions());options.put("presentation",GLNodeValue.of(sliderStyle.getSelectedItem()==SliderStyle.BAR?"bar":"buttons"));save(p.presentation().inputEditorId(),options,selectedKind(p));}));
-        initialUnit.addActionListener(e->edit(()->{var p=editor.selectedPort();var selected=initialUnit.getSelectedItem();if(p==null||selected==null)return;var options=new HashMap<>(p.presentation().editorOptions());var base=GroupUnits.base(groups,asset().compositeDescriptor(),p);var allowed=new ArrayList<>(GroupUnits.allowed(p,base));if(!base.compatible(selected)){if(selectedKind(p)==Kind.COPY)return;base=selected;allowed=new ArrayList<>(selected.compatible());}if(!allowed.contains(selected))allowed.add(selected);options.put(GroupUnits.BASE,GLNodeValue.of(base.id()));options.put(GroupUnits.ALLOWED,GLNodeValue.of(allowed.stream().map(UnitFormat::id).toList()));options.put(GroupUnits.INITIAL,GLNodeValue.of(selected.id()));save(p.presentation().inputEditorId(),options,selectedKind(p));}));
+        initialUnit.addActionListener(e->edit(this::chooseInitialUnit));
         for(var field:List.of(minimum,maximum,value))field.addActionListener(e->edit(()->sliderValues(field)));
     }
     private void edit(Runnable action){if(updating)return;updating=true;try{action.run();status.setText("");}catch(RuntimeException ex){status.setText(ex.getMessage());}finally{updating=false;refresh();editor.refresh();}}
@@ -193,6 +193,28 @@ final class GroupInputSettings extends GLContainer {
             var current=row.editor() instanceof Editor.Trigger?ProcessingRate.EVENT:row.kind()==NodeBuilder.RowKind.EDITOR?ProcessingRate.CONTROL:row.adaptive()?ProcessingRate.AUTO:row.rate();
             if(current==ProcessingRate.AUDIO||current==ProcessingRate.EVENT)return current;if(current==ProcessingRate.AUTO)result=current;
         }return result;
+    }
+    private void chooseInitialUnit(){
+        var port=editor.selectedPort();var selected=initialUnit.getSelectedItem();
+        if(port==null||selected==null)return;
+        var descriptor=asset().compositeDescriptor();
+        var base=GroupUnits.base(groups,descriptor,port);
+        var allowed=new ArrayList<>(GroupUnits.allowed(port,base));
+        if(port.publicPort().direction()==GLPortDirection.OUTPUT){
+            var source=GroupUnits.outputSource(groups,descriptor,port);
+            if(source!=null && !source.compatible(selected))return;
+            base=source==null?selected:source;
+            allowed.removeIf(unit->!unit.compatible(selected));
+        }else if(!base.compatible(selected)){
+            if(selectedKind(port)==Kind.COPY)return;
+            base=selected;allowed=new ArrayList<>(selected.compatible());
+        }
+        if(!allowed.contains(selected))allowed.add(selected);
+        var options=new HashMap<>(port.presentation().editorOptions());
+        options.put(GroupUnits.BASE,GLNodeValue.of(base.id()));
+        options.put(GroupUnits.ALLOWED,GLNodeValue.of(allowed.stream().map(UnitFormat::id).toList()));
+        options.put(GroupUnits.INITIAL,GLNodeValue.of(selected.id()));
+        save(port.presentation().inputEditorId(),options,selectedKind(port));
     }
     private void unitChoices(GLCompositePortMapping p,boolean copied){
         var base=GroupUnits.base(groups,asset().compositeDescriptor(),p);var allowed=GroupUnits.allowed(p,base);var initial=GroupUnits.initial(p,base);
