@@ -10,13 +10,13 @@ coalesced. Pending manual button presses in one audio block produce one trigger
 at sample zero. Numeric value events remain unchanged.
 
 Trigger Counter outputs a held audio-rate **Index** and the original **Trigger**.
-The first trigger has index 1, the next 2, etc. Index is updated at the trigger's
+The first trigger has index 0, the next 1, etc. Index is updated at the trigger's
 sample, so downstream Math/Comparator nodes see the new value. Reset sets the
-index to 0 without emitting a trigger; the next trigger has index 1. Reset
-is applied first when both inputs trigger at the same sample.
+index to 0 without emitting a trigger; the next trigger also has index 0. Reset
+takes precedence when both inputs trigger at the same sample.
 
-With Wrap enabled, Count selects the number of indices (Count 4: 1, 2, 3, 4, 1).
-Count is a control input. Without Wrap, the counter saturates at 16777216, the
+With Wrap enabled, Count selects the number of indices (Count 4: 0, 1, 2, 3, 0).
+Count is a control input. Without Wrap, the counter saturates at 16777215, the
 largest index before integer increments cease to be exact in the float format.
 
 Trigger Filter samples Condition at each incoming trigger and passes the trigger
@@ -25,7 +25,7 @@ changing Condition alone never creates one. Condition accepts Audio or Control.
 
 Example: Clock → Counter. Counter Index → Comparator A, operation `==`, B = 2.
 Counter Trigger → Filter Trigger; Comparator Out → Filter Condition. This passes
-index 2 (the second trigger). Enable Wrap with Count 4 to repeat every four triggers.
+index 2 (the third trigger). Enable Wrap with Count 4 to repeat every four triggers.
 Leave the Comparator rate on Auto/Audio; forcing Control samples once per block.
 
 Both nodes appear under Modulation and bypass the trigger path when muted.

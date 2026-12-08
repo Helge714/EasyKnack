@@ -2,7 +2,7 @@
 
 ## Übersicht
 
-Zählt Eingangstrigger und gibt den aktuellen Zählerstand aus.
+Zählt Eingangstrigger und gibt deren nullbasierten Index aus.
 
 ## Eingänge
 
@@ -17,12 +17,12 @@ Zählt Eingangstrigger und gibt den aktuellen Zählerstand aus.
 
 | [Bezeichnung](../../user/de/reference-tables.md#name) | [Datentyp](../../user/de/data-types.md) | [Wertebereich](../../user/de/reference-tables.md#range) | [Rate](../../user/de/rates.md) | [Kanal](../../user/de/data-types.md#channels) |
 | --- | --- | --- | --- | --- |
-| Index | [Wert](../../user/de/data-types.md#value) | 0–16 777 216 | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
+| Index | [Wert](../../user/de/data-types.md#value) | 0–16 777 215 | [Audio](../../user/de/rates.md#audio) | [Auto](../../user/de/data-types.md#channels) |
 | Trigger | [Trigger](../../user/de/data-types.md#trigger) | — | [Trigger](../../user/de/rates.md#trigger) | [Auto](../../user/de/data-types.md#channels) |
 
 ## Verhalten
 
-Der Index startet bei 0 und steigt beim ersten Trigger auf 1. Zwischen Ereignissen bleibt der Index erhalten. Bei aktivem Wrap ist Count der letzte Index, bevor der nächste Trigger wieder bei 1 beginnt. Ohne Wrap zählt der Node bis 16 777 216. Reset setzt den Index auf 0 und wird vor einem gleichzeitigen Trigger angewendet. Der Trigger-Ausgang reicht die gezählten Ereignisse weiter.
+Der erste Trigger liefert Index 0; folgende erhöhen ihn. Zwischen Ereignissen bleibt der Index erhalten. Wrap durchläuft 0…Count−1; ohne Wrap sättigt der Zähler bei 16 777 215. Reset bereitet Index 0 vor; ein gleichzeitiger Trigger zählt weiterhin als erstes Ereignis. Der Trigger-Ausgang reicht die gezählten Ereignisse weiter.
 
 ## Mute
 

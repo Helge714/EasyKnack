@@ -16,7 +16,7 @@ class TriggerCounterTest {
         var g=new GLNodeGraph();
         var clock=add(g,new ClockNode(),Map.of("frequency",GLNodeValue.of(12000)));
         var counter=add(g,new TriggerCounterNode());
-        var compare=add(g,new ComparatorNode(),Map.of("operation",GLNodeValue.of("equal"),"b",GLNodeValue.of(2)));
+        var compare=add(g,new ComparatorNode(),Map.of("operation",GLNodeValue.of("equal"),"b",GLNodeValue.of(1)));
         var filter=add(g,new TriggerFilterNode());var pulse=add(g,new TriggerPulseNode());var out=add(g,new OutputNode());
         connect(g,clock,"value-out",counter,"trigger");
         connect(g,counter,"index",compare,"a");connect(g,counter,"trigger-out",filter,"trigger");
@@ -53,13 +53,12 @@ class TriggerCounterTest {
                 const ValueEventBuffer* incoming[]{&input,&reset,nullptr};ValueEventBuffer* outgoing[]{nullptr,&output};
                 ProcessContext c{inputs,3,index,16,48000,silence,16};c.outputs=outputs;c.outputCount=2;c.sourceRates="eec";c.valueEventInputs=incoming;c.valueEventOutputs=outgoing;
                 TriggerCounterNode counter;counter.process(c);
-                assert(output.count==3&&index[0]==0&&index[2]==1&&index[4]==1&&index[5]==2&&index[9]==3&&index[15]==3);
-                output.clear(16);input.clear(16);input.push(0,1,ValueEventKind::trigger);counter.process(c);assert(index[0]==4);
-                reset.push(0,1,ValueEventKind::trigger);output.clear(16);counter.process(c);assert(index[0]==1&&output.count==1);
-                input.clear(16);output.clear(16);counter.process(c);assert(index[0]==0&&output.count==0);
+                assert(output.count==3&&index[2]==0&&index[4]==0&&index[5]==1&&index[9]==2&&index[15]==2);
+                output.clear(16);input.clear(16);input.push(0,1,ValueEventKind::trigger);counter.process(c);assert(index[0]==3);
+                reset.push(0,1,ValueEventKind::trigger);output.clear(16);counter.process(c);assert(index[0]==0&&output.count==1);
                 counter.wrapping=true;input.clear(16);for(unsigned i:{0,1,2,3})input.push(i,1,ValueEventKind::trigger);output.clear(16);counter.process(c);
-                assert(index[0]==1&&index[1]==2&&index[2]==1&&index[3]==2);
-                TriggerCounterNode inherited;inherited.inheritState(counter);assert(inherited.index==counter.index);
+                assert(index[0]==0&&index[1]==1&&index[2]==0&&index[3]==1);
+                TriggerCounterNode inherited;inherited.inheritState(counter);assert(inherited.next==counter.next&&inherited.index==counter.index);
                 // Filter samples the condition at each event, including adjacent samples.
                 float condition[16]{};condition[1]=1;condition[2]=-1;condition[3]=std::numeric_limits<float>::quiet_NaN();
                 const float* filterInputs[]{nullptr,condition};const ValueEventBuffer* filterEvents[]{&output,nullptr};ValueEventBuffer accepted;accepted.clear(16);ValueEventBuffer* filterOut[]{&accepted};

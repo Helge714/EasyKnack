@@ -2,8 +2,6 @@
 
 ## Unreleased - 0.5.0
 
-- Trigger Counter now emits Index 1 on the first trigger after start or reset. With Wrap it cycles from 1 through Count. Existing comparisons or zero-based lookups may need to be shifted by one.
-
 - Group outputs now pass their numeric values through unchanged. Their unit is a label, with the connected source unit used by default when known. Existing groups that relied on automatic output conversion need an explicit Unit Converter.
 
 - Add unpaced offline rendering with a choice of discarding audio or using graph Audio Recorder nodes. Hardware audio and MIDI are available in real-time mode.
