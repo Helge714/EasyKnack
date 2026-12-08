@@ -22,7 +22,7 @@ Counts incoming triggers and exposes their zero-based index.
 
 ## Behavior
 
-The first trigger outputs Index 0; subsequent triggers increment it. Index is held between events. Wrap cycles through 0…Count−1; without Wrap the counter saturates at 16 777 215. Reset prepares Index 0; a simultaneous Trigger is still counted as the first event. The Trigger output forwards counted events.
+Index is initially 0. Every trigger advances the current index. Index is held between events. Wrap cycles through 0…Count−1; without Wrap the counter saturates at 16 777 215. Reset prepares Index 0; a simultaneous Trigger advances from 0. The Trigger output forwards counted events.
 
 ## Mute
 

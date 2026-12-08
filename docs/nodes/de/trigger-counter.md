@@ -22,7 +22,7 @@ Zählt Eingangstrigger und gibt deren nullbasierten Index aus.
 
 ## Verhalten
 
-Der erste Trigger liefert Index 0; folgende erhöhen ihn. Zwischen Ereignissen bleibt der Index erhalten. Wrap durchläuft 0…Count−1; ohne Wrap sättigt der Zähler bei 16 777 215. Reset bereitet Index 0 vor; ein gleichzeitiger Trigger zählt weiterhin als erstes Ereignis. Der Trigger-Ausgang reicht die gezählten Ereignisse weiter.
+Der Index steht anfangs auf 0. Jeder Trigger schaltet vom aktuellen Index zum nächsten weiter. Zwischen Ereignissen bleibt der Index erhalten. Wrap durchläuft 0…Count−1; ohne Wrap sättigt der Zähler bei 16 777 215. Reset bereitet Index 0 vor; ein gleichzeitiger Trigger zählt von 0 weiter. Der Trigger-Ausgang reicht die gezählten Ereignisse weiter.
 
 ## Mute
 
