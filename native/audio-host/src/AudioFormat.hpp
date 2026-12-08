@@ -1,5 +1,7 @@
 #pragma once
 #include <algorithm>
+#include <atomic>
+#include <cmath>
 #include <stdexcept>
 #include <vector>
 
@@ -10,7 +12,14 @@ inline int blockSize=256;
 inline unsigned sampleRate=48000;
 enum class RenderMode { realtime, offlineDiscard, offlineRecord };
 inline RenderMode renderMode=RenderMode::realtime;
+inline std::atomic<float> monitorGain{0.2f};
+inline std::atomic<bool> outputClipped{false};
+inline std::atomic<bool> limitRecordingPeak{false};
 inline bool offlineRendering() noexcept { return renderMode!=RenderMode::realtime; }
+inline float monitorSample(float value) noexcept {
+    if(std::abs(value)>1.f && !offlineRendering())outputClipped.store(true,std::memory_order_relaxed);
+    return std::clamp(value,-1.f,1.f);
+}
 inline void configureAudioFormat(unsigned rate,int frames){
     if(rate<8000||rate>192000||frames<32||frames>maxBlockSize||(frames&(frames-1)))
         throw std::invalid_argument("Invalid audio format: sample rate 8000..192000 Hz, power-of-two block size 32..2048 required");

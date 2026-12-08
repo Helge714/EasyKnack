@@ -144,7 +144,7 @@ public:
     float input(const std::string& id,std::size_t channel,std::size_t frame)const noexcept override{float value=0;for(auto& s:streams)if(s->endpoint.input&&s->matches(id))value+=s->block[frame*2+channel%2];return value;}
     void output(const std::string& id,std::size_t channel,const float* samples,std::size_t frames)noexcept override{for(auto& s:streams)if(!s->endpoint.input&&s->matches(id))for(std::size_t i=0;i<frames;i++)s->block[i*2+channel%2]+=samples[i];}
     void endBlock(const float* gain,std::size_t frames)noexcept override{
-        for(auto& s:streams)if(!s->endpoint.input){float peak=0;for(std::size_t i=0;i<frames;i++)for(unsigned c=0;c<2;c++){auto& value=s->block[i*2+c];value=std::clamp(value*gain[i],-1.f,1.f);peak=std::max(peak,std::abs(value));}auto old=s->peak.load();while(old<peak&&!s->peak.compare_exchange_weak(old,peak)){}
+        for(auto& s:streams)if(!s->endpoint.input){float peak=0;for(std::size_t i=0;i<frames;i++)for(unsigned c=0;c<2;c++){auto& value=s->block[i*2+c];value=monitorSample(value*gain[i]);peak=std::max(peak,std::abs(value));}auto old=s->peak.load();while(old<peak&&!s->peak.compare_exchange_weak(old,peak)){}
             if(s->master&&direct)std::copy_n(s->block.data(),frames*2,direct+offset*2);else s->ring.write(s->block.data(),frames);
         }offset+=frames;
     }

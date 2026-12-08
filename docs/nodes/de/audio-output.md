@@ -4,6 +4,8 @@
 
 Sendet Audio an ein Ausgabegerät.
 
+Der **Audio-Out-Pegel** unter **Einstellungen → Audio/MIDI** gilt für alle Audio-Ausgänge. Der Standard entspricht etwa −14 dB. Bei Clipping hinter dieser Absenkung zeigt die Statusleiste eine Meldung an. Die Gerätelautstärke lässt sich separat steuern.
+
 macOS verwendet Core Audio mit wählbaren Hardware-Kanalpaaren und mehreren Geräten.
 Lautstärke ist nur regelbar, wenn das Gerät Hardware-Lautstärke bereitstellt.
 Gekoppelte Regler folgen Änderungen der Desktop-Standardlautstärke proportional;

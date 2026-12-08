@@ -1,4 +1,5 @@
 #pragma once
+#include "../AudioFormat.hpp"
 #include "AudioBackend.hpp"
 #include "AsioDrivers.hpp"
 #include "AsioSamples.hpp"
@@ -212,10 +213,10 @@ public:
             hasOutput=true;
             for (std::size_t f=0;f<count;++f) {
                 auto l=pair.block[2*f]*gain[f],r=pair.block[2*f+1]*gain[f];
-                if (pair.left==pair.right) channels[pair.left].format.write(buffers[pair.left].buffers[index],offset+f,(l+r)*.5f);
+                if (pair.left==pair.right) channels[pair.left].format.write(buffers[pair.left].buffers[index],offset+f,monitorSample((l+r)*.5f));
                 else {
-                    channels[pair.left].format.write(buffers[pair.left].buffers[index],offset+f,l);
-                    channels[pair.right].format.write(buffers[pair.right].buffers[index],offset+f,r);
+                    channels[pair.left].format.write(buffers[pair.left].buffers[index],offset+f,monitorSample(l));
+                    channels[pair.right].format.write(buffers[pair.right].buffers[index],offset+f,monitorSample(r));
                 }
             }
         }

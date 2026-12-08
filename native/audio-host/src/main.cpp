@@ -71,6 +71,18 @@ int main(int argc, char** argv) {
                 line=readLine(client,commands);
                 backend.poll();midi->poll();volume.poll();
                 if(line=="AUDIO_FORMAT"){sendLine(client,"OK "+std::to_string(easyknack::sampleRate)+" "+std::to_string(easyknack::blockSize));continue;}
+                if(line=="OUTPUT_CLIP"){
+                    sendLine(client,easyknack::outputClipped.exchange(false)?"OK 1":"OK 0");continue;
+                }
+                if(line.rfind("AUDIO_LEVELS ",0)==0){
+                    std::istringstream args(line.substr(13));float db;int limit;std::string extra;
+                    if(!(args>>db>>limit)||args>>extra||!std::isfinite(db)||db< -60||db>0||(limit!=0&&limit!=1)){
+                        sendLine(client,"ERR invalid audio levels");continue;
+                    }
+                    easyknack::monitorGain.store(std::pow(10.f,db/20.f),std::memory_order_relaxed);
+                    easyknack::limitRecordingPeak.store(limit!=0,std::memory_order_relaxed);
+                    sendLine(client,"OK");continue;
+                }
                 if(line.rfind("VOLUME ",0)==0) {
                     std::istringstream args(line.substr(7)); std::string token,extra; float scalar;
                     if(!(args>>token>>scalar) || args>>extra || !std::isfinite(scalar) || scalar<0 || scalar>1)

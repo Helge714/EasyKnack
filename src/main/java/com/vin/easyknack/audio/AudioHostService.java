@@ -60,6 +60,9 @@ public final class AudioHostService implements AutoCloseable {
     private String sentDrivers;
     private volatile boolean discoveryRequested = true;
     private long nextDiscovery, nextMeters, nextVolumes, nextAnalysis;
+    private String sentAudioLevels;
+    private boolean audioLevelsUnsupported;
+    private long clipUntil;
     private String routingStatus = "";
     private volatile String volumeLinks="VOLUME_LINKS";
     private String sentVolumeLinks;
@@ -125,10 +128,18 @@ public final class AudioHostService implements AutoCloseable {
                 client = new AudioHostClient();
                 client.start(executable,nullDevice,rate,frames,mode);openedMode=mode;openedExecutable=executable;openedRate=rate;openedFrames=frames;sentDrivers=null;
                 diagnosticsUnavailable=false;
+                sentAudioLevels=null;audioLevelsUnsupported=false;clipUntil=0;
                 SwingUtilities.invokeLater(()->diagnosticsListener.accept(null));
                 nextDiscovery = 0;
             }
             if (client == null) return;
+            double outputDb=nullDevice?ApplicationSettings.DEFAULT_OUTPUT_DB:ApplicationSettings.audioOutputDb();
+            boolean limitRecording=!nullDevice&&ApplicationSettings.limitRecordingPeak();
+            String levels="AUDIO_LEVELS "+outputDb+" "+(limitRecording?1:0);
+            if(!audioLevelsUnsupported&&!levels.equals(sentAudioLevels)){
+                try{client.command(levels);sentAudioLevels=levels;}
+                catch(AudioHostClient.CommandRejectedException unsupported){audioLevelsUnsupported=true;}
+            }
             String drivers=MidiDriverInput.command();
             if(!drivers.equals(sentDrivers)){client.command(drivers);sentDrivers=drivers;}
             var driverEvents=MidiDriverInput.parse(client.command("MIDI_DRIVER_EVENTS"));
@@ -203,6 +214,13 @@ public final class AudioHostService implements AutoCloseable {
                 SwingUtilities.invokeLater(()->{if(!closed)diagnosticsListener.accept(diagnostic);});
                 meter=playing&&diagnostic.frames()>0?diagnostic.label():"Render — "+state;
             }catch(java.io.IOException unsupported){diagnosticsUnavailable=true;SwingUtilities.invokeLater(()->diagnosticsListener.accept(null));}
+            if(!audioLevelsUnsupported){
+                if(client.command("OUTPUT_CLIP").equals("OK 1"))clipUntil=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+                if(playing&&mode==AudioRenderMode.REALTIME&&System.nanoTime()<clipUntil)
+                    meter+=" · "+com.vin.easyknack.i18n.AppText.text("audio.outputClip");
+            }else if(outputDb!=ApplicationSettings.DEFAULT_OUTPUT_DB||limitRecording){
+                meter+=" · "+com.vin.easyknack.i18n.AppText.text("audio.levelsUnsupported");
+            }
             loadStatus(meter);
             String routing = AudioEndpoint.unhex(client.command("ROUTING_STATUS").substring(3));
             if (state != State.PAUSED && !routing.equals(routingStatus)) {

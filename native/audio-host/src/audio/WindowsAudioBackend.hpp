@@ -1,4 +1,5 @@
 #pragma once
+#include "../AudioFormat.hpp"
 // Only this backend knows WASAPI, Windows process IDs and miniaudio devices.
 #include "AudioBackend.hpp"
 #include "AudioRenderAhead.hpp"
@@ -432,7 +433,7 @@ public:
         for (auto& stream : streams) if (!stream->input && stream->initialized && !stream->failed.load(std::memory_order_relaxed)) {
             float peak=0;
             for (std::size_t i=0; i<frames; ++i) for (unsigned channel=0; channel<2; ++channel)
-                stream->block[2*i+channel] = std::clamp(stream->block[2*i+channel] * gain[i], -1.f, 1.f);
+                stream->block[2*i+channel] = monitorSample(stream->block[2*i+channel] * gain[i]);
             for(std::size_t i=0;i<frames*2;++i) peak=std::max(peak,std::abs(stream->block[i]));
             stream->peak.store(std::max(peak,stream->peak.load(std::memory_order_relaxed)),std::memory_order_relaxed);
             if (stream.get()==master && directOutput)

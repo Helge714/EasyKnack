@@ -60,3 +60,5 @@ Aufnahme speichern unter exportiert eine abgeschlossene Aufnahme im aufgenommene
 [Node-Verzeichnis](index.md) · [English](../en/audio-recorder.md)
 
 Neue Recorder verwenden standardmäßig `Dokumente/EasyKnack/Recordings/Recording.wav` im Dokumenteordner des Systems. Bestehende Zielpfade bleiben erhalten.
+
+Unter **Einstellungen → Audio/MIDI → Aufnahmepegel** gilt die Auswahl ab dem nächsten Take. **Originalpegel** bewahrt die Signalwerte in Float-WAV. **Spitzen auf −1 dBFS absenken** skaliert einen lauteren Take beim Abschließen mit einem Faktor für die gesamte Datei. Bei MP3 gilt die Grenze vor dem Encodieren. Der Audio-Out-Pegel wirkt nur auf die Wiedergabe.

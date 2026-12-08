@@ -1,5 +1,7 @@
 # Audio Recorder
 
+Choose **Recording level** under **Settings → Audio/MIDI** for the next take. **Original level** preserves signal values in float WAV. **Attenuate peaks to −1 dBFS** applies one gain factor to a louder take when it is finalized. For MP3 the ceiling applies before encoding. The Audio Out level affects playback only.
+
 ## Overview
 
 Records triggered audio takes as WAV or MP3 files.

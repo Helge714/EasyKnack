@@ -1,5 +1,7 @@
 # Audio Output
 
+The **Audio Out level** under **Settings → Audio/MIDI** applies to all audio outputs. The default is about −14 dB. The status bar indicates clipping after this gain. Device volume is a separate control.
+
 ## Overview
 
 Sends audio to an output device.

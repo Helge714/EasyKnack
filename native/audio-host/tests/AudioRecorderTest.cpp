@@ -54,19 +54,35 @@ int main(int argc,char** argv){
     const float* poly[]{l,l,nullptr,nullptr,nullptr,nullptr};c.inputs=poly;c.inputCount=6;c.rightInputs=nullptr;
     start.push(0,1,ValueEventKind::trigger);const ValueEventBuffer* pe[]{nullptr,nullptr,&start,nullptr,&end,nullptr};c.valueEventInputs=pe;node->process(c);node.reset();
     data=samples(root/"voices.wav",2);assert(data.size()==16&&data[2]==2&&data[3]==2);
+    // One factor scales both channels across write packets and normalization chunks.
+    limitRecordingPeak.store(true);
+    auto limited=root/"Limited.wav";
+    session=AudioRecording::create(limited.u8string(),true,1,2,48000,3000,"");
+    std::vector<float> loud(6000);for(std::size_t i=0;i<loud.size();i+=2){loud[i]=2.f;loud[i+1]=-.5f;}
+    assert(session->push(1)&&session->push(2,loud.data(),loud.size())&&session->push(3));session.reset();
+    data=samples(limited,2);assert(data.size()==loud.size());
+    for(std::size_t i=0;i<data.size();i+=2){assert(std::abs(data[i]-.89125094f)<1e-6f);assert(data[i+1]==-.25f*data[i]);}
+    auto quiet=root/"Quiet.wav";
+    session=AudioRecording::create(quiet.u8string(),true,1,1,48000,8,"");
+    assert(session->push(1)&&session->push(2,x,2)&&session->push(3));session.reset();
+    assert(samples(quiet,1)==std::vector<float>(x,x+2));
+    assert(monitorSample(.5f)==.5f&&!outputClipped.exchange(false));
+    assert(monitorSample(-1.5f)==-1.f&&outputClipped.exchange(false)&&!outputClipped.exchange(false));
     // Native Windows encoding is optional at runtime; on this test machine it must
     // produce decodable mono/stereo MP3 and preserve an existing numbered take.
 #ifdef _WIN32
     for(unsigned channels:{1u,2u}){
+        limitRecordingPeak.store(channels==2);
         auto target=root/std::filesystem::u8path("MP3_ä_"+std::to_string(channels)+".mp3");
         auto take=AudioRecording::create(target.u8string(),false,2,channels,48000,256,"");assert(take->push(1));
         std::array<float,512> wave{};for(int b=0;b<200;b++){
-            for(int i=0;i<256;i++)for(unsigned ch=0;ch<channels;ch++)wave[i*channels+ch]=.5f*std::sin(6.283185307179586*440*(b*256+i)/48000);
+            for(int i=0;i<256;i++)for(unsigned ch=0;ch<channels;ch++)wave[i*channels+ch]=(channels==2?2.f:.5f)*std::sin(6.283185307179586*440*(b*256+i)/48000);
             assert(take->push(2,wave.data(),256*channels));
         }assert(take->push(3));take.reset();
         auto path=target;drmp3 decoder{};assert(drmp3_init_file_w(&decoder,path.c_str(),nullptr));assert(decoder.channels==channels&&decoder.sampleRate==48000);
         std::vector<float> decoded(60000*channels);auto frames=drmp3_read_pcm_frames_f32(&decoder,60000,decoded.data());drmp3_uninit(&decoder);if(frames<51200||frames>=55000)std::fprintf(stderr,"MP3 channels=%u decoded=%llu\n",channels,static_cast<unsigned long long>(frames));assert(frames>=51200&&frames<55000);
-        double power=0;for(std::size_t i=0;i<frames*channels;i++){assert(std::isfinite(decoded[i]));power+=decoded[i]*decoded[i];}assert(std::sqrt(power/(frames*channels))>.2);
+        double power=0;for(std::size_t i=0;i<frames*channels;i++){assert(std::isfinite(decoded[i]));power+=decoded[i]*decoded[i];}
+        auto rms=std::sqrt(power/(frames*channels));assert(rms>.2);if(channels==2)assert(rms>.5&&rms<.68);
         auto bytes=std::filesystem::file_size(path);take=AudioRecording::create(target.u8string(),false,2,channels,48000,256,"");take->push(1);take->push(2,wave.data(),256*channels);take->push(3);take.reset();assert(!std::filesystem::exists(target));assert(std::filesystem::file_size(root/std::filesystem::u8path(target.stem().u8string()+"_01.mp3"))==bytes);assert(std::filesystem::exists(root/std::filesystem::u8path(target.stem().u8string()+"_02.mp3")));
     }
 #endif

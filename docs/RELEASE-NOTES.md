@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add a configurable Audio Out gain and a clipping indicator in the status bar. The default retains the previous playback gain. The Audio Recorder can optionally attenuate completed takes to a −1 dBFS sample peak while preserving their dynamics. Rebuild the audio host.
+
 - Trigger Counter advances from index 0 on the first trigger after start or reset. With Wrap it stays within 0 through Count minus 1. Existing graphs that filter the first trigger by index should account for the increment.
 
 - Group outputs now pass their numeric values through unchanged. Their unit is a label, with the connected source unit used by default when known. Existing groups that relied on automatic output conversion need an explicit Unit Converter.

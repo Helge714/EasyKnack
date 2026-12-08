@@ -12,11 +12,17 @@ class AudioRecorderTest {
   var values=new java.util.HashMap<>(recorder.defaults());values.put("file",com.vingame.glswing.node.model.GLNodeValue.of(target.toString()));
   graph.edit("Record",e->{e.addNode(new com.vingame.glswing.node.model.GLGraphNode(source,osc.registration().id(),osc.defaults()));e.addNode(new com.vingame.glswing.node.model.GLGraphNode(sink,recorder.registration().id(),values));e.addConnection(new com.vingame.glswing.node.model.GLGraphConnection(com.vingame.glswing.node.model.GLNodeConnectionId.random(),new com.vingame.glswing.node.model.GLNodeEndpoint(source,"audio-out"),new com.vingame.glswing.node.model.GLNodeEndpoint(sink,"audio-in")));});
   try(var host=new com.vin.easyknack.audio.AudioHostClient()){
-   host.start(com.vin.easyknack.audio.AudioHostClient.defaultExecutable(),true);assertEquals("OK",host.command(com.vin.easyknack.audio.AudioGraphEncoder.encode(graph.snapshot())));host.command("PLAY");host.command("TRIGGER "+sink+":start");
+   host.start(com.vin.easyknack.audio.AudioHostClient.defaultExecutable(),true);
+   assertEquals("OK",host.command("AUDIO_LEVELS -60 1"));
+   assertEquals("OK 0",host.command("OUTPUT_CLIP"));
+   assertEquals("OK",host.command(com.vin.easyknack.audio.AudioGraphEncoder.encode(graph.snapshot())));host.command("PLAY");host.command("TRIGGER "+sink+":start");
    awaitState(host,sink.toString(),1);
    graph.edit("Frequency",e->e.setProperty(source,"frequency",com.vingame.glswing.node.model.GLNodeValue.of(660.)));assertEquals("OK",host.command(com.vin.easyknack.audio.AudioGraphEncoder.encode(graph.snapshot())));
    Thread.sleep(50);host.command("STOP");awaitState(host,sink.toString(),2);
    var bytes=Files.readAllBytes(dir.resolve("Take.wav"));assertTrue(bytes.length>44);assertEquals(3,bytes[20]);assertEquals(2,bytes[22]);assertFalse(Files.exists(dir.resolve("Take_0002.wav")),"Graph handover must retain the active take");
+   var samples=java.nio.ByteBuffer.wrap(bytes,44,bytes.length-44).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
+   float peak=0;while(samples.hasRemaining())peak=Math.max(peak,Math.abs(samples.get()));
+   assertEquals(Math.pow(10,-1./20),peak,1e-5,"Recording peak depends on the take, independent of playback gain");
   }
  }
  private static void awaitState(com.vin.easyknack.audio.AudioHostClient host,String id,int state)throws Exception{

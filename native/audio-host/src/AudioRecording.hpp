@@ -33,7 +33,10 @@ class AudioRecording {
     bool overwrite; unsigned digits,channels,sampleRate;
     std::shared_ptr<AnalysisMailbox> mailbox;
     FILE* file=nullptr;
+    FILE* mp3Samples=nullptr;
     std::unique_ptr<platform::Mp3Recording> mp3;
+    bool limitPeak=false;
+    float peak=0.f;
     std::uint64_t frames=0,pendingIndex=0;
     std::filesystem::path pendingRename;
     unsigned state=0,error=0;
@@ -95,8 +98,33 @@ class AudioRecording {
         word(file,sampleRate*channels*4,4);word(file,channels*4,2);word(file,32,2);std::fwrite("data",1,4,file);word(file,static_cast<std::uint32_t>(frames*channels*4),4);
     }
     bool writing()const noexcept{return file||bool(mp3);}
+    bool limitTake(){
+        constexpr float ceiling=0.89125094f;
+        if(!mp3Samples&&peak<=ceiling)return true;
+        FILE* source=mp3Samples?mp3Samples:file;
+        if(std::fflush(source)||std::fseek(source,mp3Samples?0:44,SEEK_SET))return false;
+        float factor=peak>ceiling?ceiling/peak:1.f;
+        std::array<float,4096> samples;
+        // Keep the encoder's input cadence consistent with live recording.
+        auto chunk=mp3Samples?std::min(samples.size(),queue.front().data.size()):samples.size();
+        for(auto remaining=frames*channels;remaining;){
+            auto size=static_cast<std::size_t>(std::min<std::uint64_t>(remaining,chunk));
+            if(std::fread(samples.data(),sizeof(float),size,source)!=size)return false;
+            for(std::size_t i=0;i<size;++i)samples[i]=std::isfinite(samples[i])?samples[i]*factor:0.f;
+            if(mp3Samples){
+                if(!mp3->write(samples.data(),size))return false;
+            }else{
+                if(std::fseek(file,-static_cast<long>(size*sizeof(float)),SEEK_CUR)
+                    ||std::fwrite(samples.data(),sizeof(float),size,file)!=size||std::fseek(file,0,SEEK_CUR))return false;
+            }
+            remaining-=size;
+        }
+        return true;
+    }
     void finish(){
         bool completed=writing();
+        if(completed&&limitPeak&&!error&&!limitTake())error=3;
+        if(mp3Samples){std::fclose(mp3Samples);mp3Samples=nullptr;}
         if(mp3){if(!mp3->finish())error=3;mp3.reset();state=error?3:2;}
         if(file){header();if(std::ferror(file)||std::fflush(file))error=3;if(std::fclose(file))error=3;file=nullptr;state=error?3:2;}
         if(completed){
@@ -110,33 +138,37 @@ class AudioRecording {
         }
     }
     void begin(){
-        finish();frames=0;error=0;state=1;
+        finish();frames=0;error=0;state=1;peak=0;limitPeak=limitRecordingPeak.load(std::memory_order_relaxed);
         try{
             if(target.empty())throw std::runtime_error("No recording path");
             auto base=std::filesystem::absolute(std::filesystem::u8path(target)).lexically_normal();
             auto extension=base.extension().u8string();std::transform(extension.begin(),extension.end(),extension.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});bool compressed=extension==".mp3";
             if(!base.parent_path().empty())std::filesystem::create_directories(base.parent_path());
+            if(compressed&&limitPeak&&!(mp3Samples=std::tmpfile())){error=3;throw std::runtime_error("Cannot buffer MP3");}
             std::lock_guard<std::mutex> lock(fileMutex());
             for(;;){
                 auto path=overwrite?base:chooseTarget(base);
                 if(compressed){
                     auto encoder=std::make_unique<platform::Mp3Recording>();
-                    if(encoder->open(path,overwrite,channels,sampleRate)){mp3=std::move(encoder);actualPath=path.u8string();activeFiles()[actualPath]=this;break;}
+                    if(encoder->open(path,overwrite,channels,sampleRate)){
+                        mp3=std::move(encoder);actualPath=path.u8string();activeFiles()[actualPath]=this;
+                        break;
+                    }
                     if(encoder->exists)continue;if(encoder->codecFailure)error=5;throw std::runtime_error("Cannot create MP3");
                 }
                 int fd;
 #ifdef _WIN32
-                fd=_wopen(path.c_str(),_O_WRONLY|_O_CREAT|_O_BINARY|(overwrite?_O_TRUNC:_O_EXCL),_S_IREAD|_S_IWRITE);
-                if(fd>=0){file=_fdopen(fd,"wb");if(!file)_close(fd);}
+                fd=_wopen(path.c_str(),(limitPeak?_O_RDWR:_O_WRONLY)|_O_CREAT|_O_BINARY|(overwrite?_O_TRUNC:_O_EXCL),_S_IREAD|_S_IWRITE);
+                if(fd>=0){file=_fdopen(fd,limitPeak?"wb+":"wb");if(!file)_close(fd);}
 #else
-                fd=::open(path.c_str(),O_WRONLY|O_CREAT|(overwrite?O_TRUNC:O_EXCL),0666);
-                if(fd>=0){file=fdopen(fd,"wb");if(!file)::close(fd);}
+                fd=::open(path.c_str(),(limitPeak?O_RDWR:O_WRONLY)|O_CREAT|(overwrite?O_TRUNC:O_EXCL),0666);
+                if(fd>=0){file=fdopen(fd,limitPeak?"wb+":"wb");if(!file)::close(fd);}
 #endif
                 if(file){actualPath=path.u8string();activeFiles()[actualPath]=this;header();break;}
                 if(!overwrite&&fd<0&&errno==EEXIST)continue;
                 throw std::runtime_error("Cannot create WAV");
             }
-        }catch(...){if(!error)error=1;state=3;failure.store(error,std::memory_order_release);}
+        }catch(...){if(mp3Samples){std::fclose(mp3Samples);mp3Samples=nullptr;}if(!error)error=1;state=3;failure.store(error,std::memory_order_release);}
     }
     bool report(){
         // Prepared-but-unused sessions are retired during graph handover. They
@@ -156,7 +188,11 @@ class AudioRecording {
                 auto& p=queue[r];
                 if(p.kind==1)begin();
                 else if(p.kind==2&&writing()){
-                    if(mp3){if(mp3->write(p.data.data(),p.samples))frames+=p.samples/channels;else{error=3;failure.store(3,std::memory_order_release);finish();}}
+                    if(limitPeak)for(std::size_t i=0;i<p.samples;++i)if(std::isfinite(p.data[i]))peak=std::max(peak,std::abs(p.data[i]));
+                    if(mp3){
+                        bool written=mp3Samples?std::fwrite(p.data.data(),sizeof(float),p.samples,mp3Samples)==p.samples:mp3->write(p.data.data(),p.samples);
+                        if(written)frames+=p.samples/channels;else{error=3;failure.store(3,std::memory_order_release);finish();}
+                    }
                     else if(frames*channels*4+p.samples*4>0xffffffffULL-36){error=4;failure.store(4,std::memory_order_release);finish();}
                     else {auto written=std::fwrite(p.data.data(),sizeof(float),p.samples,file);frames+=written/channels;if(written!=p.samples){error=3;failure.store(3,std::memory_order_release);finish();}}
                 }else if(p.kind==3)finish();

@@ -835,13 +835,13 @@ public:
                 slots[active].graph.process(mono.data(), count, 0, io,midiSource);
                 slots[active].graph.process(right.data(), count, 1, io,midiSource);
             } else { std::fill_n(mono.data(), count, 0.f); std::fill_n(right.data(), count, 0.f); }
-            float target = playing.load(std::memory_order_relaxed) ? 0.2f : 0.f;
+            float target = playing.load(std::memory_order_relaxed) ? monitorGain.load(std::memory_order_relaxed) : 0.f;
             for (int i = 0; i < count; ++i) {
                 envelope += (target - envelope) * 0.004f;
                 gain[i] = envelope;
-                float sample = std::clamp(mono[i] * envelope, -1.f, 1.f);
+                float sample = monitorSample(mono[i] * envelope);
                 stereo[2 * (offset + i)] = sample;
-                stereo[2 * (offset + i) + 1] = std::clamp(right[i] * envelope, -1.f, 1.f);
+                stereo[2 * (offset + i) + 1] = monitorSample(right[i] * envelope);
             }
             if (io) io->endBlock(gain.data(), count);
             if(measure)timing.observe(std::chrono::duration<double>(std::chrono::steady_clock::now()-timingStart).count(),
