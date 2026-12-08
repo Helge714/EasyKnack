@@ -2,7 +2,7 @@
 
 ## Overview
 
-Counts incoming triggers and exposes their zero-based index.
+Counts incoming triggers and exposes their running index.
 
 ## Inputs
 
@@ -17,12 +17,12 @@ Counts incoming triggers and exposes their zero-based index.
 
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Range](../../user/en/reference-tables.md#range) | [Rate](../../user/en/rates.md) | [Channel](../../user/en/data-types.md#channels) |
 | --- | --- | --- | --- | --- |
-| Index | [Value](../../user/en/data-types.md#value) | 0–16 777 215 | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
+| Index | [Value](../../user/en/data-types.md#value) | 0–16 777 216 | [Audio](../../user/en/rates.md#audio) | [Auto](../../user/en/data-types.md#channels) |
 | Trigger | [Trigger](../../user/en/data-types.md#trigger) | — | [Trigger](../../user/en/rates.md#trigger) | [Auto](../../user/en/data-types.md#channels) |
 
 ## Behavior
 
-The first trigger outputs Index 0; subsequent triggers increment it. Index is held between events. Wrap cycles through 0…Count−1; without Wrap the counter saturates at 16 777 215. Reset prepares Index 0; a simultaneous Trigger is still counted as the first event. The Trigger output forwards counted events.
+Index starts at 0 and increases to 1 on the first trigger. Index is held between events. With Wrap, Count is the last index before the next trigger returns to 1. Without Wrap, the counter saturates at 16 777 216. Reset sets Index to 0 and is applied before a simultaneous trigger. The Trigger output forwards counted events.
 
 ## Mute
 
