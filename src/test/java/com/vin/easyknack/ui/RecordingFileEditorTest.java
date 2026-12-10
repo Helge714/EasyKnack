@@ -54,6 +54,21 @@ class RecordingFileEditorTest {
  @Test void newRecordersUseTheStandardRecordingFolder(){
   assertEquals(com.vin.easyknack.app.ApplicationSettings.recordings().resolve("Recording.wav").toAbsolutePath().toString(),new RecordingFileEditor().defaultValue().toJavaValue());
  }
+ @Test void explicitFormatControlsTheDisplayedNameAndBrowseSelection()throws Exception{
+  javax.swing.SwingUtilities.invokeAndWait(()->{
+   var values=new java.util.ArrayList<GLNodeValue>();
+   var mp3=new RecordingFileEditor("mp3");
+   assertNotEquals(new RecordingFileEditor("wav").viewKey(),mp3.viewKey());
+   var control=mp3.create("File",values::add);
+   var group=(RecordingFileEditor.Target)control.component();
+   var wav=Path.of("target","Take.wav").toAbsolutePath();
+   control.update().accept(GLNodeValue.of(wav.toString()));
+   assertEquals("Take.mp3",group.name.getText());
+   assertEquals("Take.mp3",group.fileRequest().suggestedFileName());
+   group.selectFile(wav);
+   assertEquals(wav.resolveSibling("Take.mp3").toString(),values.get(0).toJavaValue());
+  });
+ }
  @Test void namesKeepTheirFormatAndCannotContainPaths(){
   assertEquals("Take.wav",RecordingFileEditor.filename("Take"));
   assertEquals("Take.MP3",RecordingFileEditor.filename("Take.MP3"));

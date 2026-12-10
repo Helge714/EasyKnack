@@ -7,6 +7,8 @@ namespace easyknack {
 struct AudioRecorderNode : NodeProcessor {
     std::string path,id;
     unsigned channels=2,digits=4;bool overwrite=false,active=false,secondary=false;
+    unsigned bits=32;
+    float peakCeiling=-1.f;
     std::uint64_t epoch=0;
     ManualTriggerReceiver start,stop;
     std::shared_ptr<AudioRecording> recording;
@@ -23,6 +25,24 @@ struct AudioRecorderNode : NodeProcessor {
     void bindIdentity(const std::string& value)override{id=value;start.bind(id+":start");stop.bind(id+":stop");}
     void configure(std::istream& in)override{
         auto p=parameters::AudioRecorderNodeParameters::read(in);sources=p.sources();
+        bits=32;peakCeiling=-1.f;
+        auto prefix=p.file_value.find(':');
+        if(prefix!=std::string::npos){
+            auto end=p.file_value.find(':',prefix+1);
+            if(end==std::string::npos)throw std::runtime_error("Invalid recording options");
+            auto mode=p.file_value.substr(prefix+1,end-prefix-1);
+            auto width=p.file_value.substr(0,prefix);
+            if(width!="16"&&width!="24"&&width!="32")throw std::runtime_error("Invalid recording options");
+            bits=static_cast<unsigned>(std::stoul(width));
+            if(mode=="off")peakCeiling=0.f;
+            else{
+                std::size_t parsed=0;
+                auto db=std::stof(mode,&parsed);
+                if(parsed!=mode.size()||!std::isfinite(db)||db< -24||db>0)throw std::runtime_error("Invalid recording peak ceiling");
+                peakCeiling=std::pow(10.f,db/20.f);
+            }
+            p.file_value.erase(0,end+1);
+        }
         path.clear();if(p.file_value!="none"){
             if(p.file_value.size()%2)throw std::runtime_error("Invalid recording path");
             auto digit=[](char c)->unsigned{if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;throw std::runtime_error("Invalid recording path");};
@@ -31,10 +51,10 @@ struct AudioRecorderNode : NodeProcessor {
         channels=static_cast<unsigned>(std::stoul(p.channels_value));digits=std::clamp(p.digits_value,1,12);overwrite=p.overwrite_value!=0;
         if(channels<1||channels>2)throw std::runtime_error("Invalid recording channels");
     }
-    void prepare(double rate,std::size_t frames)override{if(secondary||renderMode==RenderMode::offlineDiscard)return;block.resize(frames*channels);starts.resize(2048);stops.resize(2048);recording=AudioRecording::create(path,overwrite,digits,channels,static_cast<unsigned>(std::lround(rate)),frames,id);}
+    void prepare(double rate,std::size_t frames)override{if(secondary||renderMode==RenderMode::offlineDiscard)return;block.resize(frames*channels);starts.resize(2048);stops.resize(2048);recording=AudioRecording::create(path,overwrite,digits,channels,static_cast<unsigned>(std::lround(rate)),frames,id,bits,peakCeiling);}
     void shareChannelState(NodeProcessor&)override{secondary=true;}
     void adoptState(NodeProcessor& old)noexcept override{
-        auto& p=static_cast<AudioRecorderNode&>(old);if(path!=p.path||channels!=p.channels||digits!=p.digits||overwrite!=p.overwrite)return;
+        auto& p=static_cast<AudioRecorderNode&>(old);if(path!=p.path||channels!=p.channels||digits!=p.digits||overwrite!=p.overwrite||bits!=p.bits||peakCeiling!=p.peakCeiling)return;
         recording.swap(p.recording);active=p.active;epoch=p.epoch;start.seen=p.start.seen;stop.seen=p.stop.seen;
     }
     void process(ProcessContext& c)noexcept override{

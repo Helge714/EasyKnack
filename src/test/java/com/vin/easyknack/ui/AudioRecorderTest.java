@@ -10,10 +10,11 @@ class AudioRecorderTest {
   var dir=Files.createTempDirectory(Path.of("target"),"recording-host-").toAbsolutePath();var target=dir.resolve("Take.wav");
   var graph=new com.vingame.glswing.node.model.GLNodeGraph();var osc=new OscillatorNode();var recorder=new AudioRecorderNode();var source=com.vingame.glswing.node.model.GLNodeId.random();var sink=com.vingame.glswing.node.model.GLNodeId.random();
   var values=new java.util.HashMap<>(recorder.defaults());values.put("file",com.vingame.glswing.node.model.GLNodeValue.of(target.toString()));
+  values.put("peak-mode",com.vingame.glswing.node.model.GLNodeValue.of("limit"));
   graph.edit("Record",e->{e.addNode(new com.vingame.glswing.node.model.GLGraphNode(source,osc.registration().id(),osc.defaults()));e.addNode(new com.vingame.glswing.node.model.GLGraphNode(sink,recorder.registration().id(),values));e.addConnection(new com.vingame.glswing.node.model.GLGraphConnection(com.vingame.glswing.node.model.GLNodeConnectionId.random(),new com.vingame.glswing.node.model.GLNodeEndpoint(source,"audio-out"),new com.vingame.glswing.node.model.GLNodeEndpoint(sink,"audio-in")));});
   try(var host=new com.vin.easyknack.audio.AudioHostClient()){
    host.start(com.vin.easyknack.audio.AudioHostClient.defaultExecutable(),true);
-   assertEquals("OK",host.command("AUDIO_LEVELS -60 1"));
+   assertEquals("OK",host.command("AUDIO_LEVELS -60 0"));
    assertEquals("OK 0",host.command("OUTPUT_CLIP"));
    assertEquals("OK",host.command(com.vin.easyknack.audio.AudioGraphEncoder.encode(graph.snapshot())));host.command("PLAY");host.command("TRIGGER "+sink+":start");
    awaitState(host,sink.toString(),1);

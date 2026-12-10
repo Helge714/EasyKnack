@@ -30,13 +30,14 @@ class AudioRecording {
     std::atomic<unsigned> failure{0};
     std::thread worker;
     std::string target,identity;
-    bool overwrite; unsigned digits,channels,sampleRate;
+    bool overwrite; unsigned digits,channels,sampleRate,bits;
+    float configuredCeiling;
     std::shared_ptr<AnalysisMailbox> mailbox;
     FILE* file=nullptr;
     FILE* mp3Samples=nullptr;
     std::unique_ptr<platform::Mp3Recording> mp3;
     bool limitPeak=false;
-    float peak=0.f;
+    float peak=0.f,ceiling=0.f;
     std::uint64_t frames=0,pendingIndex=0;
     std::filesystem::path pendingRename;
     unsigned state=0,error=0;
@@ -93,13 +94,23 @@ class AudioRecording {
     }
     static void word(FILE* f,std::uint32_t n,unsigned bytes){for(unsigned i=0;i<bytes;i++)std::fputc((n>>(8*i))&255,f);}
     void header(){
-        std::rewind(file);std::fwrite("RIFF",1,4,file);word(file,36+static_cast<std::uint32_t>(frames*channels*4),4);
-        std::fwrite("WAVEfmt ",1,8,file);word(file,16,4);word(file,3,2);word(file,channels,2);word(file,sampleRate,4);
-        word(file,sampleRate*channels*4,4);word(file,channels*4,2);word(file,32,2);std::fwrite("data",1,4,file);word(file,static_cast<std::uint32_t>(frames*channels*4),4);
+        auto align=channels*(bits/8);
+        auto bytes=static_cast<std::uint32_t>(frames*align);
+        std::rewind(file);std::fwrite("RIFF",1,4,file);word(file,36+bytes+(bytes%2),4);
+        std::fwrite("WAVEfmt ",1,8,file);word(file,16,4);word(file,bits==32?3:1,2);word(file,channels,2);word(file,sampleRate,4);
+        word(file,sampleRate*align,4);word(file,align,2);word(file,bits,2);std::fwrite("data",1,4,file);word(file,bytes,4);
+    }
+    bool writePcm(const float* samples,std::size_t count){
+        const auto scale=std::int32_t{1}<<(bits-1);
+        for(std::size_t i=0;i<count;++i){
+            float value=std::isfinite(samples[i])?std::clamp(samples[i],-1.f,1.f):0.f;
+            auto sample=std::clamp(static_cast<std::int32_t>(std::lround(value*scale)),-scale,scale-1);
+            word(file,static_cast<std::uint32_t>(sample),bits/8);
+        }
+        return !std::ferror(file);
     }
     bool writing()const noexcept{return file||bool(mp3);}
     bool limitTake(){
-        constexpr float ceiling=0.89125094f;
         if(!mp3Samples&&peak<=ceiling)return true;
         FILE* source=mp3Samples?mp3Samples:file;
         if(std::fflush(source)||std::fseek(source,mp3Samples?0:44,SEEK_SET))return false;
@@ -112,7 +123,7 @@ class AudioRecording {
             if(std::fread(samples.data(),sizeof(float),size,source)!=size)return false;
             for(std::size_t i=0;i<size;++i)samples[i]=std::isfinite(samples[i])?samples[i]*factor:0.f;
             if(mp3Samples){
-                if(!mp3->write(samples.data(),size))return false;
+                if(!(mp3?mp3->write(samples.data(),size):writePcm(samples.data(),size)))return false;
             }else{
                 if(std::fseek(file,-static_cast<long>(size*sizeof(float)),SEEK_CUR)
                     ||std::fwrite(samples.data(),sizeof(float),size,file)!=size||std::fseek(file,0,SEEK_CUR))return false;
@@ -126,7 +137,10 @@ class AudioRecording {
         if(completed&&limitPeak&&!error&&!limitTake())error=3;
         if(mp3Samples){std::fclose(mp3Samples);mp3Samples=nullptr;}
         if(mp3){if(!mp3->finish())error=3;mp3.reset();state=error?3:2;}
-        if(file){header();if(std::ferror(file)||std::fflush(file))error=3;if(std::fclose(file))error=3;file=nullptr;state=error?3:2;}
+        if(file){
+            if(!error&&(frames*channels*(bits/8))%2&&std::fputc(0,file)==EOF)error=3;
+            header();if(std::ferror(file)||std::fflush(file))error=3;if(std::fclose(file))error=3;file=nullptr;state=error?3:2;
+        }
         if(completed){
             std::lock_guard<std::mutex> lock(fileMutex());
             auto active=activeFiles().find(actualPath);if(active!=activeFiles().end()&&active->second==this)activeFiles().erase(active);
@@ -138,13 +152,13 @@ class AudioRecording {
         }
     }
     void begin(){
-        finish();frames=0;error=0;state=1;peak=0;limitPeak=limitRecordingPeak.load(std::memory_order_relaxed);
+        finish();frames=0;error=0;state=1;peak=0;ceiling=configuredCeiling<0?(limitRecordingPeak.load(std::memory_order_relaxed)?0.89125094f:0.f):configuredCeiling;limitPeak=ceiling>0;
         try{
             if(target.empty())throw std::runtime_error("No recording path");
             auto base=std::filesystem::absolute(std::filesystem::u8path(target)).lexically_normal();
             auto extension=base.extension().u8string();std::transform(extension.begin(),extension.end(),extension.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});bool compressed=extension==".mp3";
             if(!base.parent_path().empty())std::filesystem::create_directories(base.parent_path());
-            if(compressed&&limitPeak&&!(mp3Samples=std::tmpfile())){error=3;throw std::runtime_error("Cannot buffer MP3");}
+            if((compressed||bits<32)&&limitPeak&&!(mp3Samples=std::tmpfile())){error=3;throw std::runtime_error("Cannot buffer recording");}
             std::lock_guard<std::mutex> lock(fileMutex());
             for(;;){
                 auto path=overwrite?base:chooseTarget(base);
@@ -189,11 +203,12 @@ class AudioRecording {
                 if(p.kind==1)begin();
                 else if(p.kind==2&&writing()){
                     if(limitPeak)for(std::size_t i=0;i<p.samples;++i)if(std::isfinite(p.data[i]))peak=std::max(peak,std::abs(p.data[i]));
-                    if(mp3){
-                        bool written=mp3Samples?std::fwrite(p.data.data(),sizeof(float),p.samples,mp3Samples)==p.samples:mp3->write(p.data.data(),p.samples);
+                    if(file&&((frames*channels+p.samples)*(bits/8)>0xffffffffULL-37)){error=4;failure.store(4,std::memory_order_release);finish();}
+                    else if(mp3Samples||mp3||bits<32){
+                        bool written=mp3Samples?std::fwrite(p.data.data(),sizeof(float),p.samples,mp3Samples)==p.samples:
+                            mp3?mp3->write(p.data.data(),p.samples):writePcm(p.data.data(),p.samples);
                         if(written)frames+=p.samples/channels;else{error=3;failure.store(3,std::memory_order_release);finish();}
                     }
-                    else if(frames*channels*4+p.samples*4>0xffffffffULL-36){error=4;failure.store(4,std::memory_order_release);finish();}
                     else {auto written=std::fwrite(p.data.data(),sizeof(float),p.samples,file);frames+=written/channels;if(written!=p.samples){error=3;failure.store(3,std::memory_order_release);finish();}}
                 }else if(p.kind==3)finish();
                 read.store((r+1)%capacity,std::memory_order_release);emptySince=std::chrono::steady_clock::now();changed=true;
@@ -210,11 +225,11 @@ class AudioRecording {
         }
     }
 public:
-    static std::shared_ptr<AudioRecording> create(std::string path,bool replace,unsigned width,unsigned channels,unsigned rate,std::size_t block,std::string id){
-        auto result=std::shared_ptr<AudioRecording>(new AudioRecording(std::move(path),replace,width,channels,rate,block,std::move(id)));
+    static std::shared_ptr<AudioRecording> create(std::string path,bool replace,unsigned width,unsigned channels,unsigned rate,std::size_t block,std::string id,unsigned bits=32,float ceiling=-1.f){
+        auto result=std::shared_ptr<AudioRecording>(new AudioRecording(std::move(path),replace,width,channels,rate,block,std::move(id),bits,ceiling));
         std::lock_guard<std::mutex> lock(registryMutex());auto& all=registry();all.erase(std::remove_if(all.begin(),all.end(),[](auto& p){return p.expired();}),all.end());all.push_back(result);return result;
     }
-    AudioRecording(std::string path,bool replace,unsigned width,unsigned ch,unsigned rate,std::size_t block,std::string id):target(std::move(path)),identity(std::move(id)),overwrite(replace),digits(std::clamp(width,1u,12u)),channels(ch),sampleRate(rate){
+    AudioRecording(std::string path,bool replace,unsigned width,unsigned ch,unsigned rate,std::size_t block,std::string id,unsigned sampleBits=32,float recordingCeiling=-1.f):target(std::move(path)),identity(std::move(id)),overwrite(replace),digits(std::clamp(width,1u,12u)),channels(ch),sampleRate(rate),bits(sampleBits),configuredCeiling(recordingCeiling){
         if(channels<1||channels>2||!sampleRate||!block)throw std::invalid_argument("Invalid recording format");
         for(auto& p:queue)p.data.resize(block*channels);if(!identity.empty())mailbox=analysisMailbox(identity);
         worker=std::thread([this]{run();});

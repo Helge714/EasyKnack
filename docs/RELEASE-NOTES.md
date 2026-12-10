@@ -2,7 +2,7 @@
 
 ## Unreleased - 0.5.0
 
-- Add a configurable Audio Out gain and a clipping indicator in the status bar. The default retains the previous playback gain. The Audio Recorder can optionally attenuate completed takes to a −1 dBFS sample peak while preserving their dynamics. Rebuild the audio host.
+- Add a configurable Audio Out gain and a clipping indicator in the status bar. The default retains the previous playback gain. Each Audio Recorder has its own file format and peak setting. Select float WAV, 16-bit or 24-bit PCM WAV, or MP3. The recorder can optionally attenuate completed takes to a configurable sample peak ceiling, defaulting to −1 dBFS. Rebuild the audio host.
 
 - Trigger Counter advances from index 0 on the first trigger after start or reset. With Wrap it stays within 0 through Count minus 1. Existing graphs that filter the first trigger by index should account for the increment.
 

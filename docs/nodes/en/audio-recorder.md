@@ -1,6 +1,6 @@
 # Audio Recorder
 
-Choose **Recording level** under **Settings → Audio/MIDI** for the next take. **Original level** preserves signal values in float WAV. **Attenuate peaks to −1 dBFS** applies one gain factor to a louder take when it is finalized. For MP3 the ceiling applies before encoding. The Audio Out level affects playback only.
+Choose **File format** on the recorder. Float WAV stores 32-bit samples, PCM WAV offers 16 or 24 bit, and MP3 encodes a compressed file. **From filename** preserves the WAV/MP3 behavior of existing projects. Explicit formats determine the filename extension. Set **Recording level** in the recorder inspector for the next take. **Original level** preserves signal values in float WAV. **Attenuate peaks** applies one gain factor to a take above the configured ceiling when it is finalized. For MP3 the ceiling applies before encoding. The Audio Out level affects playback only.
 
 ## Overview
 
@@ -15,6 +15,9 @@ bundled library is also available to locally compiled Bake/plugin hosts.
 | [Name](../../user/en/reference-tables.md#name) | [Data type](../../user/en/data-types.md) | [Editor range](../../user/en/reference-tables.md#editor-range) | [Signal range](../../user/en/reference-tables.md#signal-range) | [Default](../../user/en/reference-tables.md#default) | [Unit](../../user/en/units.md) | [Rate](../../user/en/rates.md) | [Visibility](../../user/en/reference-tables.md#visibility) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Recording file | [Editor](../../user/en/reference-tables.md) | WAV / MP3 name + folder | — | `Recordings/Recording.wav` | — | — | Always |
+| File format | [Editor](../../user/en/reference-tables.md) | From filename / Float WAV / PCM WAV 16 bit / PCM WAV 24 bit / MP3 | — | From filename | — | — | Always |
+| Recording level | [Editor](../../user/en/reference-tables.md) | Original level / Attenuate peaks | — | Original level | — | — | Inspector |
+| Peak ceiling | [Editor](../../user/en/reference-tables.md) | −24 to 0 | — | −1 | dBFS | — | Inspector with peak attenuation |
 | Recording status | [Editor](../../user/en/reference-tables.md) | Ready / Recording / Saved / Error | — | Ready | s | — | Always |
 | Channels | [Editor](../../user/en/reference-tables.md) | Mono / Stereo | — | Stereo | — | — | Always |
 | Overwrite | [Editor](../../user/en/reference-tables.md) | Off / On | — | Off | — | — | Always |
