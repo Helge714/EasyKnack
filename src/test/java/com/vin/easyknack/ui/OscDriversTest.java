@@ -14,6 +14,27 @@ class OscDriversTest {
     static final OscInput.Endpoint ENDPOINT=new OscInput.Endpoint("127.0.0.1",19473);
     static OscDriverBinding binding(boolean direct){return new OscDriverBinding(ENDPOINT,"127.0.0.1","/pad",1,-1,1,direct,true,new GLDriverMapping(100,1000,false,false,false),.5,false,new ControlInterpolationSettings(true,8,35));}
     static OscInput.Event event(Object value){return new OscInput.Event(ENDPOINT,"127.0.0.1",new OscInput.Message("/pad",List.of(99,value)),System.nanoTime());}
+    @Test void sensorArgumentsPublishTogether()throws Exception{
+        SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
+            var definition=new ValueNode();
+            var x=GLNodeId.random();var y=GLNodeId.random();
+            var graph=workspace.workspace().currentGraph();
+            graph.edit("Sensor controls",e->{
+                e.addNode(new GLGraphNode(x,definition.registration().id(),definition.defaults()));
+                e.addNode(new GLGraphNode(y,definition.registration().id(),definition.defaults()));
+            });
+            var drivers=MidiDrivers.of(workspace);
+            var first=new OscDriverBinding(ENDPOINT,"","/pad",0,-1,1,true,true,binding(true).mapping(),.5,false,null);
+            drivers.assignDriver(new MidiDrivers.Address("",x,"value"),first);
+            drivers.assignDriver(new MidiDrivers.Address("",y,"value"),binding(true));
+            var observed=new ArrayList<GLNodeGraphSnapshot>();
+            graph.addListener((source,change)->observed.add(change.after()));
+            drivers.osc.accept(new OscInput.Event(ENDPOINT,"127.0.0.1",new OscInput.Message("/pad",List.of(.2,.3)),System.nanoTime()));
+            assertEquals(1,observed.size());
+            assertEquals(.2,MidiDriversTest.value(workspace,x,"value"));
+            assertEquals(.3,MidiDriversTest.value(workspace,y,"value"));
+        }});
+    }
     @Test void bindingsValidateAndKeepDoublePrecision(){
         var b=binding(false);assertEquals(b,DriverBinding.read(b.value()));assertEquals(.5,b.normalized(0));assertEquals(1,b.normalized(2));assertEquals(0,b.normalized(-2));
         assertNull(OscDriverBinding.number(Double.NaN));assertNull(OscDriverBinding.number("0.5"));assertEquals(1,OscDriverBinding.number(true));

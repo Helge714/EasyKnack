@@ -908,15 +908,35 @@ final class WorkspaceController implements AutoCloseable {
         writeExternalProperty(asset,node,property,value,"Parameter driver");
     }
     void writeExternalProperty(String asset,GLNodeId node,String property,com.vingame.glswing.node.model.GLNodeValue value,String action){
-        var before=driverGraphs().get(asset);if(before==null)return;var model=before.findNode(node).orElse(null);
-        if(model==null||value.equals(model.properties().get(property))&&!model.isPropertyAutomatic(property))return;
-        var edited=new GLNodeGraph(before);edited.edit(action,e->e.setExplicitProperty(node,property,value));
-        var after=nodes.normalize(edited.snapshot(),java.util.Set.of(node));
-        boolean previous=changingProperties;changingProperties=true;
+        writeExternalProperties(java.util.Map.of(new MidiDrivers.Address(asset,node,property),value),action);
+    }
+
+    void writeExternalProperties(java.util.Map<MidiDrivers.Address,com.vingame.glswing.node.model.GLNodeValue> writes,String action){
+        if(writes.isEmpty())return;
+        var graphs=driverGraphs();
+        var byAsset=new java.util.LinkedHashMap<String,java.util.Map<MidiDrivers.Address,com.vingame.glswing.node.model.GLNodeValue>>();
+        writes.forEach((address,value)->{
+            var snapshot=graphs.get(address.asset());
+            var model=snapshot==null?null:snapshot.findNode(address.node()).orElse(null);
+            if(model!=null&&(!value.equals(model.properties().get(address.property()))||model.isPropertyAutomatic(address.property())))
+                byAsset.computeIfAbsent(address.asset(),key->new java.util.LinkedHashMap<>()).put(address,value);
+        });
+        if(byAsset.isEmpty())return;
+        boolean previous=changingProperties;
+        changingProperties=true;
         try{
-            var target=asset.equals(driverCurrentAsset())?workspace.currentGraph():asset.equals(MidiDrivers.ROOT)?graph:null;
-            if(target!=null)replaceProperties(target,action,after);
-            else {var original=composites.findAsset(asset).orElseThrow();composites.replaceAsset(new GLNodeGraphAsset(original.id(),original.version(),original.kind(),after,original.viewState(),original.metadata(),original.compositeDescriptor()));}
+            byAsset.forEach((asset,changes)->{
+                var edited=new GLNodeGraph(graphs.get(asset));
+                edited.edit(action,e->changes.forEach((address,value)->e.setExplicitProperty(address.node(),address.property(),value)));
+                var changedNodes=changes.keySet().stream().map(MidiDrivers.Address::node).collect(java.util.stream.Collectors.toSet());
+                var after=nodes.normalize(edited.snapshot(),changedNodes);
+                var target=asset.equals(driverCurrentAsset())?workspace.currentGraph():asset.equals(MidiDrivers.ROOT)?graph:null;
+                if(target!=null)replaceProperties(target,action,after);
+                else {
+                    var original=composites.findAsset(asset).orElseThrow();
+                    composites.replaceAsset(new GLNodeGraphAsset(original.id(),original.version(),original.kind(),after,original.viewState(),original.metadata(),original.compositeDescriptor()));
+                }
+            });
         }finally{changingProperties=previous;}
         history.markExternalChange();syncAudio();
     }

@@ -19,6 +19,19 @@ public final class MidiDrivers implements AutoCloseable {
     final OscDrivers osc;
     private final Map<Address,Runtime> runtime=new HashMap<>();
     private final Map<Address,GLNodeValue> external=new LinkedHashMap<>();
+    private Map<Address,GLNodeValue> oscWrites;
+
+    void batchOscWrites(Runnable receive) {
+        var writes = new LinkedHashMap<Address,GLNodeValue>();
+        oscWrites = writes;
+        try {
+            receive.run();
+        } finally {
+            oscWrites = null;
+            owner.writeExternalProperties(writes, "Parameter driver");
+        }
+    }
+
     private Set<Address> suspended=Set.of();
     private final List<java.lang.ref.WeakReference<GLControl>> controls=new ArrayList<>();
     private final Map<GLControl,Address> addresses=new WeakHashMap<>();
@@ -114,8 +127,8 @@ public final class MidiDrivers implements AutoCloseable {
     static boolean continuous(Spec spec){var editor=spec==null?null:spec.editor();if(editor instanceof UnitSlider u)editor=u.spec();return editor instanceof Editor.Slider s&&s.continuousChanges();}
     GLDriverTarget target(Address a){
         var spec=spec(a);if(spec==null)return null;final Editor original=spec.editor();Editor editor=original;
-        java.util.function.Supplier<GLNodeValue> read=()->{var node=node(a);return node==null?original.defaultValue():node.properties().getOrDefault(a.property(),original.defaultValue());};
-        java.util.function.Consumer<GLNodeValue> write=v->{external.put(a,v);owner.driverWrite(a.asset(),a.node(),a.property(),v);};
+        java.util.function.Supplier<GLNodeValue> read=()->{if(oscWrites!=null&&oscWrites.containsKey(a))return oscWrites.get(a);var node=node(a);return node==null?original.defaultValue():node.properties().getOrDefault(a.property(),original.defaultValue());};
+        java.util.function.Consumer<GLNodeValue> write=v->{external.put(a,v);if(oscWrites!=null)oscWrites.put(a,v);else owner.driverWrite(a.asset(),a.node(),a.property(),v);};
         if(editor instanceof UnitSlider u)editor=u.spec();
         if(editor instanceof Editor.Slider slider)return GLDriverTarget.number(()->((Number)read.get().toJavaValue()).doubleValue(),v->write.accept(GLNodeValue.of(v)),slider.min()==null?-Double.MAX_VALUE:slider.min(),slider.max()==null?Double.MAX_VALUE:slider.max(),slider.integral());
         if(editor instanceof Editor.CheckBox)return GLDriverTarget.toggle(()->Boolean.TRUE.equals(read.get().toJavaValue())?1:0,v->write.accept(GLNodeValue.of(v!=0)));
