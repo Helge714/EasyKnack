@@ -54,7 +54,7 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
         field(null,enabled,()->true);heading("driver.connection");field("driver.source",source,()->true);
         field("driver.device",device,()->!isOsc());field("driver.message",midiType,()->!isOsc());field(null,learn,()->!isOsc());
         field("driver.channel",channel,()->!isOsc());field("driver.number",number,()->!isOsc());
-        field("osc.port",port,this::isOsc);field(null,network,this::isOsc);field("osc.address",command,this::isOsc);field("driver.argument",argument,this::isOsc);field("driver.sender",sender,this::isOsc);
+        field("driver.sender",sender,this::isOsc);field("osc.port",port,this::isOsc);field(null,network,this::isOsc);field("osc.address",command,this::isOsc);field("driver.argument",argument,this::isOsc);
         field(null,sourceStatus,()->!sourceStatus.getText().isBlank());
         heading("driver.mapping");field(null,new RangeFields(),()->true);
         field("driver.behavior",mode,()->kind()!=GLDriverTarget.Kind.NUMBER);

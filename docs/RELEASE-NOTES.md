@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Restore automatic defaults from the single Reset menu entry and show the OSC sender filter before the UDP port.
+
 - Fix automatic slider reset, center the OSC picker arrow, show incoming message counts directly in the OSC monitor, and type the Value Viewer row-height theme setting.
 
 - Use a standard combo box for OSC discovery while keeping manual address entry and preserving the sender filter. Explain automatic parameter reset and OSC sender filtering in tooltips.
