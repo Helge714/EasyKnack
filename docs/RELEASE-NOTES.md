@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Center driver field labels vertically and emphasize the Connection, Mapping, and Smoothing headings.
+
 - Restore automatic defaults from the single Reset menu entry and show the OSC sender filter before the UDP port.
 
 - Fix automatic slider reset, center the OSC picker arrow, show incoming message counts directly in the OSC monitor, and type the Value Viewer row-height theme setting.

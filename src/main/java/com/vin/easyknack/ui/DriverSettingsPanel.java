@@ -144,9 +144,14 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
         refreshReceiver();relayout();
     }
     private DriverBinding initial(){double low=target==null?0:target.minimum(),high=target==null?1:target.maximum();if(!Double.isFinite(low)||low==-Double.MAX_VALUE)low=0;if(!Double.isFinite(high)||high==Double.MAX_VALUE)high=Math.max(1,target==null?1:target.read());return new MidiDriverBinding("0",MidiDevices.NONE.name(),0,0,true,new GLDriverMapping(low,high,false,false,false),false,64,null,new DriverControlSettings(0,127,true,false,DriverControlSettings.Mode.AUTO,76.2,50.8,Map.of()));}
-    private void heading(String key){var label=new GLLabel(AppText.text(key));rows.add(new Row(null,label,()->true,true));addGL(label);}
+    private void heading(String key) {
+        var label = new GLLabel(AppText.text(key));
+        label.setVerticalAlignment(GLLabel.VerticalAlignment.CENTER);
+        rows.add(new Row(null, label, () -> true, true));
+        addGL(label);
+    }
     private void field(String key,GLContainer control,BooleanSupplier visible){field(key,control,visible,false);}
-    private void field(String text,GLContainer control,BooleanSupplier visible,boolean literal){var label=text==null?null:new GLLabel(literal?text:AppText.text(text));rows.add(new Row(label,control,visible,false));if(label!=null)addGL(label);addGL(control);}
+    private void field(String text,GLContainer control,BooleanSupplier visible,boolean literal){var label=text==null?null:new GLLabel(literal?text:AppText.text(text));rows.add(new Row(label,control,visible,false));if(label!=null){label.setVerticalAlignment(GLLabel.VerticalAlignment.CENTER);addGL(label);}addGL(control);}
     private float rowHeight(Row row,float w){return row.control() instanceof RangeFields?kind()==GLDriverTarget.Kind.NUMBER?130:62:row.label()!=null&&w<380?62:30;}
     private float preferredHeight(float w){float y=8;for(var row:rows)if(row.visible().getAsBoolean())y+=rowHeight(row,w)+(row.heading()?24:12);return y+8;}
     private void relayout(){
@@ -158,7 +163,13 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
         else description=AppText.format("driver.inheritedAdaptive",documentDefaults.minimumMs(),documentDefaults.maximumMs(),documentDefaults.smoothing()?documentDefaults.smoothingMs():0);
         inherited.setText(description);pickup.setEnabled(!"direct".equals(curve.getSelectedItem()));resized(getWidth(),getHeight());
     }
-    @Override protected void resized(float w,float h){if(layouting)return;layouting=true;try{float y=8;for(var row:rows){boolean visible=row.visible().getAsBoolean();row.control().setVisible(visible);if(row.label()!=null)row.label().setVisible(visible);if(!visible)continue;if(row.heading())y+=12;float height=rowHeight(row,w);if(row.label()==null)row.control().setBounds(12,y,Math.max(0,w-24),height);else if(w<380){row.label().setBounds(12,y,Math.max(0,w-24),24);row.control().setBounds(12,y+28,Math.max(0,w-24),30);}else{row.label().setBounds(12,y,150,30);row.control().setBounds(174,y,Math.max(0,w-186),30);}y+=height+12;}setPreferredGLSize(560,y+8);}finally{layouting=false;}}
+    @Override protected void resized(float w,float h){if(layouting)return;layouting=true;try{float y=8;for(var row:rows){boolean visible=row.visible().getAsBoolean();row.control().setVisible(visible);if(row.label()!=null)row.label().setVisible(visible);if(!visible)continue;if(row.heading()){
+            y+=12;
+            var label=(GLLabel)row.control();
+            var style=getGLTheme().labelStyle();
+            var font=style.font();
+            label.setGLStyle(style.withFont(new GLFontSpec(font.family(), font.style() | java.awt.Font.BOLD, font.size())));
+        }float height=rowHeight(row,w);if(row.label()==null)row.control().setBounds(12,y,Math.max(0,w-24),height);else if(w<380){row.label().setBounds(12,y,Math.max(0,w-24),24);row.control().setBounds(12,y+28,Math.max(0,w-24),30);}else{row.label().setBounds(12,y,150,30);row.control().setBounds(174,y,Math.max(0,w-186),30);}y+=height+12;}setPreferredGLSize(560,y+8);}finally{layouting=false;}}
     @Override protected void record(com.vingame.glswing.rendering.GLContext2D c){}
     @Override protected void attached(GLParent parent){super.attached(parent);if(!disposed){activeUi=true;var policy=MidiDrivers.documentDefaults(this);if(policy!=null)documentDefaults(policy);timer.start();refreshReceiver();}}
     @Override protected void detached(GLParent parent){stopMonitoring();super.detached(parent);}
