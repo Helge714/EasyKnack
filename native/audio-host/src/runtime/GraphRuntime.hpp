@@ -762,6 +762,7 @@ class AudioEngine {
     };
     struct DriverFrame {
         std::uint64_t generation=0;
+        std::int64_t receivedNanos=0;
         unsigned count=0;
         std::array<DriverValue,256> values;
     };
@@ -769,11 +770,28 @@ class AudioEngine {
     std::array<DriverFrame,driverCapacity> driverFrames{};
     std::atomic<unsigned> driverRead{0},driverWrite{0};
 
+    std::uint64_t driverClock=0, driverAnchorFrame=0, driverAnchorGeneration=0;
+    std::int64_t driverAnchorNanos=0, driverLastNanos=0;
+    bool driverAnchored=false;
+
     void applyDriverFrame() noexcept {
         const auto read=driverRead.load(std::memory_order_relaxed);
         if(read==driverWrite.load(std::memory_order_acquire))return;
         const auto& frame=driverFrames[read];
         if(active>=0 && frame.generation==activeGeneration){
+            if(frame.receivedNanos!=0){
+                // Reset after idle periods instead of replaying the elapsed silence.
+                const long double gap=static_cast<long double>(frame.receivedNanos)-driverLastNanos;
+                if(!driverAnchored||driverAnchorGeneration!=activeGeneration||gap>250000000.L){
+                    driverAnchorNanos=frame.receivedNanos;
+                    driverAnchorFrame=driverClock;
+                    driverAnchorGeneration=activeGeneration;
+                    driverAnchored=true;
+                }
+                const auto elapsed=static_cast<long double>(frame.receivedNanos)-driverAnchorNanos;
+                if(elapsed>0 && elapsed*sampleRate/1e9L>driverClock-driverAnchorFrame)return;
+                driverLastNanos=frame.receivedNanos;
+            }
             for(unsigned i=0;i<frame.count;i++){
                 const auto& value=frame.values[i];
                 for(auto& node:slots[active].graph.nodes){
@@ -799,11 +817,12 @@ public:
     static_assert(std::atomic<int>::is_always_lock_free && std::atomic<bool>::is_always_lock_free);
 
     // One producer on the host control connection, one consumer at block boundaries.
-    bool queueDriverFrame(std::istream& input) {
+    bool queueDriverFrame(std::istream& input, bool timed=false) {
         const auto write=driverWrite.load(std::memory_order_relaxed);
         const auto next=(write+1)%driverCapacity;
         DriverFrame frame{};
         frame.generation=publishedGeneration;
+        if(timed && !(input>>frame.receivedNanos))throw std::runtime_error("invalid driver timestamp");
         if(!(input>>frame.count)||frame.count==0||frame.count>frame.values.size())
             throw std::runtime_error("invalid driver frame size");
         for(unsigned i=0;i<frame.count;i++){
@@ -890,6 +909,7 @@ public:
             if (io) io->beginBlock(count);
             if (midiSource) midiSource->beginBlock(count,sampleRate);
             applyDriverFrame();
+            driverClock+=count;
             ++manualTriggerEpoch;
             if (active >= 0) {
                 slots[active].graph.process(mono.data(), count, 0, io,midiSource);

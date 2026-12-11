@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Carry OSC receive timestamps into the host and schedule numeric driver frames at their relative receive times, rounded to audio blocks. Rebuild the audio host.
+
 - Stream routable numeric OSC and MIDI driver values to the audio host in ordered frames. Update the displayed values at the configurable driver display rate. Rebuild the audio host.
 
 - Deliver MIDI and OSC driver trigger bursts across successive audio blocks instead of merging their edges. Rebuild the audio host.

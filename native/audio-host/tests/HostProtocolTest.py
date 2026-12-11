@@ -57,6 +57,7 @@ def check_host(executable):
             command("PLAY")
             command("DRIVER_TRIGGER value:trigger")
             assert command("DRIVER_VALUES 1 value 0 0.6") == "OK"
+            assert command("DRIVER_VALUES_AT 1000000000 1 value 0 0.7") == "OK"
             before = int(command("PING").split()[1])
             command("MIDI_KEYBOARD 1 6569104")
             time.sleep(0.1)

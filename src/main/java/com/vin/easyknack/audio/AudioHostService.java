@@ -62,9 +62,9 @@ public final class AudioHostService implements AutoCloseable {
     private final java.util.concurrent.ArrayBlockingQueue<DriverFrame> driverFrames =
             new java.util.concurrent.ArrayBlockingQueue<>(4096);
 
-    public void driverValues(String values) {
+    public void driverValues(long receivedNanos,String values) {
         if (closed || !wanted) return;
-        if (!driverFrames.offer(new DriverFrame(graph, "DRIVER_VALUES " + values))) {
+        if (!driverFrames.offer(new DriverFrame(graph, receivedNanos==0 ? "DRIVER_VALUES " + values : "DRIVER_VALUES_AT " + receivedNanos + " " + values))) {
             status("Driver input queue full");
         }
     }
