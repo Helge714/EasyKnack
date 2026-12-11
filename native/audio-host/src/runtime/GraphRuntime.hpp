@@ -757,6 +757,7 @@ class AudioEngine {
     std::array<std::uint64_t,3> graphGenerations{};
     struct DriverValue {
         std::array<char,65> id{};
+        std::shared_ptr<ManualTriggerMailbox> trigger;
         unsigned port=0;
         double value=0;
     };
@@ -800,6 +801,10 @@ class AudioEngine {
             }
             for(unsigned i=0;i<frame.count;i++){
                 const auto& value=frame.values[i];
+                if(value.trigger){
+                    value.trigger->driverSubmitted.fetch_add(1,std::memory_order_relaxed);
+                    continue;
+                }
                 for(auto& node:slots[active].graph.nodes){
                     if(node.id!=value.id.data())continue;
                     for(std::size_t voice=0;voice<node.voiceCount();voice++){
@@ -834,10 +839,17 @@ public:
         for(unsigned i=0;i<frame.count;i++){
             std::string id;
             auto& value=frame.values[i];
-            if(!(input>>id>>value.port>>value.value)||id.empty()||id.size()>=value.id.size()
-                    ||value.port>=256||!std::isfinite(value.value))
+            if(!(input>>id>>value.port>>value.value)||id.empty()||id.size()>1024
+                    ||value.port>256||!std::isfinite(value.value))
                 throw std::runtime_error("invalid driver value");
-            std::copy(id.begin(),id.end(),value.id.begin());
+            if(value.port==256){
+                std::lock_guard<std::mutex> lock(manualTriggerMutex);
+                auto found=manualTriggerMailboxes.find(id);
+                if(found!=manualTriggerMailboxes.end())value.trigger=found->second.lock();
+            }else{
+                if(id.size()>=value.id.size())throw std::runtime_error("invalid driver node ID");
+                std::copy(id.begin(),id.end(),value.id.begin());
+            }
         }
         std::string extra;
         if(input>>extra)throw std::runtime_error("unexpected driver frame data");

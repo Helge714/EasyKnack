@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Schedule OSC and MIDI driver trigger edges in the same timestamped frames as numeric values. Route switches through this path when they have a scalar host input. Rebuild the audio host.
+
 - Preserve native MIDI receive timestamps for numeric driver frames. Read MIDI bursts in bounded batches without dropping the remaining queued events. Audio-host protocol 15 requires a matching host build.
 
 - Carry OSC receive timestamps into the host and schedule numeric driver frames at their relative receive times, rounded to audio blocks. Rebuild the audio host.

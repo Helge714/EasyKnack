@@ -328,6 +328,8 @@ int main() {
   engine->playing.store(true);
   monitorGain.store(1.f);
   std::array<float,64> stereo{};
+  ManualTriggerReceiver driverTrigger;
+  driverTrigger.bind("timed:trigger");
   constexpr int burst=400;
   const auto step=static_cast<std::int64_t>(64e9/sampleRate);
   int submitted=0;
@@ -335,11 +337,12 @@ int main() {
     while(submitted<burst){
       const double value=(submitted%2==0)?.25:.75;
       std::istringstream frame("1 "+std::to_string(1000000000LL+submitted*step)+
-          " 1 v 0 "+std::to_string(value));
+          " 2 v 0 "+std::to_string(value)+" timed:trigger 256 0");
       if(!engine->queueDriverFrame(frame,true))break;
       ++submitted;
     }
     engine->render(stereo.data(),32);
+    assert(driverTrigger.take()==(blockIndex%2==0?1:0));
     const double expected=(blockIndex/2%2==0)?.25:.75;
     // The engine applies its startup monitor envelope after graph rendering.
     if(blockIndex>150 && std::abs(stereo[62]-expected)>1e-5) { std::fprintf(stderr,"block %d: %f expected %f\n",blockIndex,stereo[62],expected); std::abort(); }

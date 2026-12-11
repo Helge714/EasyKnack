@@ -292,7 +292,7 @@ The application prefixes native payloads with `!<schema fingerprint>`. Java's `P
 is the single declaration for encoding, input ordering and generated C++ parameter structs.
 Run Maven through `process-classes` before a standalone native build, or use `-Pnative-audio`.
 The control command `DRIVER_VALUES <count> <node-id> <input-index> <value> ...`
-queues one frame of scalar control values. A frame is applied together at the
+queues one frame of scalar control values. Input index 256 instead addresses a full trigger target ID and schedules one driver edge. A frame is applied together at the
 start of an audio block. Multiple queued frames are consumed in order, one
 per block. `DRIVER_VALUES_AT <clock: 0 OSC, 1 MIDI> <receive-nanoseconds> <count> ...` additionally preserves relative OSC receive timing to audio block precision for gaps up to 250 ms. `OK BUSY` leaves ownership with the sender for a later retry.
 

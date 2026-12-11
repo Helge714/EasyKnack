@@ -10,7 +10,20 @@ public final class ManualTriggers {
     public static void receiver(java.util.function.Consumer<String> value){receiver=value;}
     public static void aliases(java.util.Map<String,java.util.List<String>> value){aliases=java.util.Map.copyOf(value);}
     public static void fire(String id,String property){fire(id,property,receiver);}
-    public static void fireDriver(String id,String property){fire(id,property,driverReceiver==null?receiver:driverReceiver);}
+    private static final ThreadLocal<java.util.function.Consumer<String>> driverFrame=new ThreadLocal<>();
+
+    public static void captureDriverTargets(Runnable action,java.util.function.Consumer<String> sink){
+        var previous=driverFrame.get();
+        driverFrame.set(sink);
+        try{action.run();}
+        finally{if(previous==null)driverFrame.remove();else driverFrame.set(previous);}
+    }
+
+    public static void fireDriver(String id,String property){
+        var sink=driverFrame.get();
+        if(sink==null)sink=driverReceiver;
+        fire(id,property,sink==null?receiver:sink);
+    }
     private static void fire(String id,String property,java.util.function.Consumer<String> receiver){
         String owner=id,suffix="";
         while(!aliases.containsKey(owner)&&owner.contains("/")){int split=owner.lastIndexOf('/');suffix=owner.substring(split)+suffix;owner=owner.substring(0,split);}

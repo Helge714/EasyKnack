@@ -21,7 +21,7 @@ public final class MidiDrivers implements AutoCloseable {
     private final Map<Address,GLNodeValue> external=new LinkedHashMap<>();
     private record LiveRoute(Address address, DriverBinding binding,
                              List<ControlMetadata.Destination> destinations,
-                             GLDriverTarget target, DriverRuntime runtime) {}
+                             GLDriverTarget target, DriverRuntime runtime, boolean checkbox) {}
     private record LiveRouting(List<LiveRoute> routes, AudioHostService host) {}
     private volatile LiveRouting liveRouting=new LiveRouting(List.of(),null);
     private record DisplayValue(LiveRoute route, GLNodeValue value) {}
@@ -42,14 +42,16 @@ public final class MidiDrivers implements AutoCloseable {
             if(target==null)return;
             if(target.kind()==GLDriverTarget.Kind.ACTION){
                 var previous=liveRouting.routes().stream().filter(route->route.address().equals(address)&&route.binding().equals(binding)).findFirst().orElse(null);
-                routes.add(new LiveRoute(address,binding,List.of(),target,previous==null?new DriverRuntime():previous.runtime()));
+                routes.add(new LiveRoute(address,binding,List.of(),target,previous==null?new DriverRuntime():previous.runtime(),false));
                 return;
             }
-            if(output==null||target.kind()!=GLDriverTarget.Kind.NUMBER)return;
+            if(output==null||target.kind()!=GLDriverTarget.Kind.NUMBER&&target.kind()!=GLDriverTarget.Kind.TOGGLE)return;
             var previous=liveRouting.routes().stream().filter(route->route.address().equals(address)&&route.binding().equals(binding)).findFirst().orElse(null);
             var value=new double[]{previous==null?target.read():previous.target().read()};
-            var local=GLDriverTarget.number(()->value[0],v->value[0]=v,target.minimum(),target.maximum(),target.integral());
-            routes.add(new LiveRoute(address,binding,List.copyOf(output),local,previous==null?new DriverRuntime():previous.runtime()));
+            var local=target.kind()==GLDriverTarget.Kind.TOGGLE
+                    ? GLDriverTarget.toggle(()->value[0],v->value[0]=v)
+                    : GLDriverTarget.number(()->value[0],v->value[0]=v,target.minimum(),target.maximum(),target.integral());
+            routes.add(new LiveRoute(address,binding,List.copyOf(output),local,previous==null?new DriverRuntime():previous.runtime(),spec(address).editor() instanceof Editor.CheckBox));
         });
         liveRouting=new LiveRouting(List.copyOf(routes),host);
         if(!displayTimer.isRunning())displayTimer.start();
@@ -78,10 +80,21 @@ public final class MidiDrivers implements AutoCloseable {
             var frame=new ArrayList<String>();
             for(var route:routing.routes()){
                 if(!(route.binding() instanceof MidiDriverBinding binding)||!binding.device().equals(event.device()))continue;
-                if(event.message()==255){route.runtime().reset();continue;}
+                if(event.message()==255){
+                    route.runtime().reset();
+                    if(binding.hold()&&route.target().kind()==GLDriverTarget.Kind.TOGGLE)
+                        updateLiveTarget(route,()->route.target().set(0),frame);
+                    continue;
+                }
                 if(binding.channel()!=event.channel()||binding.number()!=event.number())continue;
                 if(binding.cc()&&event.type()==0xb0)addLiveValue(route,event.value(),frame);
-                else if(!binding.cc()&&binding.controls().mode()==DriverControlSettings.Mode.LEGACY_NOTE&&event.on())route.target().pulse();
+                else if(!binding.cc()&&binding.controls().mode()==DriverControlSettings.Mode.LEGACY_NOTE){
+                    if(route.target().kind()==GLDriverTarget.Kind.ACTION&&event.on())captureTrigger(route.target()::pulse,frame);
+                    else if(route.target().kind()==GLDriverTarget.Kind.TOGGLE){
+                        if(event.on())updateLiveTarget(route,()->{if(binding.hold())route.target().set(1);else route.target().pulse();},frame);
+                        else if(event.off()&&binding.hold())updateLiveTarget(route,()->route.target().set(0),frame);
+                    }
+                }
                 else if(!binding.cc()&&binding.controls().mode()!=DriverControlSettings.Mode.LEGACY_NOTE&&(event.on()||event.off()))
                     addLiveValue(route,event.off()?0:event.value(),frame);
             }
@@ -91,11 +104,15 @@ public final class MidiDrivers implements AutoCloseable {
 
     private void addLiveValue(LiveRoute route,double raw,List<String> frame){
         if(route.target().kind()==GLDriverTarget.Kind.ACTION){
-            route.runtime().accept(route.binding(),raw,route.target(),List.of());
+            captureTrigger(()->route.runtime().accept(route.binding(),raw,route.target(),List.of()),frame);
             return;
         }
+        updateLiveTarget(route,()->route.runtime().accept(route.binding(),raw,route.target(),List.of()),frame);
+    }
+
+    private void updateLiveTarget(LiveRoute route,Runnable update,List<String> frame){
         double before=route.target().read();
-        route.runtime().accept(route.binding(),raw,route.target(),List.of());
+        update.run();
         double value=route.target().read();
         for(var destination:route.destinations()){
             double converted;
@@ -103,7 +120,11 @@ public final class MidiDrivers implements AutoCloseable {
             catch(RuntimeException invalid){continue;}
             if(Double.isFinite(converted))frame.add(destination.node()+" "+destination.port()+" "+converted);
         }
-        if(before!=value)displayValues.put(route.address(),new DisplayValue(route,GLNodeValue.of(value)));
+        if(before!=value)displayValues.put(route.address(),new DisplayValue(route,route.checkbox()?GLNodeValue.of(value!=0):GLNodeValue.of(value)));
+    }
+
+    private static void captureTrigger(Runnable action,List<String> frame){
+        ManualTriggers.captureDriverTargets(action,id->frame.add(id+" 256 0"));
     }
 
     private static void sendLiveFrame(LiveRouting routing,List<String> frame,long receivedNanos,int clock){

@@ -78,7 +78,9 @@ public final class ControlMetadata {
             var slider = row.editor() instanceof UnitSlider unit ? unit.spec()
                     : row.editor() instanceof Editor.Slider spec ? spec : null;
             Integer port = bindings.get(row.key());
-            if (slider == null || port == null) continue;
+            boolean checkbox=row.editor() instanceof Editor.CheckBox;
+            boolean numericSwitch=checkbox||row.editor() instanceof Editor.Toggle;
+            if ((slider == null && !numericSwitch) || port == null) continue;
             var field = definition.processor().contract().fields().stream()
                     .filter(f -> row.key().equals(f.id()) && (f.kind() == ParameterContract.Kind.VALUE
                             || f.kind() == ParameterContract.Kind.INTEGER || f.kind() == ParameterContract.Kind.MAPPED))
@@ -87,7 +89,7 @@ public final class ControlMetadata {
             double target;
             try {
                 target = field.kind() == ParameterContract.Kind.MAPPED ? Double.parseDouble(field.mapping().apply(state))
-                        : state.number(row.key(), slider.value());
+                        : checkbox?(state.flag(row.id(),false)?1:0):state.number(row.key(),slider==null?0:slider.value());
             } catch (NumberFormatException unsupportedMapping) {
                 continue; // Tokens/resources are not scalar manual controls.
             }
@@ -97,7 +99,7 @@ public final class ControlMetadata {
                 driver = DriverBinding.read(assignment);
             if(driver!=null&&!driver.enabled())driver=null;
             var selected = driver != null && driver.interpolation() != null ? driver.interpolation() : policy;
-            boolean enabled = slider.continuousChanges() && selected.enabled() && !state.flag(DISCRETE, false);
+            boolean enabled = slider!=null && slider.continuousChanges() && selected.enabled() && !state.flag(DISCRETE, false);
             boolean routed=false;
             var destinations=DRIVER_DESTINATIONS.get();
             if(driver!=null&&destinations!=null&&assignment instanceof GLNodeValue.MapValue map){
@@ -111,7 +113,7 @@ public final class ControlMetadata {
                         if(from!=null&&to!=null)value=from.convert(value,to);
                         if(field.kind()!=ParameterContract.Kind.MAPPED)return value;
                         var values=new HashMap<>(state.values());
-                        values.put(row.id(),GLNodeValue.of(value));
+                        values.put(row.id(),checkbox?GLNodeValue.of(value!=0):GLNodeValue.of(value));
                         return Double.parseDouble(field.mapping().apply(new NodeState(values)));
                     }));
                     routed=true;
