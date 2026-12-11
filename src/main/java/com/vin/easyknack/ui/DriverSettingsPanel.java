@@ -11,6 +11,8 @@ import java.util.function.*;
 public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
     private record Row(GLLabel label,GLContainer control,BooleanSupplier visible,boolean heading) { }
     private record ChoiceMode(DriverControlSettings.Mode mode){public String toString(){return AppText.text("driver.mode."+mode.name());}}
+    private final List<GLCheckBox> clamps = List.of(
+            new GLCheckBox(AppText.text("driver.clampMin")), new GLCheckBox(AppText.text("driver.clampMax")));
     private final List<Row> rows=new ArrayList<>();
     private final GLDriverTarget target;
     private final List<DriverChoices.Choice> choices;
@@ -110,7 +112,7 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
         if(osc!=null&&!osc.error().isEmpty()){sourceStatus.setText(AppText.format("osc.error",osc.error()));received=null;preview();return;}
         var match=OscMonitor.shared().rows("").stream().filter(r->r.key.endpoint().equals(endpoint())&&r.key.address().equals(command.text.getText())&&r.key.argument()==(int)argument.getValue()-1&&(sender.getText().isBlank()||r.key.sender().equals(sender.getText().strip()))).max(Comparator.comparingLong(r->r.received)).orElse(null);
         received=match==null?null:OscDriverBinding.number(match.value);
-        sourceStatus.setText(match==null?AppText.text("driver.waitingSource"):AppText.format("driver.lastSeen",Math.max(0,(System.nanoTime()-match.received)/1_000_000_000L))+" · "+match.displayValue());preview();
+        sourceStatus.setText(match==null?(osc==null?AppText.text("driver.waitingSource"):AppText.format("osc.listening",endpoint.host(),endpoint.port(),osc.dropped())):AppText.format("driver.lastSeen",Math.max(0,(System.nanoTime()-match.received)/1_000_000_000L))+" · "+match.displayValue());preview();
     }
     private void preview(){if(received==null){live.setText("");relayout();return;}try{var b=draft();live.setText(AppText.format("driver.preview",received,kind()==GLDriverTarget.Kind.NUMBER?b.mapRaw(received):received));}catch(RuntimeException ex){live.setText("");}relayout();}
     public DriverBinding draft(){
@@ -120,7 +122,7 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
         var map=new GLDriverMapping(Math.min(low,high),Math.max(low,high),reverse,"log".equals(curve.getSelectedItem()),pickup.isSelected());
         var values=new LinkedHashMap<String,Double>();if(selectedMode()==DriverControlSettings.Mode.EXACT)exact.forEach((key,spin)->values.put(key,spin.getValue()));
         if(edges()&&off.getValue()>=on.getValue())throw new IllegalArgumentException(AppText.text("driver.invalidThresholds"));
-        var control=new DriverControlSettings(fromMin.getValue(),fromMax.getValue(),enabled.isSelected(),"direct".equals(curve.getSelectedItem()),kind()==GLDriverTarget.Kind.NUMBER?DriverControlSettings.Mode.RANGE:selectedMode(),on.getValue(),off.getValue(),values);
+        var control=new DriverControlSettings(fromMin.getValue(),fromMax.getValue(),enabled.isSelected(),"direct".equals(curve.getSelectedItem()),kind()==GLDriverTarget.Kind.NUMBER?DriverControlSettings.Mode.RANGE:selectedMode(),on.getValue(),off.getValue(),values,clamps.get(0).isSelected(),clamps.get(1).isSelected());
         var timing=defaults.isSelected()?null:new ControlInterpolationSettings(!"off".equals(smoothing.getSelectedItem()),minimumMs.getValue(),maximumMs.getValue(),"buffered".equals(smoothing.getSelectedItem()),bufferMs.getValue(),smoothMs.getValue()>0,smoothMs.getValue());
         if(isOsc())return new OscDriverBinding(endpoint(),sender.getText().strip(),command.text.getText().strip(),(int)argument.getValue()-1,control.fromMin(),control.fromMax(),control.direct(),control.enabled(),map,.5,selectedMode()==DriverControlSettings.Mode.TOGGLE,timing,control);
         var d=device.getSelectedItem();if(d==null||d.id().equals("0"))throw new IllegalArgumentException(AppText.text("driver.chooseDevice"));
@@ -134,6 +136,7 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
             boolean oscSource=b instanceof OscDriverBinding;source.setSelectedItem(oscSource?"OSC":"MIDI");previousSource=source.getSelectedItem();enabled.setSelected(c.enabled());
             if(b instanceof OscDriverBinding o){port.setValue(o.endpoint().port());network.setSelected(o.endpoint().host().equals("0.0.0.0"));command.text.setText(o.address());argument.setValue(o.argument()+1);sender.setText(o.sender());}
             else if(b instanceof MidiDriverBinding m){var d=device.getItems().stream().filter(v->v.id().equals(m.device())).findFirst().orElse(new MidiDevices.Device(m.device(),m.name(),false));if(!device.getItems().contains(d))device.addItem(d);device.setSelectedItem(d);channel.setValue(m.channel()+1);number.setValue(m.number());midiType.setSelectedItem(m.cc()?"CC":"Note");if(command.text.getText().isBlank())command.text.setText("/value");}
+            clamps.get(0).setSelected(c.clampToMin());clamps.get(1).setSelected(c.clampToMax());
             fromMin.setValue(c.fromMin());fromMax.setValue(c.fromMax());toMin.setValue(b.mapping().reversed()?b.mapping().maximum():b.mapping().minimum());toMax.setValue(b.mapping().reversed()?b.mapping().minimum():b.mapping().maximum());
             curve.setSelectedItem(c.direct()?"direct":b.mapping().logarithmic()?"log":"linear");pickup.setSelected(b.mapping().pickup());on.setValue(c.on());off.setValue(c.off());
             mode.removeAllItems();var available=switch(kind()){case CHOICE->choices.isEmpty()?List.of(DriverControlSettings.Mode.RANGE,DriverControlSettings.Mode.ADVANCE):List.of(DriverControlSettings.Mode.RANGE,DriverControlSettings.Mode.EXACT,DriverControlSettings.Mode.ADVANCE);case TOGGLE->List.of(DriverControlSettings.Mode.GATE,DriverControlSettings.Mode.TOGGLE);case ACTION->List.of(DriverControlSettings.Mode.PULSE);default->List.of(DriverControlSettings.Mode.RANGE);};available.forEach(v->mode.addItem(new ChoiceMode(v)));
@@ -152,7 +155,7 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
     }
     private void field(String key,GLContainer control,BooleanSupplier visible){field(key,control,visible,false);}
     private void field(String text,GLContainer control,BooleanSupplier visible,boolean literal){var label=text==null?null:new GLLabel(literal?text:AppText.text(text));rows.add(new Row(label,control,visible,false));if(label!=null){label.setVerticalAlignment(GLLabel.VerticalAlignment.CENTER);addGL(label);}addGL(control);}
-    private float rowHeight(Row row,float w){return row.control() instanceof RangeFields?kind()==GLDriverTarget.Kind.NUMBER?130:62:row.label()!=null&&w<380?62:30;}
+    private float rowHeight(Row row,float w){return row.control() instanceof RangeFields?kind()==GLDriverTarget.Kind.NUMBER?156:62:row.label()!=null&&w<380?62:30;}
     private float preferredHeight(float w){float y=8;for(var row:rows)if(row.visible().getAsBoolean())y+=rowHeight(row,w)+(row.heading()?24:12);return y+8;}
     private void relayout(){
         if(updating||layouting)return;
@@ -178,8 +181,8 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
     private final class RangeFields extends GLContainer {
         private final List<GLLabel> labels=List.of(new GLLabel("From min"),new GLLabel("From max"),new GLLabel("To min"),new GLLabel("To max"));
         private final List<GLNumberSpinner> inputs=List.of(fromMin,fromMax,toMin,toMax);
-        RangeFields(){labels.forEach(this::addGL);inputs.forEach(this::addGL);}
-        protected void resized(float w,float h){float col=Math.max(0,(w-20)/2);for(int i=0;i<4;i++){boolean visible=i<2||kind()==GLDriverTarget.Kind.NUMBER;labels.get(i).setVisible(visible);inputs.get(i).setVisible(visible);float x=i%2*(col+20),y=i/2*68;labels.get(i).setBounds(x,y,col,22);inputs.get(i).setBounds(x,y+26,col,30);}}
+        RangeFields(){labels.forEach(this::addGL);inputs.forEach(this::addGL);clamps.forEach(this::addGL);}
+        protected void resized(float w,float h){float col=Math.max(0,(w-20)/2);for(int i=0;i<4;i++){boolean visible=i<2||kind()==GLDriverTarget.Kind.NUMBER;labels.get(i).setVisible(visible);inputs.get(i).setVisible(visible);float x=i%2*(col+20),y=i/2*68;if(i>=2){var clamp=clamps.get(i-2);clamp.setVisible(visible&&!"direct".equals(curve.getSelectedItem()));clamp.setBounds(x,y+58,col,26);clamp.setToolTipText(AppText.text("driver.clampOutputHint"));}labels.get(i).setBounds(x,y,col,22);inputs.get(i).setBounds(x,y+26,col,30);}}
         protected void record(com.vingame.glswing.rendering.GLContext2D c){}
     }
 }

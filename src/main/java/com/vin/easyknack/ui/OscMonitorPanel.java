@@ -20,11 +20,20 @@ final class OscMonitorPanel extends GLContainer implements AutoCloseable {
     OscMonitorPanel(){
         port.setIntegerValuesOnly(true);for(var c:List.of(scroll,port,network,filter,status,details,portLabel,filterLabel,start,stop,clear))addGL(c);
         sources.setItemTextProvider(row->row.text()+" · "+AppText.format("osc.eventCount",row.count));
-        start.addActionListener(e->{stop();endpoint=new OscInput.Endpoint(network.isSelected()?"0.0.0.0":"127.0.0.1",(int)port.getValue());subscription=OscInput.subscribe(endpoint,OscMonitor.shared()::accept);subscription.retry();refresh();});
+        start.addActionListener(e->listen());
+        network.addActionListener(e->{if(subscription!=null)listen();});
+        port.addChangeListener(e->{if(subscription!=null)listen();});
         stop.addActionListener(e->{stop();refresh();});clear.addActionListener(e->{OscMonitor.shared().clear(displayEndpoint());refresh();});
         timer.start();refresh();
     }
     OscMonitorPanel(OscDrivers ignored,MidiDrivers.Address selected){this();}
+    private void listen(){
+        stop();
+        endpoint=displayEndpoint();
+        subscription=OscInput.subscribe(endpoint,OscMonitor.shared()::accept);
+        subscription.retry();
+        refresh();
+    }
     private void stop(){if(subscription!=null)subscription.close();subscription=null;}
     private OscInput.Endpoint displayEndpoint(){return subscription!=null?endpoint:new OscInput.Endpoint(network.isSelected()?"0.0.0.0":"127.0.0.1",(int)port.getValue());}
     void refresh(){

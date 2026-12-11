@@ -26,7 +26,7 @@ Supported: exact addresses, numeric and boolean control values over UDP, and imm
 
 ## Mapping
 
-For numeric controls, **From min / From max** describe the input range and **To min / To max** the output range in the stored parameter unit. For example, map OSC −1…1 to 20…20000 Hz. MIDI starts with 0…127, which can also be adjusted. Inputs outside the range are clamped. Descending output endpoints reverse direction. Positive output ranges support logarithmic mapping. **Direct value** bypasses range conversion and pickup; target limits still apply.
+For numeric controls, **From min / From max** describe the input range and **To min / To max** the output range in the stored parameter unit. For example, map OSC −1…1 to 20…20000 Hz. MIDI starts with 0…127, which can also be adjusted. Use **Clamp min** and **Clamp max** to limit the mapped result at either numeric output boundary. An unchecked boundary allows extrapolation. Both limits are enabled by default. Descending output endpoints reverse direction. Positive output ranges support logarithmic mapping. **Direct value** bypasses range conversion and pickup; target limits still apply.
 
 **Pickup** prevents jumps: the input takes over only when its mapped value reaches or crosses the current software value. After a manual edit, pickup waits for takeover again.
 

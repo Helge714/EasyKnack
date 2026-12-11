@@ -26,7 +26,7 @@ Unterstützt werden exakte Adressen, numerische und boolesche Steuerwerte über 
 
 ## Mapping
 
-Bei numerischen Reglern beschreibt **From min / From max** den Eingangsbereich, **To min / To max** den Zielbereich in der gespeicherten Parametereinheit. Beispielsweise wird OSC −1…1 auf 20…20000 Hz abgebildet. MIDI verwendet zunächst 0…127; auch dieser Bereich ist einstellbar. Werte außerhalb des Eingangsbereichs werden begrenzt. Vertauschte Zielgrenzen kehren die Richtung um. Positive Zielbereiche unterstützen logarithmische Abbildung. **Wert direkt verwenden** umgeht Bereichsumrechnung und Pickup; die Grenzen des Zielparameters gelten weiterhin.
+Bei numerischen Reglern beschreibt **From min / From max** den Eingangsbereich, **To min / To max** den Zielbereich in der gespeicherten Parametereinheit. Beispielsweise wird OSC −1…1 auf 20…20000 Hz abgebildet. MIDI verwendet zunächst 0…127; auch dieser Bereich ist einstellbar. Mit **Min begrenzen** und **Max begrenzen** am Ausgang wählst du unabhängig, ob Werte außerhalb des Eingangsbereichs über die jeweilige Zielgrenze hinausgerechnet werden. Standardmäßig sind beide Grenzen aktiv. Vertauschte Zielgrenzen kehren die Richtung um. Positive Zielbereiche unterstützen logarithmische Abbildung. **Wert direkt verwenden** umgeht Bereichsumrechnung und Pickup; die Grenzen des Zielparameters gelten weiterhin.
 
 **Pickup** verhindert Sprünge: Der Eingang übernimmt erst, wenn sein abgebildeter Wert den aktuellen Softwarewert erreicht oder kreuzt. Nach einer manuellen Änderung wartet Pickup erneut auf die Übernahme.
 

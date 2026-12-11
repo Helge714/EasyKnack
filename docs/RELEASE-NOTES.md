@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Rebind the running OSC monitor when its port or network scope changes. Allow independent lower and upper output limits in numeric driver mappings, preserving existing mappings by default.
+
 - Center driver field labels vertically and emphasize the Connection, Mapping, and Smoothing headings.
 
 - Restore automatic defaults from the single Reset menu entry and show the OSC sender filter before the UDP port.

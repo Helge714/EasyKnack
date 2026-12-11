@@ -13,7 +13,7 @@ final class DriverRuntime {
         double t=c.normalized(raw);
         if(target.kind()==GLDriverTarget.Kind.NUMBER){
             if(c.direct())target.set(raw);
-            else if(pickup.accepts(binding.mapping(),t,target.read())){target.set(binding.mapping().map(t));pickup.output(target.read());}
+            else if(pickup.accepts(binding.mapping(),t,target.read())){target.set(binding.mapRaw(raw));pickup.output(target.read());}
             return;
         }
         if(target.kind()==GLDriverTarget.Kind.CHOICE){

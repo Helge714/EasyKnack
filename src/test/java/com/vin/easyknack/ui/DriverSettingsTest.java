@@ -13,6 +13,14 @@ class DriverSettingsTest {
     private static DriverControlSettings control(DriverControlSettings.Mode mode){return new DriverControlSettings(20,100,true,false,mode,70,50,Map.of());}
     private static MidiDriverBinding midi(DriverControlSettings c){return new MidiDriverBinding("1","Keyboard",0,7,true,new GLDriverMapping(100,900,false,false,false),false,64,null,c);}
     private static OscDriverBinding osc(DriverControlSettings c){return new OscDriverBinding(OscDriversTest.ENDPOINT,"","/test",0,c.fromMin(),c.fromMax(),c.direct(),c.enabled(),midi(c).mapping(),.5,false,null,c);}
+    @Test void outputClampCanExtrapolateIndependentlyAndSurvivesPersistence(){
+        var settings=new DriverControlSettings(20,100,true,false,DriverControlSettings.Mode.RANGE,70,50,Map.of(),true,false);
+        for(var binding:List.of(midi(settings),osc(settings))){
+            var restored=DriverBinding.read(binding.value());
+            assertEquals(100,restored.mapRaw(0));
+            assertEquals(1100,restored.mapRaw(120));
+        }
+    }
     @Test void automaticResetRestoresMathOperandAndFollowsTheOperation()throws Exception{
         SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
             var math=new MathNode();var id=GLNodeId.random();
