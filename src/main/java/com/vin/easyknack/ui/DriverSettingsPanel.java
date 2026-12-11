@@ -48,7 +48,8 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
     public DriverSettingsPanel(GLNodeValue value,GLDriverTarget target,Consumer<GLNodeValue> changed,boolean continuous){this(value,target,changed,continuous,List.of());}
     public DriverSettingsPanel(GLNodeValue value,GLDriverTarget target,Consumer<GLNodeValue> changed,boolean continuous,List<DriverChoices.Choice> choices){
         this.target=target;this.changed=changed;this.continuous=continuous;this.choices=List.copyOf(choices);pickup.setToolTipText(AppText.text("driver.pickupHint"));
-        command=new OscCommandPicker(this::endpoint,row->{sender.setText(row.key.sender());argument.setValue(1);refreshSource();});
+        command=new OscCommandPicker(this::endpoint,address->refreshSource());
+        sender.setToolTipText(AppText.text("driver.senderHint"));
         curve.setItemTextProvider(v->AppText.text("driver.curve."+v));smoothing.setItemTextProvider(v->AppText.text("driver.smoothing."+v));
         field(null,enabled,()->true);heading("driver.connection");field("driver.source",source,()->true);
         field("driver.device",device,()->!isOsc());field("driver.message",midiType,()->!isOsc());field(null,learn,()->!isOsc());
@@ -100,11 +101,12 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
         if(updating||!activeUi||disposed)return;
         var next=isOsc()?endpoint():null;
         if(!Objects.equals(next,endpoint)){if(osc!=null)osc.close();osc=null;endpoint=next;received=null;}
-        if(next!=null&&osc==null)osc=OscInput.subscribe(next,OscMonitor.shared()::accept);
+        if(next!=null&&osc==null){osc=OscInput.subscribe(next,OscMonitor.shared()::accept);osc.retry();}
         refreshSource();
     }
     private void refreshSource(){
         if(!isOsc()||disposed)return;
+        command.refresh();
         if(osc!=null&&!osc.error().isEmpty()){sourceStatus.setText(AppText.format("osc.error",osc.error()));received=null;preview();return;}
         var match=OscMonitor.shared().rows("").stream().filter(r->r.key.endpoint().equals(endpoint())&&r.key.address().equals(command.text.getText())&&r.key.argument()==(int)argument.getValue()-1&&(sender.getText().isBlank()||r.key.sender().equals(sender.getText().strip()))).max(Comparator.comparingLong(r->r.received)).orElse(null);
         received=match==null?null:OscDriverBinding.number(match.value);

@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Use a standard combo box for OSC discovery while keeping manual address entry and preserving the sender filter. Explain automatic parameter reset and OSC sender filtering in tooltips.
+
 - Add UDP OSC parameter drivers and a source-only input monitor. MIDI and OSC share connection, mapping and smoothing settings, with explicit Save/Cancel and MIDI Learn into the draft. Context menus offer Add Driver or Driver → Manage, Activate/Deactivate and Delete. Numeric controls support independent input/output ranges and pickup; discrete controls support stable-ID exact choices, range selection and hysteresis-based gates/toggles/triggers. Smoothing inherits document defaults unless overridden. Observed OSC commands expire after five minutes and are capped at 256; saved assignments remain intact. Existing assignments remain readable and retain their runtime behavior. New mapping/activation options require this version; older applications may ignore them. Product development version remains 0.5.0-SNAPSHOT; document schema, plugin ABI and audio-host protocol are unchanged. Scheduled OSC bundles and OSC output are not included.
 
 - Add a configurable Audio Out gain and a clipping indicator in the status bar. The default retains the previous playback gain. Each Audio Recorder has its own file format and peak setting. Select float WAV, 16-bit or 24-bit PCM WAV, or MP3. The recorder can optionally attenuate completed takes to a configurable sample peak ceiling, defaulting to −1 dBFS. Rebuild the audio host.
