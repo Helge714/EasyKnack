@@ -63,14 +63,43 @@ public final class MidiDrivers implements AutoCloseable {
         });
         control.setDriverIndicator(driverBinding(address)!=null&&driverBinding(address).enabled(),"easyknack.signal.MIDI");
     }
-    GLMenuItem contextEntry(Address address,GLParent parent){
-        var driver=driverBinding(address);
-        if(driver==null)return new GLMenuItem(AppText.text("driver.add"),e->showSettings(address,parent));
-        var entry=new GLMenuItem(AppText.text("driver.menu"));var actions=new GLPopupMenu();entry.setSubMenu(actions);
-        actions.addItem(AppText.text("driver.manage"),e->showSettings(address,parent));
-        actions.addItem(AppText.text(driver.enabled()?"driver.deactivate":"driver.activate"),e->{var binding=driverBinding(address);if(binding!=null)assignDriver(address,binding.withEnabled(!binding.enabled()));});
-        actions.addItem(AppText.text("driver.delete"),e->assignDriver(address,null));
+    private record CopiedDriver(DriverBinding binding, GLDriverTarget.Kind kind) {}
+    private static CopiedDriver copiedDriver;
+
+    GLMenuItem contextEntry(Address address, GLParent parent) {
+        var driver = driverBinding(address);
+        var entry = new GLMenuItem(AppText.text("driver.menu"));
+        var actions = new GLPopupMenu();
+        entry.setSubMenu(actions);
+        if (driver == null) {
+            actions.addItem(AppText.text("driver.add"), e -> showSettings(address, parent));
+        } else {
+            actions.addItem(AppText.text("driver.manage"), e -> showSettings(address, parent));
+            actions.addItem(AppText.text(driver.enabled() ? "driver.deactivate" : "driver.activate"), e -> {
+                var binding = driverBinding(address);
+                if (binding != null) assignDriver(address, binding.withEnabled(!binding.enabled()));
+            });
+            actions.addItem(AppText.text("driver.delete"), e -> assignDriver(address, null));
+            actions.addItem(AppText.text("driver.copy"), e -> {
+                var binding = driverBinding(address);
+                var target = target(address);
+                if (binding != null && target != null) copiedDriver = new CopiedDriver(binding, target.kind());
+            });
+        }
+        actions.addItem(AppText.text("driver.paste"), e -> {
+            var copy = copiedDriver;
+            if (canPaste(address, copy)) assignDriver(address, copy.binding());
+        }).setEnabled(canPaste(address, copiedDriver));
         return entry;
+    }
+
+    private boolean canPaste(Address address, CopiedDriver copy) {
+        var target = target(address);
+        if (copy == null || target == null || copy.kind() != target.kind()) return false;
+        var settings = copy.binding().controls();
+        if (settings.mode() != DriverControlSettings.Mode.EXACT) return true;
+        var ids = DriverChoices.of(spec(address).editor()).stream().map(DriverChoices.Choice::id).toList();
+        return ids.containsAll(settings.choices().keySet());
     }
     GLGraphNode node(Address a){return owner.driverGraphs().getOrDefault(a.asset(),empty()).findNode(a.node()).orElse(null);}
     private static GLNodeGraphSnapshot empty(){return new GLNodeGraph().snapshot();}

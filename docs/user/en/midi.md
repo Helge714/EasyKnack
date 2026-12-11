@@ -4,7 +4,9 @@ Connect **MIDI Input** to suitable MIDI nodes. **MIDI Note** supplies musical co
 
 ## Add and manage drivers
 
-Open a control's **Add Driver…** menu. Once assigned, **Driver** offers **Manage Driver…**, **Activate Driver** or **Deactivate Driver**, and **Delete Driver**. Each target has one driver. The dialog's **Active** checkbox and context menu change the same saved state.
+Open a control's **Driver → Add Driver…** menu. Once assigned, **Driver** offers **Manage Driver…**, **Activate Driver** or **Deactivate Driver**, and **Delete Driver**. Each target has one driver. The dialog's **Active** checkbox and context menu change the same saved state.
+
+Use **Copy Driver** and **Paste Driver** to transfer the complete assignment to a compatible control. Paste replaces an existing assignment and supports Undo.
 
 MIDI and OSC share a form: connection, mapping and smoothing. **Save** applies the draft; **Cancel** discards it. Saving does not replay a previous input value. Assignments and activation persist in the document. A connected graph input takes priority; after disconnecting, a new message is required. Coupled group editors do not accept a competing driver.
 

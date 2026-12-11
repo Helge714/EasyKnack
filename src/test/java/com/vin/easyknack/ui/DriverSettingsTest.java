@@ -110,13 +110,19 @@ class DriverSettingsTest {
         SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
             var definition=new ValueNode();var id=GLNodeId.random();workspace.workspace().currentGraph().edit("Value",e->e.addNode(new GLGraphNode(id,definition.registration().id(),definition.defaults())));
             var drivers=MidiDrivers.of(workspace);var address=new MidiDrivers.Address("",id,"value");var parent=new com.vingame.glswing.component.GLContainer(){protected void record(com.vingame.glswing.rendering.GLContext2D c){}};
-            assertEquals(AppText.text("driver.add"),drivers.contextEntry(address,parent).getText());
+            assertEquals(AppText.text("driver.add"),drivers.contextEntry(address,parent).getSubMenu().getItems().get(0).getText());
             for(var binding:List.of(midi(control(DriverControlSettings.Mode.RANGE)),osc(control(DriverControlSettings.Mode.RANGE)))){
                 drivers.assignDriver(address,binding);var entry=drivers.contextEntry(address,parent);assertEquals("Driver",entry.getText());
-                var items=entry.getSubMenu().getItems();assertEquals(List.of(AppText.text("driver.manage"),AppText.text("driver.deactivate"),AppText.text("driver.delete")),items.stream().map(GLMenuItem::getText).toList());
+                var items=entry.getSubMenu().getItems();assertEquals(List.of(AppText.text("driver.manage"),AppText.text("driver.deactivate"),AppText.text("driver.delete"),AppText.text("driver.copy"),AppText.text("driver.paste")),items.stream().map(GLMenuItem::getText).toList());
                 items.get(1).doClick();assertFalse(drivers.driverBinding(address).enabled());
                 var active=drivers.contextEntry(address,parent).getSubMenu().getItems().get(1);assertEquals(AppText.text("driver.activate"),active.getText());active.doClick();assertTrue(drivers.driverBinding(address).enabled());
-                drivers.contextEntry(address,parent).getSubMenu().getItems().get(2).doClick();assertNull(drivers.driverBinding(address));assertNull(drivers.contextEntry(address,parent).getSubMenu());
+                items.get(3).doClick();
+                drivers.contextEntry(address,parent).getSubMenu().getItems().get(2).doClick();
+                assertNull(drivers.driverBinding(address));
+                var paste=drivers.contextEntry(address,parent).getSubMenu().getItems().get(1);
+                assertTrue(paste.isEnabled());paste.doClick();
+                assertEquals(binding.controls(),drivers.driverBinding(address).controls());
+                workspace.history().undo();assertNull(drivers.driverBinding(address));
             }
         }});
     }

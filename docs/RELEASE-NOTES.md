@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Copy and paste MIDI and OSC driver assignments between compatible controls from the Driver submenu, which also contains Add Driver.
+
 - Rebind the running OSC monitor when its port or network scope changes. Allow independent lower and upper output limits in numeric driver mappings, preserving existing mappings by default.
 
 - Center driver field labels vertically and emphasize the Connection, Mapping, and Smoothing headings.

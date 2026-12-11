@@ -4,7 +4,9 @@ Verbinde **MIDI Input** mit passenden MIDI-Nodes. **MIDI Note** liefert musikali
 
 ## Driver hinzufügen und verwalten
 
-Öffne am Bedienelement **Add Driver…**. Besteht schon eine Zuordnung, bietet **Driver** die Einträge **Manage Driver…**, **Activate Driver** beziehungsweise **Deactivate Driver** und **Delete Driver**. Pro Ziel gibt es einen Driver. Die Checkbox **Aktiv** im Dialog und das Kontextmenü ändern denselben gespeicherten Zustand.
+Öffne am Bedienelement **Driver → Add Driver…**. Besteht schon eine Zuordnung, bietet **Driver** die Einträge **Manage Driver…**, **Activate Driver** beziehungsweise **Deactivate Driver** und **Delete Driver**. Pro Ziel gibt es einen Driver. Die Checkbox **Aktiv** im Dialog und das Kontextmenü ändern denselben gespeicherten Zustand.
+
+Mit **Copy Driver** und **Paste Driver** überträgst du die ganze Zuordnung auf ein kompatibles Bedienelement. Einfügen ersetzt eine vorhandene Zuordnung und lässt sich rückgängig machen.
 
 MIDI und OSC verwenden dasselbe Formular: Verbindung, Mapping und Glättung. Erst **Speichern** übernimmt Änderungen; **Abbrechen** verwirft den Entwurf. Das Speichern spielt keinen alten Eingangswert ab. Zuordnungen und ihr Aktivzustand bleiben im Dokument gespeichert. Ein Signal am verbundenen Eingang hat Vorrang; nach dem Trennen wirkt erst eine neue Nachricht. Gekoppelte Gruppeneditoren erlauben keinen konkurrierenden Driver.
 
