@@ -22,7 +22,7 @@ class OscDriversTest {
     @Test void monitorUpdatesRowsFiltersAndBoundsInventory(){
         var monitor=new OscMonitor();monitor.accept(event(.123456789012));var row=monitor.rows("").get(1);monitor.accept(event(.8));
         assertSame(row,monitor.rows("/pad").get(1));assertEquals(.123456789012,row.minimum);assertEquals(.8,row.maximum);assertEquals(2,row.count);assertTrue(monitor.rows("absent").isEmpty());
-        for(int i=0;i<600;i++)monitor.accept(new OscInput.Event(ENDPOINT,"127.0.0.1",new OscInput.Message("/x/"+i,List.of(i)),0));assertEquals(512,monitor.rows("").size());
+        for(int i=0;i<600;i++)monitor.accept(new OscInput.Event(ENDPOINT,"127.0.0.1",new OscInput.Message("/x/"+i,List.of(i)),System.nanoTime()));assertEquals(256,monitor.rows("").size());
     }
     @Test void mapsWithoutUndoPreservesSnapshotHistoryAndRoundTrips()throws Exception {
         SwingUtilities.invokeAndWait(()->{try(var c=new WorkspaceController()){
@@ -72,10 +72,10 @@ class OscDriversTest {
             var values=new ArrayList<GLNodeValue>();var target=GLDriverTarget.number(()->.5,v->{},0,2000,false);
             var panel=new DriverSettingsPanel(binding(false).value(),target,values::add,true);
             assertTrue(values.isEmpty());
-            var apply=GroupEditingTest.descendants(panel).filter(GLButton.class::isInstance).map(GLButton.class::cast).filter(b->b.getText().equals(AppText.text("osc.apply"))).findFirst().orElseThrow();
-            apply.doClick();assertEquals(List.of(binding(false).value()),values);
-            panel.update(MidiDriversTest.binding(true).value());assertTrue(panel.getGLChildren().stream().anyMatch(MidiDriverSettingsPanel.class::isInstance));
-            panel.update(binding(false).value());assertTrue(panel.getGLChildren().stream().anyMatch(OscDriverSettingsPanel.class::isInstance));
+            assertTrue(panel.apply());assertEquals(1,values.size());
+            var saved=DriverBinding.read(values.get(0));assertEquals(binding(false).mapping(),saved.mapping());assertEquals(8,saved.interpolation().minimumMs());assertEquals(35,saved.interpolation().maximumMs());assertFalse(saved.interpolation().buffered());assertFalse(saved.interpolation().smoothing());
+            panel.update(MidiDriversTest.binding(true).value());assertEquals("MIDI",panel.source.getSelectedItem());
+            panel.update(binding(false).value());assertEquals("OSC",panel.source.getSelectedItem());panel.close();
         });
     }
     @Test @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="easyknack.test.gl",matches="true")
@@ -84,7 +84,8 @@ class OscDriversTest {
             var d=new OscillatorNode();var id=GLNodeId.random();c.workspace().currentGraph().edit("Osc",e->e.addNode(new GLGraphNode(id,d.registration().id(),d.defaults())));
             var osc=MidiDrivers.of(c).osc;var a=new MidiDrivers.Address("",id,"frequency");
             try(var panel=new OscMonitorPanel(osc,a)){
-                osc.monitor(ENDPOINT);osc.accept(event(.75));panel.refresh();
+                GroupEditingTest.descendants(panel).filter(GLNumberSpinner.class::isInstance).map(GLNumberSpinner.class::cast).findFirst().orElseThrow().setValue(ENDPOINT.port());
+                osc.accept(event(.75));panel.refresh();
                 panel.setGLTheme(ApplicationTheme.current().theme());panel.setBounds(0,0,1000,720);
                 var image=GraphImageExport.renderPixels(panel,1000,720,1000,720,false);
                 javax.imageio.ImageIO.write(image,"png",new java.io.File("target/osc-monitor-ui.png"));

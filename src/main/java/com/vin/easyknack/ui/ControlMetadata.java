@@ -88,6 +88,7 @@ public final class ControlMetadata {
             var assignment = node.properties().get(MidiDriverBinding.key(row.id()));
             if (assignment instanceof GLNodeValue.MapValue map && (map.values().containsKey("device")||OscDriverBinding.isOsc(assignment)))
                 driver = DriverBinding.read(assignment);
+            if(driver!=null&&!driver.enabled())driver=null;
             var selected = driver != null && driver.interpolation() != null ? driver.interpolation() : policy;
             boolean enabled = slider.continuousChanges() && selected.enabled() && !state.flag(DISCRETE, false);
             boolean direct = enabled && driver instanceof MidiDriverBinding midi && midi.cc();
@@ -108,12 +109,16 @@ public final class ControlMetadata {
             return "LUT " + String.join(" ", list.values().stream()
                     .map(v -> Double.toString(((Number) v.toJavaValue()).doubleValue())).toList());
         }
-        if (field.kind() != ParameterContract.Kind.MAPPED) return "-";
+        if (field.kind() != ParameterContract.Kind.MAPPED && driver.controls().fromMin()==0 && driver.controls().fromMax()==127 && !driver.controls().direct()) return "-";
         var samples = new ArrayList<String>();
         for (int i = 0; i < 128; i++) {
             var mapped = new HashMap<>(state.values());
-            mapped.put(row.id(), GLNodeValue.of(driver.mapping().map(i / 127.)));
-            samples.add(Double.toString(Double.parseDouble(field.mapping().apply(new NodeState(mapped)))));
+            double value=driver.mapRaw(i);
+            var slider=row.editor() instanceof UnitSlider unit?unit.spec():(Editor.Slider)row.editor();
+            if(slider.min()!=null)value=Math.max(slider.min(),value);if(slider.max()!=null)value=Math.min(slider.max(),value);
+            if(slider.integral())value=Math.rint(value);
+            mapped.put(row.id(), GLNodeValue.of(value));
+            samples.add(field.kind()==ParameterContract.Kind.MAPPED?Double.toString(Double.parseDouble(field.mapping().apply(new NodeState(mapped)))):Double.toString(value));
         }
         return "LUT " + String.join(" ", samples);
     }

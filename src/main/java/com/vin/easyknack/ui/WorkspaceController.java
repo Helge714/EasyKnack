@@ -926,7 +926,7 @@ final class WorkspaceController implements AutoCloseable {
             var properties=new java.util.ArrayList<>(nodes.schemas().properties(node.typeId()));properties.removeIf(p->p.id().startsWith(com.vingame.glswing.ui.GLDriverTarget.PROPERTY_PREFIX));
             node.properties().forEach((key,value)->{if(key.startsWith(com.vingame.glswing.ui.GLDriverTarget.PROPERTY_PREFIX)){
                 String property=MidiDriverBinding.property(key);var address=new MidiDrivers.Address(driverCurrentAsset(),node.id(),property);var target=midiDrivers.target(address);if(target==null)return;
-                properties.add(new com.vingame.glswing.node.model.GLCustomNodeProperty(key,OscDriverBinding.isOsc(value)?"OSC":AppText.text("driver.title"),(model,ignored)->new DriverSettingsPanel(model.properties().getOrDefault(key,value),target,updated->driverConfigure(driverCurrentAsset(),model.id(),key,updated),MidiDrivers.continuous(midiDrivers.spec(address))),
+                properties.add(new com.vingame.glswing.node.model.GLCustomNodeProperty(key,OscDriverBinding.isOsc(value)?"OSC":AppText.text("driver.title"),(model,ignored)->new DriverSettingsPanel(model.properties().getOrDefault(key,value),target,updated->driverConfigure(driverCurrentAsset(),model.id(),key,updated),MidiDrivers.continuous(midiDrivers.spec(address)),DriverChoices.of(midiDrivers.spec(address).editor())).withDocumentDefaults(controlInterpolation),
                     (control,model)->((DriverSettingsPanel)control).update(model.properties().getOrDefault(key,value))));
             }});nodes.schemas().register(node.typeId(),properties);
         }

@@ -15,7 +15,7 @@ public record MidiDriverSettingsEditor(Editor targetEditor,GLNodeValue initial) 
         else if(target instanceof Editor.ComboBox<?> combo)driver=GLDriverTarget.choice(()->0,v->{},()->combo.items().size());
         else if(target instanceof Editor.Trigger)driver=GLDriverTarget.action(()->{});
         else driver=GLDriverTarget.toggle(()->0,v->{});
-        var panel=new DriverSettingsPanel(initial,driver,changed,target instanceof Editor.Slider s&&s.continuousChanges());
+        var panel=new DriverSettingsPanel(initial,driver,changed,target instanceof Editor.Slider s&&s.continuousChanges(),DriverChoices.of(targetEditor));
         return new Control(panel,v->panel.update(v));
     }
     public static void addSettings(NodeBuilder builder,NodeState state){

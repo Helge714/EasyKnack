@@ -2,61 +2,46 @@
 
 Connect **MIDI Input** to suitable MIDI nodes. **MIDI Note** supplies musical controls; **MIDI CC** reads controllers. MIDI messages are not directly audio or frequency values. Use graph nodes when events need sample-accurate processing.
 
+## Add and manage drivers
+
+Open a control's **Add Driver…** menu. Once assigned, **Driver** offers **Manage Driver…**, **Activate Driver** or **Deactivate Driver**, and **Delete Driver**. Each target has one driver. The dialog's **Active** checkbox and context menu change the same saved state.
+
+MIDI and OSC share a form: connection, mapping and smoothing. **Save** applies the draft; **Cancel** discards it. Saving does not replay a previous input value. Assignments and activation persist in the document. A connected graph input takes priority; after disconnecting, a new message is required. Coupled group editors do not accept a competing driver.
+
 ## MIDI Learn
 
-Open an editor's **MIDI Driver → Learn MIDI** and move the controller. Sliders learn CC; other supported editors can learn Note On. The learning gesture only assigns. Device, MIDI channel and controller/note number are saved in the document.
-
-Sliders map CC 0–127 to their target range. Choices select by CC or advance per Note On. Checkboxes toggle or hold by note and use a threshold for CC. Triggers fire on Note On or an upward CC threshold crossing. Note On with velocity 0 is Note Off.
-
-**Configure MIDI driver** offers target range, reversal, logarithmic mapping for positive ranges and **Pickup**. Pickup waits until hardware reaches/crosses the current software value. Mapping endpoints use the indicated stored parameter unit. A graph connection overrides the editor; after disconnecting, MIDI resumes with a new message. Coupled group editors do not accept a competing driver.
+Select **MIDI**, then choose the device, message type, channel and CC/note number. Alternatively, **Learn MIDI** fills these fields when you move a controller or press a note. Save the detected source afterwards. Learning alone does not change the assignment. Note On with velocity 0 means Note Off; numeric note assignments use velocity.
 
 ## OSC input monitor and mapping
 
-Open **View → OSC input monitor…**, choose the UDP receive port (9000 by default),
-then **Start monitor**. The default receives from this computer only (`127.0.0.1`).
-For a controller on another device, enable **Receive from network** and send to the
-IP address of the computer running EasyKnack.
+Select **OSC** and set the UDP receive port (9000 by default). The default receives from this computer only (`127.0.0.1`). For a controller on another device, enable **Receive from network** and send to the IP address of the computer running EasyKnack.
 
-The left list keeps one row per sender, OSC address and argument, updating its value
-in place with a brief activity marker. Filter by address or sender IP. Select a row
-to see its current value, observed minimum/maximum and message count. The inventory
-holds up to 512 argument rows, evicting its oldest row when a new one exceeds the limit.
+The address field accepts manual input. Its arrow lists received commands with sender and age. The dialog listens on the selected port. Select the argument, numbered from 1. Two assignments can map an XY pad's arguments to separate targets. The optional sender filter uses the IP address, not the transient UDP source port. An empty filter accepts any sender.
 
-Select a numeric argument on the left and a target parameter on the right, then
-**Map selected input…**. An editor's **OSC** context menu can open the monitor with
-that target selected. **Manual mapping / edit…** also works without a sender and
-edits an existing assignment. Arguments are numbered from 1. Map an XY pad's two
-arguments to separate targets. Sender filters use IP addresses, not transient UDP
-source ports; leave the filter empty to accept any sender.
+Discovery retains at most **256 commands**, identified by receive endpoint, sender and OSC address. A command disappears from the list after **five minutes without a new message**. At capacity, the least recently received command is evicted. Saved assignments and text currently entered remain intact and resume when new messages arrive. The discovery list is not saved in documents.
 
-Input and target ranges are separate: for example, map `/pad/xy`, argument 2, from
-−1…1 to 20…20000 Hz. Input values are clamped to the input range. Positive target
-ranges support logarithmic mapping, with reversal and pickup also available.
-**Use observed minimum / maximum** explicitly calibrates the input range; observation
-never changes it automatically. **Use incoming value directly** bypasses range
-mapping and pickup, useful for frequencies already sent in Hz. Target limits still
-apply. Choices use normalized values or a zero-based index in direct mode.
-Toggles and triggers use a threshold in the normalized input range; triggers fire
-on rising edges, and toggles can optionally switch on those edges.
+Open **View → OSC input monitor…** to observe independently of a target. Choose port and network reception, then start the monitor. Each argument shows its latest value, age, observed minimum/maximum and message count. Filter by address or sender. There is no list of assigned sliders. Stopping or closing the monitor only releases its receiver; active drivers continue receiving.
 
-**Apply mapping** saves the settings without replaying an old monitor value. There
-is one driver per target: assigning OSC replaces MIDI there and vice versa. A graph
-connection takes priority. Assignments are saved with the document and resume when
-it opens. **Mapping enabled** disables/enables an assignment; stopping or closing
-the monitor only stops observation. Enabled mappings keep receiving until their
-document closes or they are disabled/removed.
+Supported: exact addresses, numeric and boolean control values over UDP, and immediate OSC bundles. Text and blobs are displayed for diagnosis, not mapped. Scheduled bundles, address patterns, arrays and unknown argument types are not supported. Status reports binding errors and rejected packets/dropped events. Network processing and queues are bounded; parameter updates are not sample-accurate. There is no OSC feedback/output channel.
 
-Supported: exact addresses, numeric and boolean control values over UDP, and
-immediate OSC bundles. Text and blobs are displayed for diagnosis, not mapped.
-Scheduled bundles, address patterns, arrays and unknown argument types are not
-supported. Status reports binding errors and rejected packets/dropped events.
-Network processing and queues are bounded; parameter updates are not sample-accurate.
-There is no OSC feedback/output channel.
+## Mapping
+
+For numeric controls, **From min / From max** describe the input range and **To min / To max** the output range in the stored parameter unit. For example, map OSC −1…1 to 20…20000 Hz. MIDI starts with 0…127, which can also be adjusted. Inputs outside the range are clamped. Descending output endpoints reverse direction. Positive output ranges support logarithmic mapping. **Direct value** bypasses range conversion and pickup; target limits still apply.
+
+**Pickup** prevents jumps: the input takes over only when its mapped value reaches or crosses the current software value. After a manual edit, pickup waits for takeover again.
+
+Discrete controls use dedicated behavior:
+
+- **Combo box:** distribute the input range equally across choices, assign an exact input value to each choice, or advance on a rising edge. Exact assignments retain stable choice IDs when entries are reordered. Unmatched values leave the selection unchanged.
+- **Checkbox/toggle:** follow the input as a gate, or toggle on a rising edge.
+- **Button/trigger:** fire once on a rising edge.
+
+Edges use an on threshold and a lower off threshold, both in input units. Another trigger requires the input to fall to or below the off threshold first. This avoids repeated triggering from values fluctuating near the on threshold.
 
 ## Interpolation
 
-Document settings offer buffered interpolation, edge rounding or adaptive transitions. Buffering smooths with extra control latency; adaptive transitions need no lookahead. An individual driver can use Document default, custom settings or Off. Discrete choices, counts and seeds switch directly. Per-sample changes require Audio rate in the signal path.
+Continuous controls initially **Use document defaults**. Clear that checkbox to reveal custom settings: buffered interpolation with a buffer duration, adaptive transitions with an initial/restart duration and inactivity threshold, or Off. Edge smoothing has its own duration in milliseconds; 0 disables it. Buffering adds control latency; adaptive transitions need no lookahead. Discrete choices, counts and seeds switch immediately without smoothing. Per-sample changes require Audio rate in the signal path.
 
-Assignment and mapping edits support Undo; incoming MIDI/OSC values do not create Undo entries but are saved as parameter values.
+Assignment, activation and mapping edits support Undo; incoming MIDI/OSC values do not create Undo entries but are saved as parameter values.
 
 [Manual](index.md) · [Node index](../../nodes/en/index.md) · [Deutsch](../de/midi.md)

@@ -135,7 +135,7 @@ final class GroupCompiler {
                 var driverKey=MidiDriverBinding.key(binding.valueKey);var assignment=values.get(driverKey);
                 if(binding.base!=selected&&assignment instanceof GLNodeValue.MapValue map&&map.values().containsKey("device")){
                     var driver=MidiDriverBinding.read(assignment);var converted=new HashMap<>(map.values());
-                    converted.put("nativeValues",GLNodeValue.of(java.util.stream.IntStream.range(0,128).mapToObj(i->binding.base.convert(driver.mapping().map(i/127.),selected)).toList()));
+                    converted.put("nativeValues",GLNodeValue.of(java.util.stream.IntStream.range(0,128).mapToObj(i->binding.base.convert(driver.mapRaw(i),selected)).toList()));
                     values.put(driverKey,GLNodeValue.of(converted));
                 }
             }
