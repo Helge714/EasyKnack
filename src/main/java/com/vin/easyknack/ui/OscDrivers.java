@@ -31,7 +31,7 @@ final class OscDrivers implements AutoCloseable {
     }
     void accept(OscInput.Event event){
         monitor.accept(event);
-        targets.batchOscWrites(() -> apply(event));
+        targets.batchDriverWrites(() -> apply(event));
     }
     private void apply(OscInput.Event event){
         for(var entry:List.copyOf(bindings.entrySet())){

@@ -19,15 +19,15 @@ public final class MidiDrivers implements AutoCloseable {
     final OscDrivers osc;
     private final Map<Address,Runtime> runtime=new HashMap<>();
     private final Map<Address,GLNodeValue> external=new LinkedHashMap<>();
-    private Map<Address,GLNodeValue> oscWrites;
+    private Map<Address,GLNodeValue> driverWrites;
 
-    void batchOscWrites(Runnable receive) {
+    void batchDriverWrites(Runnable receive) {
         var writes = new LinkedHashMap<Address,GLNodeValue>();
-        oscWrites = writes;
+        driverWrites = writes;
         try {
             receive.run();
         } finally {
-            oscWrites = null;
+            driverWrites = null;
             owner.writeExternalProperties(writes, "Parameter driver");
         }
     }
@@ -127,8 +127,8 @@ public final class MidiDrivers implements AutoCloseable {
     static boolean continuous(Spec spec){var editor=spec==null?null:spec.editor();if(editor instanceof UnitSlider u)editor=u.spec();return editor instanceof Editor.Slider s&&s.continuousChanges();}
     GLDriverTarget target(Address a){
         var spec=spec(a);if(spec==null)return null;final Editor original=spec.editor();Editor editor=original;
-        java.util.function.Supplier<GLNodeValue> read=()->{if(oscWrites!=null&&oscWrites.containsKey(a))return oscWrites.get(a);var node=node(a);return node==null?original.defaultValue():node.properties().getOrDefault(a.property(),original.defaultValue());};
-        java.util.function.Consumer<GLNodeValue> write=v->{external.put(a,v);if(oscWrites!=null)oscWrites.put(a,v);else owner.driverWrite(a.asset(),a.node(),a.property(),v);};
+        java.util.function.Supplier<GLNodeValue> read=()->{if(driverWrites!=null&&driverWrites.containsKey(a))return driverWrites.get(a);var node=node(a);return node==null?original.defaultValue():node.properties().getOrDefault(a.property(),original.defaultValue());};
+        java.util.function.Consumer<GLNodeValue> write=v->{external.put(a,v);if(driverWrites!=null)driverWrites.put(a,v);else owner.driverWrite(a.asset(),a.node(),a.property(),v);};
         if(editor instanceof UnitSlider u)editor=u.spec();
         if(editor instanceof Editor.Slider slider)return GLDriverTarget.number(()->((Number)read.get().toJavaValue()).doubleValue(),v->write.accept(GLNodeValue.of(v)),slider.min()==null?-Double.MAX_VALUE:slider.min(),slider.max()==null?Double.MAX_VALUE:slider.max(),slider.integral());
         if(editor instanceof Editor.CheckBox)return GLDriverTarget.toggle(()->Boolean.TRUE.equals(read.get().toJavaValue())?1:0,v->write.accept(GLNodeValue.of(v!=0)));
@@ -201,23 +201,26 @@ public final class MidiDrivers implements AutoCloseable {
                 // The learning gesture assigns only; it does not unexpectedly change a parameter.
                 continue;
             }
-            for(var entry:bindings().entrySet()){
-                var a=entry.getKey();var b=entry.getValue();if(!b.enabled()||!b.device().equals(event.device()))continue;
-                var rt=runtime.compute(a,(key,old)->old!=null&&old.binding.equals(b)?old:new Runtime(b,new DriverRuntime()));
-                var target=target(a);if(target==null)continue;
-                if(event.message()==255){rt.state.reset();if(b.hold()&&target.kind()==GLDriverTarget.Kind.TOGGLE&&!blocked(a))target.set(0);continue;}
-                if(event.channel()!=b.channel()||event.number()!=b.number())continue;
-                if(blocked(a)){rt.state.reset();continue;}
-                if(b.cc()&&event.type()==0xb0)rt.state.accept(b,event.value(),target,DriverChoices.of(spec(a).editor()));
-                else if(!b.cc()){
-                    if(b.controls().mode()==DriverControlSettings.Mode.LEGACY_NOTE){
-                        if(event.on()){if(b.hold()&&target.kind()==GLDriverTarget.Kind.TOGGLE)target.set(1);else target.pulse();}
-                        else if(event.off()&&b.hold()&&target.kind()==GLDriverTarget.Kind.TOGGLE)target.set(0);
-                    }else if(event.on()||event.off())rt.state.accept(b,event.off()?0:event.value(),target,DriverChoices.of(spec(a).editor()));
-                }
+            batchDriverWrites(() -> applyMidiEvent(event));
+        }
+    }
+
+    private void applyMidiEvent(MidiDriverInput.Event event) {
+        for(var entry:bindings().entrySet()){
+            var a=entry.getKey();var b=entry.getValue();if(!b.enabled()||!b.device().equals(event.device()))continue;
+            var rt=runtime.compute(a,(key,old)->old!=null&&old.binding.equals(b)?old:new Runtime(b,new DriverRuntime()));
+            var target=target(a);if(target==null)continue;
+            if(event.message()==255){rt.state.reset();if(b.hold()&&target.kind()==GLDriverTarget.Kind.TOGGLE&&!blocked(a))target.set(0);continue;}
+            if(event.channel()!=b.channel()||event.number()!=b.number())continue;
+            if(blocked(a)){rt.state.reset();continue;}
+            if(b.cc()&&event.type()==0xb0)rt.state.accept(b,event.value(),target,DriverChoices.of(spec(a).editor()));
+            else if(!b.cc()){
+                if(b.controls().mode()==DriverControlSettings.Mode.LEGACY_NOTE){
+                    if(event.on()){if(b.hold()&&target.kind()==GLDriverTarget.Kind.TOGGLE)target.set(1);else target.pulse();}
+                    else if(event.off()&&b.hold()&&target.kind()==GLDriverTarget.Kind.TOGGLE)target.set(0);
+                }else if(event.on()||event.off())rt.state.accept(b,event.off()?0:event.value(),target,DriverChoices.of(spec(a).editor()));
             }
         }
-        refreshIndicators();
     }
     private boolean coalescible(MidiDriverInput.Event event){
         for(var entry:bindings().entrySet()){var b=entry.getValue();if(!b.cc()||!b.device().equals(event.device())||b.channel()!=event.channel()||b.number()!=event.number())continue;
