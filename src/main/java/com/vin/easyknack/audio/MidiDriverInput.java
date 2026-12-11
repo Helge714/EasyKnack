@@ -24,6 +24,14 @@ public final class MidiDriverInput {
         return "MIDI_DRIVERS "+(learn?1:0)+" "+ids.size()+ids.stream().map(id->" "+id).collect(java.util.stream.Collectors.joining());
     }
     public static AutoCloseable listen(Consumer<List<Event>> listener){listeners.add(listener);return ()->listeners.remove(listener);}
+    private static final CopyOnWriteArrayList<Consumer<List<Event>>> driverListeners=new CopyOnWriteArrayList<>();
+    public static AutoCloseable listenDriver(Consumer<List<Event>> listener){
+        driverListeners.add(listener);
+        return ()->driverListeners.remove(listener);
+    }
+    static void publishDriver(List<Event> events){
+        if(!events.isEmpty())for(var listener:driverListeners)listener.accept(events);
+    }
     public static void publish(List<Event> events){if(!events.isEmpty())for(var listener:listeners)listener.accept(events);}
     public static List<Event> parse(String response){
         var words=response.split(" ");if(words.length<2||!words[0].equals("OK"))throw new IllegalArgumentException("Invalid MIDI driver response");

@@ -58,6 +58,36 @@ public final class AudioHostService implements AutoCloseable {
             catch(java.io.IOException failure){status(com.vin.easyknack.i18n.AppText.literal("Trigger failed: ")+failure.getMessage());}
         });
     }
+    private record DriverFrame(GraphUpdate graph, String command) {}
+    private final java.util.concurrent.ArrayBlockingQueue<DriverFrame> driverFrames =
+            new java.util.concurrent.ArrayBlockingQueue<>(4096);
+
+    public void driverValues(String values) {
+        if (closed || !wanted) return;
+        if (!driverFrames.offer(new DriverFrame(graph, "DRIVER_VALUES " + values))) {
+            status("Driver input queue full");
+        }
+    }
+
+    private void sendDriverFrames(GraphUpdate latest) throws java.io.IOException {
+        if (!playing) {
+            driverFrames.clear();
+            return;
+        }
+        for (int i = 0; i < 128; i++) {
+            var frame = driverFrames.peek();
+            if (frame == null) return;
+            if (frame.graph() != latest) {
+                if (graph != latest) return;
+                driverFrames.poll();
+                continue;
+            }
+            if (!latest.command().equals(sent)) return;
+            if ("OK BUSY".equals(client.command(frame.command()))) return;
+            driverFrames.poll();
+        }
+    }
+
     private String sent;
     private String sentDrivers;
     private volatile boolean discoveryRequested = true;
@@ -93,7 +123,10 @@ public final class AudioHostService implements AutoCloseable {
     public void setLoadListener(Consumer<String> listener) { loadListener = listener; }
     private void loadStatus(String text) { SwingUtilities.invokeLater(() -> { if (!closed) loadListener.accept(text); }); }
     public void update(String graph) { update(graph,null); }
-    public void update(String graph,java.nio.file.Path executable) { this.graph=new GraphUpdate(graph,null,executable); }
+    public void update(String graph,java.nio.file.Path executable) {
+        var next=new GraphUpdate(graph,null,executable);
+        if(!next.equals(this.graph))this.graph=next;
+    }
     public synchronized void start() {
         if(closed || state!=State.STOPPED) return;
         wanted=true; state(State.STARTING); status(graph.error()==null?com.vin.easyknack.i18n.AppText.literal("Audio startet ..."):"Audio pausiert: "+graph.error());
@@ -145,6 +178,7 @@ public final class AudioHostService implements AutoCloseable {
             String drivers=MidiDriverInput.command();
             if(!drivers.equals(sentDrivers)){client.command(drivers);sentDrivers=drivers;}
             var driverEvents=MidiDriverInput.parse(client.command("MIDI_DRIVER_EVENTS"));
+            MidiDriverInput.publishDriver(driverEvents);
             if(!driverEvents.isEmpty())SwingUtilities.invokeLater(()->{if(!closed)MidiDriverInput.publish(driverEvents);});
             if(MidiDevices.takePanic())client.command("MIDI_PANIC");
             sendKeyboard();
@@ -165,6 +199,7 @@ public final class AudioHostService implements AutoCloseable {
                 status(next ? com.vin.easyknack.i18n.AppText.format(mode==AudioRenderMode.REALTIME?"settings.audioActive":"settings.offlineActive",rate,frames) : valid ? com.vin.easyknack.i18n.AppText.literal("Audio gestoppt") : "Audio pausiert: " + latest.error());
             }
             state(wanted && !valid ? State.PAUSED : playing ? State.RUNNING : State.STOPPED);
+            sendDriverFrames(latest);
             if(stopped){
                 var finalAnalysis=AudioAnalysis.parse(client.command("ANALYSIS"));
                 if(!finalAnalysis.isEmpty())SwingUtilities.invokeLater(()->{if(!closed)AudioAnalysis.publish(finalAnalysis);});

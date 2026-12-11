@@ -755,6 +755,41 @@ class AudioEngine {
     std::size_t publishedResourceSlots=0;
     std::vector<std::string> structuralParameters;
     std::array<std::uint64_t,3> graphGenerations{};
+    struct DriverValue {
+        std::array<char,65> id{};
+        unsigned port=0;
+        double value=0;
+    };
+    struct DriverFrame {
+        std::uint64_t generation=0;
+        unsigned count=0;
+        std::array<DriverValue,256> values;
+    };
+    static constexpr unsigned driverCapacity=128;
+    std::array<DriverFrame,driverCapacity> driverFrames{};
+    std::atomic<unsigned> driverRead{0},driverWrite{0};
+
+    void applyDriverFrame() noexcept {
+        const auto read=driverRead.load(std::memory_order_relaxed);
+        if(read==driverWrite.load(std::memory_order_acquire))return;
+        const auto& frame=driverFrames[read];
+        if(active>=0 && frame.generation==activeGeneration){
+            for(unsigned i=0;i<frame.count;i++){
+                const auto& value=frame.values[i];
+                for(auto& node:slots[active].graph.nodes){
+                    if(node.id!=value.id.data())continue;
+                    for(std::size_t voice=0;voice<node.voiceCount();voice++){
+                        auto& lane=node.voice(voice);
+                        if(lane.processor->controls)lane.processor->controls->setDriverValue(value.port,value.value);
+                        if(lane.rightProcessor&&lane.rightProcessor->controls)
+                            lane.rightProcessor->controls->setDriverValue(value.port,value.value);
+                    }
+                    break;
+                }
+            }
+        }
+        driverRead.store((read+1)%driverCapacity,std::memory_order_release);
+    }
     float envelope = 0;
 public:
     MidiSource* midiSource=nullptr; // Assigned before starting the backend; outlives its callbacks.
@@ -762,6 +797,30 @@ public:
     std::atomic<bool> playing{false};
     std::atomic<unsigned> callbacks{0};
     static_assert(std::atomic<int>::is_always_lock_free && std::atomic<bool>::is_always_lock_free);
+
+    // One producer on the host control connection, one consumer at block boundaries.
+    bool queueDriverFrame(std::istream& input) {
+        const auto write=driverWrite.load(std::memory_order_relaxed);
+        const auto next=(write+1)%driverCapacity;
+        DriverFrame frame{};
+        frame.generation=publishedGeneration;
+        if(!(input>>frame.count)||frame.count==0||frame.count>frame.values.size())
+            throw std::runtime_error("invalid driver frame size");
+        for(unsigned i=0;i<frame.count;i++){
+            std::string id;
+            auto& value=frame.values[i];
+            if(!(input>>id>>value.port>>value.value)||id.empty()||id.size()>=value.id.size()
+                    ||value.port>=256||!std::isfinite(value.value))
+                throw std::runtime_error("invalid driver value");
+            std::copy(id.begin(),id.end(),value.id.begin());
+        }
+        std::string extra;
+        if(input>>extra)throw std::runtime_error("unexpected driver frame data");
+        if(!publishedGeneration||next==driverRead.load(std::memory_order_acquire))return false;
+        driverFrames[write]=frame;
+        driverWrite.store(next,std::memory_order_release);
+        return true;
+    }
 
     // The protocol reader owns configurations; only validated scalar assignments
     // happen on the render thread. Coalesced updates carry the complete parameter set.
@@ -830,6 +889,7 @@ public:
             int count = static_cast<int>(std::min<unsigned>(blockSize, frames - offset));
             if (io) io->beginBlock(count);
             if (midiSource) midiSource->beginBlock(count,sampleRate);
+            applyDriverFrame();
             ++manualTriggerEpoch;
             if (active >= 0) {
                 slots[active].graph.process(mono.data(), count, 0, io,midiSource);

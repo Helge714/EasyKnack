@@ -37,6 +37,7 @@ final class SettingsDialog {
         final GLComboBox<BundledThemes.Choice> theme=new GLComboBox<>(choices);
         final GLButton save=new GLButton(AppText.text("save")),cancel=new GLButton(AppText.text("cancel"));
         final GLLabel autosaveLabel=new GLLabel(AppText.text("settings.autosave")),retentionLabel=new GLLabel(AppText.text("settings.retention"));
+        final GLNumberSpinner driverRate=new GLNumberSpinner(1,120,com.vin.easyknack.app.ApplicationSettings.driverDisplayRate());
         final GLNumberSpinner interval=new GLNumberSpinner(5,3600,ApplicationSettings.autosaveSeconds()),retention=new GLNumberSpinner(1,365,ApplicationSettings.recoveryDays());
         final GLSlider curvature=GLSlider.fixed(AppText.text("settings.curvature"),0,1,oldCurvature);
         final GLSlider nodeRounding=GLSlider.fixed(AppText.text("settings.nodeRounding"),0,64,oldNodes);
@@ -65,14 +66,17 @@ final class SettingsDialog {
             outputDb.setToolTipText(AppText.text("settings.outputGain.help"));
             sampleRate.setItemTextProvider(v->v+" Hz");blockFrames.setItemTextProvider(v->v+" "+AppText.text("settings.samples"));
             nodeRounding.setToolTipText(AppText.text("settings.rounding.hint"));editorRounding.setToolTipText(AppText.text("settings.rounding.hint"));
+            var driverRateLabel=new GLLabel(AppText.text("settings.driverDisplayRate"));
+            driverRate.setIntegerValuesOnly(true);driverRate.setUnit("Hz");
             pages.addPage("general",()->AppText.text("settings.general"),new GLContainer(){
-                {for(var c:List.of(languageLabel,language,documentationLabel,documentation,autosaveLabel,interval,retentionLabel,retention))addGL(c);}
+                {for(var c:List.of(languageLabel,language,documentationLabel,documentation,autosaveLabel,interval,retentionLabel,retention,driverRateLabel,driverRate))addGL(c);}
                 protected void record(GLContext2D c){}
                 protected void resized(float w,float h){
                     languageLabel.setBounds(0,0,210,28);language.setBounds(220,0,Math.max(1,w-220),28);
                     documentationLabel.setBounds(0,44,210,28);documentation.setBounds(220,44,Math.max(1,w-220),28);
                     autosaveLabel.setBounds(0,100,250,28);interval.setBounds(270,100,Math.max(1,w-270),28);
                     retentionLabel.setBounds(0,144,250,28);retention.setBounds(270,144,Math.max(1,w-270),28);
+                    driverRateLabel.setBounds(0,188,250,28);driverRate.setBounds(270,188,Math.max(1,w-270),28);
                 }
             });
             pages.addPage("audio-midi",()->AppText.text("settings.audioMidi"),new GLContainer(){
@@ -138,6 +142,7 @@ final class SettingsDialog {
                 shortcuts.cancelPendingEdits();
                 var selected=ApplicationTheme.loadSelection(theme.getSelectedItem().id());
                 ApplicationSettings.save(language.getSelectedItem().equals("Deutsch")?"de":"en",theme.getSelectedItem().id(),(int)interval.getValue(),(int)retention.getValue(),curvature.getValue());
+                com.vin.easyknack.app.ApplicationSettings.saveDriverDisplayRate((int)driverRate.getValue());
                 ApplicationSettings.saveDocumentationLanguage(documentation.getSelectedItem().id);
                 com.vin.easyknack.app.ApplicationSettings.saveCornerRadiiAndShortcuts(nodeRounding.getValue(),editorRounding.getValue(),owner.shortcuts.overrides());
                 boolean formatChanged=sampleRate.getSelectedItem()!=com.vin.easyknack.app.ApplicationSettings.audioSampleRate()||blockFrames.getSelectedItem()!=com.vin.easyknack.app.ApplicationSettings.audioBlockFrames();

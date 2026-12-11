@@ -150,6 +150,22 @@ void bufferedTests() {
 }
 int main() {
   bufferedTests();
+  ControlInterpolation liveControl(entry(0,0,false));
+  for(double value : {.2,.8,.4}) {
+    liveControl.setDriverValue(0,value);
+    liveControl.begin(8,48000);
+    auto* samples=liveControl.input(0,0,0);
+    close(samples[0],value);
+    close(samples[7],value);
+  }
+  ControlInterpolation smoothed(entry(0,0));
+  smoothed.begin(8,1000);
+  close(smoothed.input(0,0,0)[0],0);
+  smoothed.setDriverValue(0,1);
+  smoothed.begin(8,1000);
+  auto* liveRamp=smoothed.input(0,0,0);
+  close(liveRamp[0],0);
+  close(liveRamp[5],1);
   // Exact threshold and zero-interval behavior, independent of block rounding.
   ControlInterpolation timing(entry(0, 0));
   timing.begin(1, 1000);

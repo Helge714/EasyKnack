@@ -47,3 +47,5 @@ Continuous controls initially **Use document defaults**. Clear that checkbox to 
 Assignment, activation and mapping edits support Undo; incoming MIDI/OSC values do not create Undo entries but are saved as parameter values.
 
 [Manual](index.md) · [Node index](../../nodes/en/index.md) · [Deutsch](../de/midi.md)
+
+**Driver value display rate** under **General** sets how often live control values refresh in the editor. The audio host consumes directly routable numeric MIDI and OSC values in arrival order. Smoothing still controls the transitions inside the host.

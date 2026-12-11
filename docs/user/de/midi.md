@@ -47,3 +47,5 @@ Kontinuierliche Regler verwenden zunächst **Dokumentvorgaben verwenden**. Deakt
 Zuordnung, Aktivierung und Mappingänderungen sind undo-fähig; eingehende MIDI-/OSC-Werte erzeugen keine Undo-Einträge, werden aber als Parameterwerte mitgespeichert.
 
 [Handbuch](index.md) · [Node-Verzeichnis](../../nodes/de/index.md) · [English](../en/midi.md)
+
+Die Einstellung **Anzeigerate für Driver-Werte** unter **Allgemein** bestimmt, wie oft live übernommene Reglerwerte in der Oberfläche aktualisiert werden. Der Audio-Host verarbeitet direkt routbare numerische Werte aus MIDI und OSC in Empfangsreihenfolge. Ein- und Ausschalten der Glättung steuert weiterhin die Übergänge im Host.

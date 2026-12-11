@@ -15,6 +15,8 @@ final class OscDrivers implements AutoCloseable {
     private Map<MidiDrivers.Address,OscDriverBinding> bindings=Map.of();
     final OscMonitor monitor=OscMonitor.shared();
     private GLDialog dialog;
+    private final Map<OscInput.Endpoint,OscInput.Subscription> liveSubscriptions=new HashMap<>();
+    Map<MidiDrivers.Address,OscDriverBinding> assignments(){return bindings;}
     OscDrivers(MidiDrivers targets,WorkspaceController owner){this.targets=targets;this.owner=owner;}
     OscDriverBinding binding(MidiDrivers.Address a){var n=targets.node(a);var value=n==null?null:n.properties().get(MidiDriverBinding.key(a.property()));return OscDriverBinding.isOsc(value)?OscDriverBinding.read(value):null;}
     void assign(MidiDrivers.Address a,OscDriverBinding binding){owner.driverConfigure(a.asset(),a.node(),MidiDriverBinding.key(a.property()),binding==null?null:binding.value());runtime.remove(a);targets.refresh();}
@@ -26,7 +28,8 @@ final class OscDrivers implements AutoCloseable {
         bindings=next;runtime.keySet().retainAll(next.keySet());
         runtime.entrySet().removeIf(e->targets.blocked(e.getKey())||!e.getValue().binding().equals(next.get(e.getKey())));
         var required=new HashSet<OscInput.Endpoint>();next.values().stream().filter(OscDriverBinding::enabled).map(OscDriverBinding::endpoint).forEach(required::add);
-        for(var endpoint:List.copyOf(subscriptions.keySet()))if(!required.contains(endpoint))subscriptions.remove(endpoint).close();
+        for(var endpoint:List.copyOf(subscriptions.keySet()))if(!required.contains(endpoint)){subscriptions.remove(endpoint).close();liveSubscriptions.remove(endpoint).close();}
+        for(var endpoint:required)liveSubscriptions.computeIfAbsent(endpoint,e->OscInput.subscribeDriver(e,targets::receiveLiveOsc));
         for(var endpoint:required)subscriptions.computeIfAbsent(endpoint,e->{var subscription=OscInput.subscribe(e,this::accept);subscription.retry();return subscription;});
     }
     void accept(OscInput.Event event){
@@ -35,7 +38,7 @@ final class OscDrivers implements AutoCloseable {
     }
     private void apply(OscInput.Event event){
         for(var entry:List.copyOf(bindings.entrySet())){
-            var a=entry.getKey();var b=entry.getValue();if(!b.matches(event))continue;
+            var a=entry.getKey();var b=entry.getValue();if(!b.matches(event)||targets.hasLiveRoute(a,b))continue;
             var value=OscDriverBinding.number(event.message().arguments().get(b.argument()));if(value==null)continue;
             if(targets.blocked(a)){runtime.remove(a);continue;}
             var target=targets.target(a);if(target==null)continue;
@@ -50,5 +53,5 @@ final class OscDrivers implements AutoCloseable {
         opened.closedFuture().thenRun(()->{panel.close();if(dialog==opened)dialog=null;});opened.show(parent);
     }
     void reset(){runtime.clear();if(dialog!=null)dialog.close();refresh();}
-    public void close(){if(dialog!=null)dialog.close();subscriptions.values().forEach(OscInput.Subscription::close);subscriptions.clear();runtime.clear();}
+    public void close(){if(dialog!=null)dialog.close();subscriptions.values().forEach(OscInput.Subscription::close);subscriptions.clear();liveSubscriptions.values().forEach(OscInput.Subscription::close);liveSubscriptions.clear();runtime.clear();}
 }

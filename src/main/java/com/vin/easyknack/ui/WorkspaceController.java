@@ -592,7 +592,7 @@ final class WorkspaceController implements AutoCloseable {
 
     void startAudio() {
         if (audio == null) return;
-        try { audio.update(audioGraph(),bakes.host()); }
+        try { publishDriverGraph(); }
         catch (RuntimeException failure) { audio.invalidGraph(failure.getMessage()); }
         audio.start();
     }
@@ -699,8 +699,19 @@ final class WorkspaceController implements AutoCloseable {
     }
     private void publishAudioUpdate(){
         if(audio==null||closed)return;
-        try { audio.update(audioGraph(),bakes.host()); }
+        try { publishDriverGraph(); }
         catch (RuntimeException failure) { audio.invalidGraph(failure.getMessage()); }
+    }
+
+    private void publishDriverGraph() {
+        var destinations=new java.util.HashMap<String,java.util.List<ControlMetadata.Destination>>();
+        ControlMetadata.DRIVER_DESTINATIONS.set(destinations);
+        try {
+            audio.update(audioGraph(),bakes.host());
+            midiDrivers.installLiveRoutes(destinations,audio);
+        } finally {
+            ControlMetadata.DRIVER_DESTINATIONS.remove();
+        }
     }
 
     /** Always compile the root project, even while the UI navigates inside a composite. */
@@ -886,7 +897,7 @@ final class WorkspaceController implements AutoCloseable {
         if(choice!=null){var port=descriptor.portMappings().stream().filter(p->GroupInputs.choice(p)&&GroupInputs.property(p).equals(property)).map(p->p.publicPort().id()).findFirst().orElse(null);return new MidiDrivers.Spec(choice.editor(),port,()->{});}
         var port=descriptor.portMappings().stream().filter(p->GroupUnits.key(p.publicPort().id()).equals(property)).findFirst().orElse(null);
         if(port==null)return null;String id=port.publicPort().id();
-        if(port.presentation().inputEditorId().equals(GroupInputSettings.BUTTON))return new MidiDrivers.Spec(new com.vin.easyknack.nodes.Editor.Trigger(),id,()->GroupInputTriggers.fireDriver(composites,node.id().toString(),descriptor,port));
+        if(port.presentation().inputEditorId().equals(GroupInputSettings.BUTTON))return new MidiDrivers.Spec(new com.vin.easyknack.nodes.Editor.Trigger(),id,GroupInputTriggers.driverAction(composites,node.id().toString(),descriptor,port));
         var options=new com.vin.easyknack.nodes.NodeState(port.presentation().editorOptions());
         if(GroupInputSettings.checkbox(port))return new MidiDrivers.Spec(new com.vin.easyknack.nodes.Editor.Toggle(options.number("default",0)!=0),id,()->{});
         if(!port.presentation().inputEditorId().equals(com.vingame.glswing.node.composite.GLNodeInputEditorRegistry.SLIDER)||GroupVectorEditors.isVector(port))return null;
@@ -913,6 +924,9 @@ final class WorkspaceController implements AutoCloseable {
     }
 
     void writeExternalProperties(java.util.Map<MidiDrivers.Address,com.vingame.glswing.node.model.GLNodeValue> writes,String action){
+        writeExternalProperties(writes,action,true);
+    }
+    void writeExternalProperties(java.util.Map<MidiDrivers.Address,com.vingame.glswing.node.model.GLNodeValue> writes,String action,boolean sync){
         if(writes.isEmpty())return;
         var graphs=driverGraphs();
         var byAsset=new java.util.LinkedHashMap<String,java.util.Map<MidiDrivers.Address,com.vingame.glswing.node.model.GLNodeValue>>();
@@ -939,7 +953,7 @@ final class WorkspaceController implements AutoCloseable {
                 }
             });
         }finally{changingProperties=previous;}
-        history.markExternalChange();syncAudio();
+        history.markExternalChange();if(sync)syncAudio();
     }
     private void registerDriverInspector(){
         if(midiDrivers==null||workspace.currentGraph()==null)return;

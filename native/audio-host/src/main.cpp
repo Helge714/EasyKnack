@@ -108,6 +108,11 @@ int main(int argc, char** argv) {
                 if (line == "PLAY") { midi->setRunning(!offline); engine->playing.store(true); backend.setRunning(true); }
                 else if (line == "STOP") { midi->setRunning(false); engine->playing.store(false); backend.setRunning(false); easyknack::AudioRecording::stopAll(); }
                 else if(line=="MIDI_PANIC"){midi->panic();}
+                else if(line.rfind("DRIVER_VALUES ",0)==0){
+                    std::istringstream input(line.substr(14));
+                    sendLine(client,engine->queueDriverFrame(input)?"OK":"OK BUSY");
+                    continue;
+                }
                 else if(line.rfind("TRIGGER ",0)==0 || line.rfind("DRIVER_TRIGGER ",0)==0){
                     const bool driver=line.rfind("DRIVER_TRIGGER ",0)==0;
                     std::istringstream input(line.substr(driver?15:8));std::string id,extra;

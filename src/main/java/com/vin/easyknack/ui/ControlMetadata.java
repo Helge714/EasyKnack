@@ -11,6 +11,12 @@ import java.util.function.BiPredicate;
 public final class ControlMetadata {
     private static final ThreadLocal<ControlInterpolationSettings> POLICY = new ThreadLocal<>();
     public static final String DISCRETE = "easyknack.runtime.discreteControl";
+    private static final String DRIVER_ORIGIN = "driverOrigin";
+    record Destination(String node, int port, java.util.function.DoubleUnaryOperator convert) {}
+    static final ThreadLocal<Map<String,List<Destination>>> DRIVER_DESTINATIONS = new ThreadLocal<>();
+    static String driverOrigin(String asset,GLNodeId node,String property){return MidiDriverBinding.key(asset+"|"+node+"|"+property);}
+    static final String DRIVER_UNIT_SOURCE = "driverUnitSource";
+    static final String DRIVER_UNIT_TARGET = "driverUnitTarget";
     private static final String ECHO = "externalEcho";
 
     private ControlMetadata() { }
@@ -37,6 +43,7 @@ public final class ControlMetadata {
                 if (key.startsWith(GLDriverTarget.PROPERTY_PREFIX)
                         && value instanceof GLNodeValue.MapValue map && (map.values().containsKey("device")||OscDriverBinding.isOsc(value))) {
                     var binding = new HashMap<>(map.values());
+                    binding.put(DRIVER_ORIGIN,GLNodeValue.of(driverOrigin(asset.id(),node.id(),MidiDriverBinding.property(key))));
                     binding.put(ECHO, GLNodeValue.of(external.test(node.id(), MidiDriverBinding.property(key))));
                     values.put(key, GLNodeValue.of(binding));
                 }
@@ -91,7 +98,26 @@ public final class ControlMetadata {
             if(driver!=null&&!driver.enabled())driver=null;
             var selected = driver != null && driver.interpolation() != null ? driver.interpolation() : policy;
             boolean enabled = slider.continuousChanges() && selected.enabled() && !state.flag(DISCRETE, false);
-            boolean direct = enabled && driver instanceof MidiDriverBinding midi && midi.cc();
+            boolean routed=false;
+            var destinations=DRIVER_DESTINATIONS.get();
+            if(driver!=null&&destinations!=null&&assignment instanceof GLNodeValue.MapValue map){
+                String origin=new NodeState(map.values()).text(DRIVER_ORIGIN,"");
+                if(!origin.isEmpty()){
+                    var metadata=new NodeState(map.values());
+                    String sourceUnit=metadata.text(DRIVER_UNIT_SOURCE,"");
+                    var from=sourceUnit.isEmpty()?null:UnitFormat.fromId(sourceUnit);
+                    var to=from==null?null:UnitFormat.fromId(metadata.text(DRIVER_UNIT_TARGET,""));
+                    destinations.computeIfAbsent(origin,key->new ArrayList<>()).add(new Destination(node.id().toString(),port,value->{
+                        if(from!=null&&to!=null)value=from.convert(value,to);
+                        if(field.kind()!=ParameterContract.Kind.MAPPED)return value;
+                        var values=new HashMap<>(state.values());
+                        values.put(row.id(),GLNodeValue.of(value));
+                        return Double.parseDouble(field.mapping().apply(new NodeState(values)));
+                    }));
+                    routed=true;
+                }
+            }
+            boolean direct = !routed && enabled && driver instanceof MidiDriverBinding midi && midi.cc();
             boolean echo = assignment instanceof GLNodeValue.MapValue map && new NodeState(map.values()).flag(ECHO, false);
             String table = direct ? lookup(assignment, (MidiDriverBinding) driver, field, row, state) : "-";
             entries.add(new Entry(port, enabled, selected, target, direct ? (MidiDriverBinding) driver : null, echo, table));

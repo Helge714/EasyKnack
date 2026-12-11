@@ -291,6 +291,11 @@ Legacy `voicemerge ... mix ...` packets remain supported only for existing docum
 The application prefixes native payloads with `!<schema fingerprint>`. Java's `ParameterContract`
 is the single declaration for encoding, input ordering and generated C++ parameter structs.
 Run Maven through `process-classes` before a standalone native build, or use `-Pnative-audio`.
+The control command `DRIVER_VALUES <count> <node-id> <input-index> <value> ...`
+queues one frame of scalar control values. A frame is applied together at the
+start of an audio block. Multiple queued frames are consumed in order, one
+per block. `OK BUSY` leaves ownership with the sender for a later retry.
+
 The handshake is `HELLO 14`; `DRIVER_TRIGGER <target>` queues driver edges for successive audio blocks. incompatible parameter schemas are rejected without terminating
 host control. The existing unversioned parser is retained for diagnostic/legacy graph fixtures.
 

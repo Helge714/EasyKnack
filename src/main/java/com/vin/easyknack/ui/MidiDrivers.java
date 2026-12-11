@@ -19,6 +19,111 @@ public final class MidiDrivers implements AutoCloseable {
     final OscDrivers osc;
     private final Map<Address,Runtime> runtime=new HashMap<>();
     private final Map<Address,GLNodeValue> external=new LinkedHashMap<>();
+    private record LiveRoute(Address address, DriverBinding binding,
+                             List<ControlMetadata.Destination> destinations,
+                             GLDriverTarget target, DriverRuntime runtime) {}
+    private record LiveRouting(List<LiveRoute> routes, AudioHostService host) {}
+    private volatile LiveRouting liveRouting=new LiveRouting(List.of(),null);
+    private record DisplayValue(LiveRoute route, GLNodeValue value) {}
+    private final java.util.concurrent.ConcurrentHashMap<Address,DisplayValue> displayValues =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final javax.swing.Timer displayTimer=new javax.swing.Timer(33,e->publishDisplay());
+    private final AutoCloseable liveMidi;
+
+    synchronized void installLiveRoutes(Map<String,List<ControlMetadata.Destination>> destinations,AudioHostService host){
+        var routes=new ArrayList<LiveRoute>();
+        var candidates=new LinkedHashMap<Address,DriverBinding>();
+        candidates.putAll(bindings());
+        candidates.putAll(osc.assignments());
+        candidates.forEach((address,binding)->{
+            var output=destinations.get(ControlMetadata.driverOrigin(address.asset().isEmpty()?"easyknack.root":address.asset(),address.node(),address.property()));
+            if(blocked(address)||!binding.enabled())return;
+            var target=target(address);
+            if(target==null)return;
+            if(target.kind()==GLDriverTarget.Kind.ACTION){
+                var previous=liveRouting.routes().stream().filter(route->route.address().equals(address)&&route.binding().equals(binding)).findFirst().orElse(null);
+                routes.add(new LiveRoute(address,binding,List.of(),target,previous==null?new DriverRuntime():previous.runtime()));
+                return;
+            }
+            if(output==null||target.kind()!=GLDriverTarget.Kind.NUMBER)return;
+            var previous=liveRouting.routes().stream().filter(route->route.address().equals(address)&&route.binding().equals(binding)).findFirst().orElse(null);
+            var value=new double[]{previous==null?target.read():previous.target().read()};
+            var local=GLDriverTarget.number(()->value[0],v->value[0]=v,target.minimum(),target.maximum(),target.integral());
+            routes.add(new LiveRoute(address,binding,List.copyOf(output),local,previous==null?new DriverRuntime():previous.runtime()));
+        });
+        liveRouting=new LiveRouting(List.copyOf(routes),host);
+        if(!displayTimer.isRunning())displayTimer.start();
+    }
+
+    boolean hasLiveRoute(Address address,DriverBinding binding){
+        return liveRouting.routes().stream().anyMatch(route->route.address().equals(address)&&route.binding().equals(binding));
+    }
+
+    synchronized void receiveLiveOsc(OscInput.Event event){
+        var routing=liveRouting;
+        if(routing.host()==null)return;
+        var frame=new ArrayList<String>();
+        for(var route:routing.routes()){
+            if(!(route.binding() instanceof OscDriverBinding binding)||!binding.matches(event))continue;
+            var value=OscDriverBinding.number(event.message().arguments().get(binding.argument()));
+            if(value!=null)addLiveValue(route,value,frame);
+        }
+        sendLiveFrame(routing,frame);
+    }
+
+    private synchronized void receiveLiveMidi(List<MidiDriverInput.Event> events){
+        var routing=liveRouting;
+        if(routing.host()==null)return;
+        for(var event:events){
+            var frame=new ArrayList<String>();
+            for(var route:routing.routes()){
+                if(!(route.binding() instanceof MidiDriverBinding binding)||!binding.device().equals(event.device()))continue;
+                if(event.message()==255){route.runtime().reset();continue;}
+                if(binding.channel()!=event.channel()||binding.number()!=event.number())continue;
+                if(binding.cc()&&event.type()==0xb0)addLiveValue(route,event.value(),frame);
+                else if(!binding.cc()&&binding.controls().mode()==DriverControlSettings.Mode.LEGACY_NOTE&&event.on())route.target().pulse();
+                else if(!binding.cc()&&binding.controls().mode()!=DriverControlSettings.Mode.LEGACY_NOTE&&(event.on()||event.off()))
+                    addLiveValue(route,event.off()?0:event.value(),frame);
+            }
+            sendLiveFrame(routing,frame);
+        }
+    }
+
+    private void addLiveValue(LiveRoute route,double raw,List<String> frame){
+        if(route.target().kind()==GLDriverTarget.Kind.ACTION){
+            route.runtime().accept(route.binding(),raw,route.target(),List.of());
+            return;
+        }
+        double before=route.target().read();
+        route.runtime().accept(route.binding(),raw,route.target(),List.of());
+        double value=route.target().read();
+        for(var destination:route.destinations()){
+            double converted;
+            try{converted=destination.convert().applyAsDouble(value);}
+            catch(RuntimeException invalid){continue;}
+            if(Double.isFinite(converted))frame.add(destination.node()+" "+destination.port()+" "+converted);
+        }
+        if(before!=value)displayValues.put(route.address(),new DisplayValue(route,GLNodeValue.of(value)));
+    }
+
+    private static void sendLiveFrame(LiveRouting routing,List<String> frame){
+        if(!frame.isEmpty())routing.host().driverValues(frame.size()+" "+String.join(" ",frame));
+    }
+
+    private void publishDisplay(){
+        displayTimer.setDelay(1000/com.vin.easyknack.app.ApplicationSettings.driverDisplayRate());
+        var writes=new LinkedHashMap<Address,GLNodeValue>();
+        var routes=liveRouting.routes();
+        displayValues.forEach((address,update)->{
+            if(displayValues.remove(address,update)&&routes.stream().anyMatch(current->current.address().equals(address)&&current.binding().equals(update.route().binding()))
+                    &&!blocked(address)&&update.route().binding().equals(driverBinding(address))){
+                writes.put(address,update.value());
+                external.put(address,update.value());
+            }
+        });
+        owner.writeExternalProperties(writes,"Parameter driver",false);
+    }
+
     private Map<Address,GLNodeValue> driverWrites;
 
     void batchDriverWrites(Runnable receive) {
@@ -42,7 +147,7 @@ public final class MidiDrivers implements AutoCloseable {
     private Address learning;private GLDriverTarget.Kind learningKind;
     private GLDialog learnDialog;private boolean restoring,closed;
     MidiDrivers(WorkspaceController owner){
-        this.owner=owner;osc=new OscDrivers(this,owner);owners.put(owner.history(),this);owner.history().addListener(historyListener);
+        this.owner=owner;osc=new OscDrivers(this,owner);liveMidi=MidiDriverInput.listenDriver(this::receiveLiveMidi);owners.put(owner.history(),this);owner.history().addListener(historyListener);
         subscription=MidiDriverInput.listen(events->{if(!closed){pending.addAll(events);if(!timer.isRunning())timer.start();}});
         timer.setRepeats(false);
     }
@@ -185,12 +290,7 @@ public final class MidiDrivers implements AutoCloseable {
     void flush(){
         if(closed){pending.clear();return;}
         var events=new ArrayList<MidiDriverInput.Event>(pending);pending.clear();
-        // Coalesce only adjacent CC events for the same controller; note ordering is preserved.
-        var compact=new ArrayList<MidiDriverInput.Event>();for(var event:events){
-            if(learning==null&&event.type()==0xb0&&!compact.isEmpty()&&coalescible(event)){var previous=compact.get(compact.size()-1);if(previous.type()==0xb0&&previous.device().equals(event.device())&&previous.channel()==event.channel()&&previous.number()==event.number()){compact.set(compact.size()-1,event);continue;}}
-            compact.add(event);
-        }
-        for(var event:compact){
+        for(var event:events){
             if(learning!=null&&(event.type()==0xb0||event.on()&&learningKind!=GLDriverTarget.Kind.NUMBER)){
                 var a=learning;var spec=spec(a);if(spec==null){cancelLearn();continue;}Editor editor=spec.editor();if(editor instanceof UnitSlider u)editor=u.spec();
                 double current=target(a).read();
@@ -207,7 +307,7 @@ public final class MidiDrivers implements AutoCloseable {
 
     private void applyMidiEvent(MidiDriverInput.Event event) {
         for(var entry:bindings().entrySet()){
-            var a=entry.getKey();var b=entry.getValue();if(!b.enabled()||!b.device().equals(event.device()))continue;
+            var a=entry.getKey();var b=entry.getValue();if(!b.enabled()||!b.device().equals(event.device())||hasLiveRoute(a,b))continue;
             var rt=runtime.compute(a,(key,old)->old!=null&&old.binding.equals(b)?old:new Runtime(b,new DriverRuntime()));
             var target=target(a);if(target==null)continue;
             if(event.message()==255){rt.state.reset();if(b.hold()&&target.kind()==GLDriverTarget.Kind.TOGGLE&&!blocked(a))target.set(0);continue;}
@@ -221,11 +321,6 @@ public final class MidiDrivers implements AutoCloseable {
                 }else if(event.on()||event.off())rt.state.accept(b,event.off()?0:event.value(),target,DriverChoices.of(spec(a).editor()));
             }
         }
-    }
-    private boolean coalescible(MidiDriverInput.Event event){
-        for(var entry:bindings().entrySet()){var b=entry.getValue();if(!b.cc()||!b.device().equals(event.device())||b.channel()!=event.channel()||b.number()!=event.number())continue;
-            var target=target(entry.getKey());if(b.mapping().pickup()||b.controls().mode()==DriverControlSettings.Mode.ADVANCE||b.controls().mode()==DriverControlSettings.Mode.EXACT||target==null||target.kind()!=GLDriverTarget.Kind.NUMBER&&target.kind()!=GLDriverTarget.Kind.CHOICE)return false;
-        }return true;
     }
     Map<Address,MidiDriverBinding> bindings(){
         var result=new LinkedHashMap<Address,MidiDriverBinding>();
@@ -256,6 +351,6 @@ public final class MidiDrivers implements AutoCloseable {
         try{for(var entry:List.copyOf(external.entrySet()))if(spec(entry.getKey())!=null&&node(entry.getKey())!=null){var a=entry.getKey();owner.driverWrite(a.asset(),a.node(),a.property(),entry.getValue());}}
         finally{restoring=false;}
     }
-    void documentChanged(){for(var dialog:List.copyOf(settings))dialog.close();osc.reset();external.clear();runtime.clear();pending.clear();cancelLearn();refresh();}
-    @Override public void close(){closed=true;for(var dialog:List.copyOf(settings))dialog.close();osc.close();timer.stop();cancelLearn();owner.history().removeListener(historyListener);owners.remove(owner.history());MidiDriverInput.release(this);try{subscription.close();}catch(Exception ignored){}}
+    void documentChanged(){liveRouting=new LiveRouting(List.of(),null);displayValues.clear();for(var dialog:List.copyOf(settings))dialog.close();osc.reset();external.clear();runtime.clear();pending.clear();cancelLearn();refresh();}
+    @Override public void close(){closed=true;displayTimer.stop();liveRouting=new LiveRouting(List.of(),null);displayValues.clear();try{liveMidi.close();}catch(Exception ignored){}for(var dialog:List.copyOf(settings))dialog.close();osc.close();timer.stop();cancelLearn();owner.history().removeListener(historyListener);owners.remove(owner.history());MidiDriverInput.release(this);try{subscription.close();}catch(Exception ignored){}}
 }

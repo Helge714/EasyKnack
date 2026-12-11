@@ -8,7 +8,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
-/** Shared UDP listeners. Bounded network work; subscribers are called only on the EDT. */
+/** Shared UDP listeners. Bounded network work; monitor subscriptions run on the EDT and driver subscriptions run on the receiver thread. */
 public final class OscInput {
     public record Endpoint(String host, int port) {
         public Endpoint {
@@ -28,30 +28,38 @@ public final class OscInput {
     public static final class Subscription implements AutoCloseable {
         private final Receiver receiver;
         private final Consumer<Event> listener;
+        private final boolean direct;
         private boolean closed;
-        private Subscription(Receiver receiver, Consumer<Event> listener) { this.receiver=receiver; this.listener=listener; }
+        private Subscription(Receiver receiver, Consumer<Event> listener, boolean direct) { this.receiver=receiver; this.listener=listener; this.direct=direct; }
         public String error() { return receiver.error; }
         public long dropped() { return receiver.dropped.get(); }
         public void retry() { requireEdt();if(!closed&&!receiver.error.isEmpty())receiver.start(); }
         @Override public void close() {
             requireEdt();
             if (closed) return;
-            closed=true; receiver.listeners.remove(listener);
-            if (receiver.listeners.isEmpty()) { RECEIVERS.remove(receiver.endpoint); receiver.close(); }
+            closed=true; (direct?receiver.directListeners:receiver.listeners).remove(listener);
+            if (receiver.listeners.isEmpty()&&receiver.directListeners.isEmpty()) { RECEIVERS.remove(receiver.endpoint); receiver.close(); }
         }
     }
     public static Subscription subscribe(Endpoint endpoint, Consumer<Event> listener) {
+        return subscribe(endpoint,listener,false);
+    }
+    public static Subscription subscribeDriver(Endpoint endpoint, Consumer<Event> listener) {
+        return subscribe(endpoint,listener,true);
+    }
+    private static Subscription subscribe(Endpoint endpoint,Consumer<Event> listener,boolean direct){
         requireEdt();
         var receiver=RECEIVERS.computeIfAbsent(endpoint, Receiver::new);
-        receiver.listeners.add(listener);
-        return new Subscription(receiver, listener);
+        (direct?receiver.directListeners:receiver.listeners).add(listener);
+        return new Subscription(receiver,listener,direct);
     }
     private static void requireEdt() {
         if (!java.awt.EventQueue.isDispatchThread()) throw new IllegalStateException("OSC subscriptions require EDT");
     }
     private static final class Receiver implements AutoCloseable {
         final Endpoint endpoint;
-        final List<Consumer<Event>> listeners=new ArrayList<>();
+        final List<Consumer<Event>> listeners=new java.util.concurrent.CopyOnWriteArrayList<>();
+        final List<Consumer<Event>> directListeners=new java.util.concurrent.CopyOnWriteArrayList<>();
         final ArrayBlockingQueue<Event> queue=new ArrayBlockingQueue<>(4096);
         final AtomicLong dropped=new AtomicLong();
         final javax.swing.Timer timer=new javax.swing.Timer(16, e->drain());
@@ -79,7 +87,11 @@ public final class OscInput {
                     active.receive(packet);
                     var messages=decode(Arrays.copyOfRange(packet.getData(),packet.getOffset(),packet.getOffset()+packet.getLength()));
                     long now=System.nanoTime(); String sender=packet.getAddress().getHostAddress();
-                    for(var message:messages)if(!queue.offer(new Event(endpoint,sender,message,now)))dropped.incrementAndGet();
+                    for(var message:messages){
+                        var event=new Event(endpoint,sender,message,now);
+                        for(var listener:directListeners)listener.accept(event);
+                        if(!listeners.isEmpty()&&!queue.offer(event))dropped.incrementAndGet();
+                    }
                 } catch(IllegalArgumentException ex) { dropped.incrementAndGet(); }
                 catch(java.io.IOException ex) { if(!closed&&active==socket)error=ex.toString(); break; }
             }

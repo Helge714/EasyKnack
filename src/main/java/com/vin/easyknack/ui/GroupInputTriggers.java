@@ -10,6 +10,16 @@ final class GroupInputTriggers {
     static void fireDriver(GLCompositeGraphRegistry groups,String instance,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
         dispatch(groups,instance,descriptor,port,true);
     }
+    static Runnable driverAction(GLCompositeGraphRegistry groups,String instance,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
+        var targets=new LinkedHashSet<String>();
+        collect(groups,descriptor,port,"",targets,new HashSet<>());
+        return ()->{
+            for(String target:targets){
+                int split=target.lastIndexOf(':');
+                com.vin.easyknack.audio.ManualTriggers.fireDriver(instance+"/"+target.substring(0,split),target.substring(split+1));
+            }
+        };
+    }
     private static void dispatch(GLCompositeGraphRegistry groups,String instance,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port,boolean driver){
         var targets=new LinkedHashSet<String>();collect(groups,descriptor,port,"",targets,new HashSet<>());
         for(String target:targets){int split=target.lastIndexOf(':');if(driver)com.vin.easyknack.audio.ManualTriggers.fireDriver(instance+"/"+target.substring(0,split),target.substring(split+1));else com.vin.easyknack.audio.ManualTriggers.fire(instance+"/"+target.substring(0,split),target.substring(split+1));}

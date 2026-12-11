@@ -373,6 +373,15 @@ struct ControlInterpolation {
     e.rampLength = e.remaining;
     e.step = (value - e.current) / e.remaining;
   }
+  void setDriverValue(std::size_t port, double value) noexcept {
+    for (auto &entry : entries) {
+      if (entry.port != port) continue;
+      entry.value = value;
+      entry.manualPending = true;
+      return;
+    }
+  }
+
   void begin(std::size_t count, double sampleRate,
              MidiSource *source = nullptr) noexcept {
     midi = source;

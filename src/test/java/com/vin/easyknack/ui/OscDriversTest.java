@@ -14,6 +14,22 @@ class OscDriversTest {
     static final OscInput.Endpoint ENDPOINT=new OscInput.Endpoint("127.0.0.1",19473);
     static OscDriverBinding binding(boolean direct){return new OscDriverBinding(ENDPOINT,"127.0.0.1","/pad",1,-1,1,direct,true,new GLDriverMapping(100,1000,false,false,false),.5,false,new ControlInterpolationSettings(true,8,35));}
     static OscInput.Event event(Object value){return new OscInput.Event(ENDPOINT,"127.0.0.1",new OscInput.Message("/pad",List.of(99,value)),System.nanoTime());}
+    @Test void groupDriverRoutesToTheFlattenedNumericInput()throws Exception{
+        SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
+            workspace.openDocument("Group",GroupUnitsTest.document(false));
+            var drivers=MidiDrivers.of(workspace);
+            String property=GroupUnits.key("Pitch");
+            var address=new MidiDrivers.Address("",GroupUnitsTest.GROUP,property);
+            drivers.assignDriver(address,binding(false));
+            var destinations=new HashMap<String,List<ControlMetadata.Destination>>();
+            ControlMetadata.DRIVER_DESTINATIONS.set(destinations);
+            try{workspace.audioGraph();}finally{ControlMetadata.DRIVER_DESTINATIONS.remove();}
+            var routed=destinations.get(ControlMetadata.driverOrigin("easyknack.root",address.node(),property));
+            assertNotNull(routed);
+            assertFalse(routed.isEmpty());
+            assertEquals(440.,routed.get(0).convert().applyAsDouble(440.),1e-8);
+        }});
+    }
     @Test void sensorArgumentsPublishTogether()throws Exception{
         SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
             var definition=new ValueNode();

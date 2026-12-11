@@ -6,6 +6,8 @@ import java.util.prefs.Preferences;
 
 /** User preferences never modify documents or command-line overrides. */
 public final class ApplicationSettings {
+    public static int driverDisplayRate(){return Math.max(1,Math.min(120,PREFS.getInt("driverDisplayRate",30)));}
+    public static void saveDriverDisplayRate(int rate){PREFS.putInt("driverDisplayRate",Math.max(1,Math.min(120,rate)));}
     private static final Preferences PREFS=Preferences.userRoot().node("/com/vin/easyknack/ui");
     private ApplicationSettings(){}
     private static volatile Locale previewLocale;

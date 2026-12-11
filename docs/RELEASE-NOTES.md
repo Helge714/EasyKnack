@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Stream routable numeric OSC and MIDI driver values to the audio host in ordered frames. Update the displayed values at the configurable driver display rate. Rebuild the audio host.
+
 - Deliver MIDI and OSC driver trigger bursts across successive audio blocks instead of merging their edges. Rebuild the audio host.
 
 - Apply parameter changes from each OSC message or MIDI event together to reduce graph refreshes for multi-axis sensors.

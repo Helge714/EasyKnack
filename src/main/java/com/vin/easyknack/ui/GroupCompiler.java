@@ -133,9 +133,16 @@ final class GroupCompiler {
                 if(GroupInputSettings.checkbox(binding.port))value=value==0?0:1;
                 values.put(binding.valueKey,GLNodeValue.of(binding.base.convert(value,selected)));values.put(binding.unitKey,GLNodeValue.of(selected.id()));
                 var driverKey=MidiDriverBinding.key(binding.valueKey);var assignment=values.get(driverKey);
-                if(binding.base!=selected&&assignment instanceof GLNodeValue.MapValue map&&map.values().containsKey("device")){
-                    var driver=MidiDriverBinding.read(assignment);var converted=new HashMap<>(map.values());
-                    converted.put("nativeValues",GLNodeValue.of(java.util.stream.IntStream.range(0,128).mapToObj(i->binding.base.convert(driver.mapRaw(i),selected)).toList()));
+                if(binding.base!=selected&&assignment instanceof GLNodeValue.MapValue map&&!map.values().isEmpty()){
+                    var converted=new HashMap<>(map.values());
+                    if(converted.containsKey("driverOrigin")){
+                        converted.put(ControlMetadata.DRIVER_UNIT_SOURCE,GLNodeValue.of(binding.base.id()));
+                        converted.put(ControlMetadata.DRIVER_UNIT_TARGET,GLNodeValue.of(selected.id()));
+                    }
+                    if(map.values().containsKey("device")){
+                        var driver=MidiDriverBinding.read(assignment);
+                        converted.put("nativeValues",GLNodeValue.of(java.util.stream.IntStream.range(0,128).mapToObj(i->binding.base.convert(driver.mapRaw(i),selected)).toList()));
+                    }
                     values.put(driverKey,GLNodeValue.of(converted));
                 }
             }
