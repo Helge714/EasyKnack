@@ -19,7 +19,7 @@ final class OscMonitorPanel extends GLContainer implements AutoCloseable {
     private final javax.swing.Timer timer=new javax.swing.Timer(100,e->refresh());
     OscMonitorPanel(){
         port.setIntegerValuesOnly(true);for(var c:List.of(scroll,port,network,filter,status,details,portLabel,filterLabel,start,stop,clear))addGL(c);
-        sources.setItemTextProvider(row->row.text()+" · "+AppText.format("driver.lastSeen",Math.max(0,(System.nanoTime()-row.received)/1_000_000_000L)));
+        sources.setItemTextProvider(row->row.text()+" · "+AppText.format("osc.eventCount",row.count));
         start.addActionListener(e->{stop();endpoint=new OscInput.Endpoint(network.isSelected()?"0.0.0.0":"127.0.0.1",(int)port.getValue());subscription=OscInput.subscribe(endpoint,OscMonitor.shared()::accept);subscription.retry();refresh();});
         stop.addActionListener(e->{stop();refresh();});clear.addActionListener(e->{OscMonitor.shared().clear(displayEndpoint());refresh();});
         timer.start();refresh();

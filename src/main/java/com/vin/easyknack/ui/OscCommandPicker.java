@@ -59,7 +59,7 @@ final class OscCommandPicker extends GLContainer {
     @Override protected void resized(float w, float h) {
         commands.setBounds(0, 0, w, h);
         var style = getGLTheme().comboBoxStyle();
-        float arrowWidth = style.arrowAreaWidth() + style.padding().right();
+        float arrowWidth = style.arrowAreaWidth() + 2 * style.padding().right();
         text.setBounds(0, 0, Math.max(0, w - arrowWidth), h);
     }
 

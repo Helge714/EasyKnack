@@ -13,6 +13,19 @@ class DriverSettingsTest {
     private static DriverControlSettings control(DriverControlSettings.Mode mode){return new DriverControlSettings(20,100,true,false,mode,70,50,Map.of());}
     private static MidiDriverBinding midi(DriverControlSettings c){return new MidiDriverBinding("1","Keyboard",0,7,true,new GLDriverMapping(100,900,false,false,false),false,64,null,c);}
     private static OscDriverBinding osc(DriverControlSettings c){return new OscDriverBinding(OscDriversTest.ENDPOINT,"","/test",0,c.fromMin(),c.fromMax(),c.direct(),c.enabled(),midi(c).mapping(),.5,false,null,c);}
+    @Test void automaticResetRestoresMathOperandAndFollowsTheOperation()throws Exception{
+        SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
+            var math=new MathNode();var id=GLNodeId.random();
+            var graph=workspace.workspace().currentGraph();
+            graph.edit("Math",e->e.addNode(new GLGraphNode(id,math.registration().id(),math.defaults())));
+            workspace.setNodeProperty(id,new PropertyId("operation"),GLNodeValue.of("multiply"));
+            workspace.setNodeProperty(id,new PropertyId("b"),GLNodeValue.of(3.));
+            workspace.setNodeProperty(id,new PropertyId(GLGraphNode.AUTOMATIC_PREFIX+"b"),GLNodeValue.of(true));
+            assertTrue(graph.snapshot().findNode(id).orElseThrow().isPropertyAutomatic("b"));
+            workspace.setNodeProperty(id,new PropertyId("operation"),GLNodeValue.of("power"));
+            assertEquals(2.,MidiDriversTest.value(workspace,id,"b"));
+        }});
+    }
     @Test void bothTransportsShareRangesAndPersistActivation(){
         var c=control(DriverControlSettings.Mode.RANGE);
         for(var b:List.of(midi(c),osc(c))){
