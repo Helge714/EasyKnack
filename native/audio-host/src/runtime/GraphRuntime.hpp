@@ -763,6 +763,7 @@ class AudioEngine {
     struct DriverFrame {
         std::uint64_t generation=0;
         std::int64_t receivedNanos=0;
+        unsigned clock=0;
         unsigned count=0;
         std::array<DriverValue,256> values;
     };
@@ -770,9 +771,13 @@ class AudioEngine {
     std::array<DriverFrame,driverCapacity> driverFrames{};
     std::atomic<unsigned> driverRead{0},driverWrite{0};
 
-    std::uint64_t driverClock=0, driverAnchorFrame=0, driverAnchorGeneration=0;
-    std::int64_t driverAnchorNanos=0, driverLastNanos=0;
-    bool driverAnchored=false;
+    std::uint64_t driverClock=0;
+    struct DriverClockAnchor {
+        std::uint64_t frame=0, generation=0;
+        std::int64_t nanos=0, lastNanos=0;
+        bool active=false;
+    };
+    std::array<DriverClockAnchor,2> driverAnchors{};
 
     void applyDriverFrame() noexcept {
         const auto read=driverRead.load(std::memory_order_relaxed);
@@ -781,16 +786,17 @@ class AudioEngine {
         if(active>=0 && frame.generation==activeGeneration){
             if(frame.receivedNanos!=0){
                 // Reset after idle periods instead of replaying the elapsed silence.
-                const long double gap=static_cast<long double>(frame.receivedNanos)-driverLastNanos;
-                if(!driverAnchored||driverAnchorGeneration!=activeGeneration||gap>250000000.L){
-                    driverAnchorNanos=frame.receivedNanos;
-                    driverAnchorFrame=driverClock;
-                    driverAnchorGeneration=activeGeneration;
-                    driverAnchored=true;
+                auto& anchor=driverAnchors[frame.clock];
+                const long double gap=static_cast<long double>(frame.receivedNanos)-anchor.lastNanos;
+                if(!anchor.active||anchor.generation!=activeGeneration||gap>250000000.L){
+                    anchor.nanos=frame.receivedNanos;
+                    anchor.frame=driverClock;
+                    anchor.generation=activeGeneration;
+                    anchor.active=true;
                 }
-                const auto elapsed=static_cast<long double>(frame.receivedNanos)-driverAnchorNanos;
-                if(elapsed>0 && elapsed*sampleRate/1e9L>driverClock-driverAnchorFrame)return;
-                driverLastNanos=frame.receivedNanos;
+                const auto elapsed=static_cast<long double>(frame.receivedNanos)-anchor.nanos;
+                if(elapsed>0 && elapsed*sampleRate/1e9L>driverClock-anchor.frame)return;
+                anchor.lastNanos=frame.receivedNanos;
             }
             for(unsigned i=0;i<frame.count;i++){
                 const auto& value=frame.values[i];
@@ -822,7 +828,7 @@ public:
         const auto next=(write+1)%driverCapacity;
         DriverFrame frame{};
         frame.generation=publishedGeneration;
-        if(timed && !(input>>frame.receivedNanos))throw std::runtime_error("invalid driver timestamp");
+        if(timed && (!(input>>frame.clock>>frame.receivedNanos)||frame.clock>=driverAnchors.size()))throw std::runtime_error("invalid driver timestamp");
         if(!(input>>frame.count)||frame.count==0||frame.count>frame.values.size())
             throw std::runtime_error("invalid driver frame size");
         for(unsigned i=0;i<frame.count;i++){

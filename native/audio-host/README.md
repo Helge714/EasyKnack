@@ -78,9 +78,9 @@ is not a source dependency or included in the distribution.
 ## Execution and protocol
 
 The application starts the host only on Audio → Start. The host opens an ephemeral
-IPv4 loopback port, reports `READY 14 <port>` on stdout and accepts one client.
+IPv4 loopback port, reports `READY 15 <port>` on stdout and accepts one client.
 The session token is generated for each child process, passed as its first
-argument, and required in `HELLO 14 <token>`; the reply is `OK 14`.
+argument, and required in `HELLO 15 <token>`; the reply is `OK 15`.
 Version 3 adds explicit processing-rate metadata to every node record.
 Rebuild the host together with Java; the handshake rejects old executables.
 
@@ -294,9 +294,9 @@ Run Maven through `process-classes` before a standalone native build, or use `-P
 The control command `DRIVER_VALUES <count> <node-id> <input-index> <value> ...`
 queues one frame of scalar control values. A frame is applied together at the
 start of an audio block. Multiple queued frames are consumed in order, one
-per block. `DRIVER_VALUES_AT <receive-nanoseconds> <count> ...` additionally preserves relative OSC receive timing to audio block precision for gaps up to 250 ms. `OK BUSY` leaves ownership with the sender for a later retry.
+per block. `DRIVER_VALUES_AT <clock: 0 OSC, 1 MIDI> <receive-nanoseconds> <count> ...` additionally preserves relative OSC receive timing to audio block precision for gaps up to 250 ms. `OK BUSY` leaves ownership with the sender for a later retry.
 
-The handshake is `HELLO 14`; `DRIVER_TRIGGER <target>` queues driver edges for successive audio blocks. incompatible parameter schemas are rejected without terminating
+The handshake is `HELLO 15`; `DRIVER_TRIGGER <target>` queues driver edges for successive audio blocks. incompatible parameter schemas are rejected without terminating
 host control. The existing unversioned parser is retained for diagnostic/legacy graph fixtures.
 
 `ANALYSIS` returns `OK 2` followed by zero or more records:

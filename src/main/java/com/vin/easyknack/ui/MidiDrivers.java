@@ -68,7 +68,7 @@ public final class MidiDrivers implements AutoCloseable {
             var value=OscDriverBinding.number(event.message().arguments().get(binding.argument()));
             if(value!=null)addLiveValue(route,value,frame);
         }
-        sendLiveFrame(routing,frame,event.receivedNanos());
+        sendLiveFrame(routing,frame,event.receivedNanos(),0);
     }
 
     private synchronized void receiveLiveMidi(List<MidiDriverInput.Event> events){
@@ -85,7 +85,7 @@ public final class MidiDrivers implements AutoCloseable {
                 else if(!binding.cc()&&binding.controls().mode()!=DriverControlSettings.Mode.LEGACY_NOTE&&(event.on()||event.off()))
                     addLiveValue(route,event.off()?0:event.value(),frame);
             }
-            sendLiveFrame(routing,frame,0);
+            sendLiveFrame(routing,frame,event.receivedNanos(),1);
         }
     }
 
@@ -106,8 +106,8 @@ public final class MidiDrivers implements AutoCloseable {
         if(before!=value)displayValues.put(route.address(),new DisplayValue(route,GLNodeValue.of(value)));
     }
 
-    private static void sendLiveFrame(LiveRouting routing,List<String> frame,long receivedNanos){
-        if(!frame.isEmpty())routing.host().driverValues(receivedNanos,frame.size()+" "+String.join(" ",frame));
+    private static void sendLiveFrame(LiveRouting routing,List<String> frame,long receivedNanos,int clock){
+        if(!frame.isEmpty())routing.host().driverValues(receivedNanos,clock,frame.size()+" "+String.join(" ",frame));
     }
 
     private void publishDisplay(){

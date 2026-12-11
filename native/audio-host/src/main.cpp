@@ -58,11 +58,11 @@ int main(int argc, char** argv) {
         auto services=offline?easyknack::platform::createOfflineHostServices(*engine):easyknack::platform::createHostServices(*engine,nullDevice);
         auto* midi=services.midi.get();auto& backend=*services.audio;auto& volume=*services.volume;
         auto listener=easyknack::platform::ControlSocket::listenLoopback();
-        std::cout << "READY 14 " << listener.port() << std::endl;
+        std::cout << "READY 15 " << listener.port() << std::endl;
         auto client=listener.acceptClient();
         easyknack::CommandReader commands;
-        if (readLine(client,commands) != "HELLO 14 " + std::string(argv[1])) throw std::runtime_error("invalid handshake");
-        sendLine(client, "OK 14");
+        if (readLine(client,commands) != "HELLO 15 " + std::string(argv[1])) throw std::runtime_error("invalid handshake");
+        sendLine(client, "OK 15");
         std::uint64_t diagnosticGeneration=0;
         easyknack::AudioIOStatistics diagnosticBase;
         for (;;) {
@@ -136,7 +136,8 @@ int main(int argc, char** argv) {
                 }
                 else if(line=="MIDI_DRIVER_EVENTS"){
                     auto events=midi->driverEvents();std::string response="OK "+std::to_string(events.size());
-                    for(auto event:events)response+=" "+std::to_string(event.first)+" "+std::to_string(event.second);
+                    std::stable_sort(events.begin(),events.end(),[](const auto& a,const auto& b){return a.receivedNanos<b.receivedNanos;});
+                    for(auto event:events)response+=" "+std::to_string(event.first)+" "+std::to_string(event.second)+" "+std::to_string(event.receivedNanos);
                     sendLine(client,response);continue;
                 }
                 else if(line=="MIDI_INPUTS"){

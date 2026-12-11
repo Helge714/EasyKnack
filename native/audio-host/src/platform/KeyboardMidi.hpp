@@ -15,9 +15,10 @@ public:
     std::vector<Device> enumerate()const override{return {};}
     void prepare(std::vector<std::uint64_t> devices)override{check(devices);}
     void prepareDrivers(std::vector<std::uint64_t> devices,bool learning)override{check(devices);driver.store(learning||std::find(devices.begin(),devices.end(),1)!=devices.end());}
-    std::vector<std::pair<std::uint64_t,std::uint32_t>> driverEvents()override{
-        MidiBlock events;driverQueue.drain(events,0,now()+1,1);std::vector<std::pair<std::uint64_t,std::uint32_t>> result;
-        if(events.panic)result.emplace_back(1,255);for(std::size_t i=0;i<events.count;i++)result.emplace_back(1,events.events[i].message);return result;
+    std::vector<DriverMidiEvent> driverEvents()override{
+        std::vector<DriverMidiEvent> result;
+        driverQueue.drainDriver(1,[&](auto event){result.push_back(event);});
+        return result;
     }
     void refresh()override{}
     void setRunning(bool v)noexcept override{running.store(v);if(!v)panic();}

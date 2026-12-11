@@ -42,7 +42,7 @@ def check_host(executable):
     threading.Thread(target=read_stderr, daemon=True).start()
     try:
         ready = lines.get(timeout=20).split()
-        assert ready[:2] == ["READY", "14"], ready
+        assert ready[:2] == ["READY", "15"], ready
         with socket.create_connection(("127.0.0.1", int(ready[2])), timeout=5) as connection:
             stream = connection.makefile("rwb", buffering=0)
             def command(text):
@@ -50,14 +50,14 @@ def check_host(executable):
                 answer = stream.readline().decode().strip()
                 assert answer.startswith("OK"), (text, answer)
                 return answer
-            assert command("HELLO 14 " + token) == "OK 14"
+            assert command("HELLO 15 " + token) == "OK 15"
             command("GRAPH 2 value value 0.25 @ c - out out 0 0 @ a a")
             command("ENDPOINTS")
             command("MIDI_INPUTS")
             command("PLAY")
             command("DRIVER_TRIGGER value:trigger")
             assert command("DRIVER_VALUES 1 value 0 0.6") == "OK"
-            assert command("DRIVER_VALUES_AT 1000000000 1 value 0 0.7") == "OK"
+            assert command("DRIVER_VALUES_AT 0 1000000000 1 value 0 0.7") == "OK"
             before = int(command("PING").split()[1])
             command("MIDI_KEYBOARD 1 6569104")
             time.sleep(0.1)

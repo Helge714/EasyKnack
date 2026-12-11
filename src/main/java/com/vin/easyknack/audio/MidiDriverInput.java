@@ -6,7 +6,8 @@ import java.util.function.Consumer;
 
 /** UI-driver taps share the host's MIDI handles with graph MIDI inputs. */
 public final class MidiDriverInput {
-    public record Event(String device,int message){
+    public record Event(String device,int message,long receivedNanos){
+        public Event(String device,int message){this(device,message,0); }
         public int type(){return message&0xf0;}public int channel(){return message&15;}
         public int number(){return (message>>8)&127;}public int value(){return (message>>16)&127;}
         public boolean on(){return type()==0x90&&value()>0;}
@@ -35,10 +36,10 @@ public final class MidiDriverInput {
     public static void publish(List<Event> events){if(!events.isEmpty())for(var listener:listeners)listener.accept(events);}
     public static List<Event> parse(String response){
         var words=response.split(" ");if(words.length<2||!words[0].equals("OK"))throw new IllegalArgumentException("Invalid MIDI driver response");
-        int count=Integer.parseInt(words[1]);if(count<0||count>16640||words.length!=2+count*2)throw new IllegalArgumentException("Invalid MIDI driver event count");
+        int count=Integer.parseInt(words[1]);if(count<0||count>16640||words.length!=2+count*3)throw new IllegalArgumentException("Invalid MIDI driver event count");
         var result=new ArrayList<Event>();for(int i=0;i<count;i++){
-            String id=words[2+i*2];Long.parseUnsignedLong(id);int message=Integer.parseInt(words[3+i*2]);
-            if(message<0||message>0xffffff)throw new IllegalArgumentException("Invalid MIDI message");result.add(new Event(id,message));
+            String id=words[2+i*3];Long.parseUnsignedLong(id);int message=Integer.parseInt(words[3+i*3]);
+            if(message<0||message>0xffffff)throw new IllegalArgumentException("Invalid MIDI message");result.add(new Event(id,message,Long.parseLong(words[4+i*3])));
         }return List.copyOf(result);
     }
 }

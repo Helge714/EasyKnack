@@ -32,7 +32,7 @@ public:
     std::vector<Device> enumerate()const override{std::vector<Device> result;for(auto& d:source.enumerate())result.push_back({d.key,d.name});return result;}
     void prepare(std::vector<std::uint64_t> d)override{source.prepare(std::move(d));}
     void prepareDrivers(std::vector<std::uint64_t> d,bool learn)override{source.prepareDrivers(std::move(d),learn);}
-    std::vector<std::pair<std::uint64_t,std::uint32_t>> driverEvents()override{return source.driverEvents();}
+    std::vector<DriverMidiEvent> driverEvents()override{return source.driverEvents();}
     void refresh()override{source.refresh();}
     void setRunning(bool v)noexcept override{source.setRunning(v);}
     void panic()noexcept override{source.panic();}

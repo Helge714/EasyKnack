@@ -320,4 +320,30 @@ int main() {
   block.process(audio.data(), 256);
   for (int i = 1; i < 256; i++)
     close(audio[i], audio[0]);
+  // Feed a burst larger than the native queue with a MIDI timestamp every
+  // two render blocks. Retry full-queue submissions as the protocol writer does.
+  auto engine=std::make_unique<AudioEngine>();
+  engine->publish(AudioGraph::parse("GRAPH 2 v value 0 @ a - ~ "+
+      entry(0,0,false)+" ~ out out 0 0 @ a a"));
+  engine->playing.store(true);
+  monitorGain.store(1.f);
+  std::array<float,64> stereo{};
+  constexpr int burst=400;
+  const auto step=static_cast<std::int64_t>(64e9/sampleRate);
+  int submitted=0;
+  for(int blockIndex=0;blockIndex<burst*2;++blockIndex){
+    while(submitted<burst){
+      const double value=(submitted%2==0)?.25:.75;
+      std::istringstream frame("1 "+std::to_string(1000000000LL+submitted*step)+
+          " 1 v 0 "+std::to_string(value));
+      if(!engine->queueDriverFrame(frame,true))break;
+      ++submitted;
+    }
+    engine->render(stereo.data(),32);
+    const double expected=(blockIndex/2%2==0)?.25:.75;
+    // The engine applies its startup monitor envelope after graph rendering.
+    if(blockIndex>150 && std::abs(stereo[62]-expected)>1e-5) { std::fprintf(stderr,"block %d: %f expected %f\n",blockIndex,stereo[62],expected); std::abort(); }
+  }
+  assert(submitted==burst);
+
 }

@@ -19,6 +19,21 @@ public:
         if(h-t>=data.size())panic();else{data[h%data.size()]={time,message};head.store(h+1,std::memory_order_release);}
         producer.clear(std::memory_order_release);
     }
+    template<class Receive> void drainDriver(std::uint64_t device, Receive receive) {
+        auto t=tail.load(std::memory_order_relaxed),h=head.load(std::memory_order_acquire);
+        if(overflow.exchange(false,std::memory_order_acq_rel)) {
+            tail.store(h,std::memory_order_release);
+            receive(DriverMidiEvent{device,255,0});
+            return;
+        }
+        // Keep the remaining events for the next poll when a device sends a burst.
+        const auto limit=t+std::min<std::size_t>(h-t,MidiBlock::capacity);
+        for(;t<limit;++t) {
+            const auto& event=data[t%data.size()];
+            receive(DriverMidiEvent{device,event.message,event.time});
+        }
+        tail.store(t,std::memory_order_release);
+    }
     void drain(MidiBlock& block,std::int64_t start,std::int64_t end,std::size_t frames) noexcept {
         block.clear();
         if(frames==0)return;

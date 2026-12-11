@@ -23,7 +23,7 @@ public:
     virtual std::vector<Device> enumerate() const=0;
     virtual void prepare(std::vector<std::uint64_t>)=0;
     virtual void prepareDrivers(std::vector<std::uint64_t>,bool)=0;
-    virtual std::vector<std::pair<std::uint64_t,std::uint32_t>> driverEvents()=0;
+    virtual std::vector<DriverMidiEvent> driverEvents()=0;
     virtual void refresh()=0;
     virtual void setRunning(bool) noexcept=0;
     virtual void panic() noexcept=0;

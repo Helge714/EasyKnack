@@ -4,6 +4,7 @@
 #include <cstddef>
 
 namespace easyknack {
+struct DriverMidiEvent { std::uint64_t first; std::uint32_t second; std::int64_t receivedNanos=0; };
 struct MidiEvent { std::uint32_t offset=0,message=0; float transpose=0; };
 struct MidiBlock {
     static constexpr std::size_t capacity=256;

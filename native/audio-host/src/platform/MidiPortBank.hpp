@@ -37,9 +37,9 @@ public:
     void setRunning(bool value)noexcept override{running.store(value,std::memory_order_release);if(!value)panic();}
     void panic()noexcept override{keyboard.queue.panic();for(auto& p:ports)p.queue.panic();}
     void keyboardEvent(std::uint32_t message)noexcept override{if(message==255){keyboard.queue.panic();keyboard.driverQueue.panic();return;}deliver(keyboard,message);}
-    std::vector<std::pair<std::uint64_t,std::uint32_t>> driverEvents()override{
-        std::vector<std::pair<std::uint64_t,std::uint32_t>> result;
-        auto drain=[&](Port& p){MidiBlock b;p.driverQueue.drain(b,0,now()+1,1);if(b.panic)result.emplace_back(p.key.load(),255);for(std::size_t i=0;i<b.count;i++)result.emplace_back(p.key.load(),b.events[i].message);};
+    std::vector<DriverMidiEvent> driverEvents()override{
+        std::vector<DriverMidiEvent> result;
+        auto drain=[&](Port& p){p.driverQueue.drainDriver(p.key.load(),[&](auto event){result.push_back(event);});};
         drain(keyboard);for(auto& p:ports)if(p.key.load())drain(p);return result;
     }
     void beginBlock(std::size_t frames,double rate)noexcept override{

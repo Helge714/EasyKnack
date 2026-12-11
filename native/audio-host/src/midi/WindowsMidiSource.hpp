@@ -95,11 +95,9 @@ public:
         if(driverWanted==devices&&learningDrivers==learning)return;driverWanted=std::move(devices);learningDrivers=learning;
         keyboard.driverEnabled.store(learning||std::find(driverWanted.begin(),driverWanted.end(),1)!=driverWanted.end());refresh();
     }
-    std::vector<std::pair<std::uint64_t,std::uint32_t>> driverEvents(){
-        std::vector<std::pair<std::uint64_t,std::uint32_t>> result;auto end=now()+1;
-        auto drain=[&](Slot& slot){MidiBlock block;slot.driverQueue.drain(block,0,end,1);
-            if(block.panic)result.emplace_back(slot.key.load(),255);
-            for(std::size_t i=0;i<block.count;i++)result.emplace_back(slot.key.load(),block.events[i].message);};
+    std::vector<DriverMidiEvent> driverEvents(){
+        std::vector<DriverMidiEvent> result;
+        auto drain=[&](Slot& slot){slot.driverQueue.drainDriver(slot.key.load(),[&](auto event){result.push_back(event);});};
         drain(keyboard);for(auto& slot:slots)if(slot.key.load())drain(slot);return result;
     }
     void setRunning(bool value) noexcept {running.store(value,std::memory_order_release);if(!value)panic();}
