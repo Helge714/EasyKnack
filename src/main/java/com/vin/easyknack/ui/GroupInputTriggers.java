@@ -5,8 +5,14 @@ import com.vingame.glswing.node.composite.*;
 /** Transient group buttons dispatch only along the current internal connections. */
 final class GroupInputTriggers {
     static void fire(GLCompositeGraphRegistry groups,String instance,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
+        dispatch(groups,instance,descriptor,port,false);
+    }
+    static void fireDriver(GLCompositeGraphRegistry groups,String instance,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port){
+        dispatch(groups,instance,descriptor,port,true);
+    }
+    private static void dispatch(GLCompositeGraphRegistry groups,String instance,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port,boolean driver){
         var targets=new LinkedHashSet<String>();collect(groups,descriptor,port,"",targets,new HashSet<>());
-        for(String target:targets){int split=target.lastIndexOf(':');com.vin.easyknack.audio.ManualTriggers.fire(instance+"/"+target.substring(0,split),target.substring(split+1));}
+        for(String target:targets){int split=target.lastIndexOf(':');if(driver)com.vin.easyknack.audio.ManualTriggers.fireDriver(instance+"/"+target.substring(0,split),target.substring(split+1));else com.vin.easyknack.audio.ManualTriggers.fire(instance+"/"+target.substring(0,split),target.substring(split+1));}
     }
     private static void collect(GLCompositeGraphRegistry groups,GLCompositeNodeDescriptor descriptor,GLCompositePortMapping port,String path,Set<String> targets,Set<String> visiting){
         String key=descriptor.assetId()+"/"+port.publicPort().id();if(!visiting.add(key))return;

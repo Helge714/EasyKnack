@@ -78,9 +78,9 @@ is not a source dependency or included in the distribution.
 ## Execution and protocol
 
 The application starts the host only on Audio → Start. The host opens an ephemeral
-IPv4 loopback port, reports `READY 13 <port>` on stdout and accepts one client.
+IPv4 loopback port, reports `READY 14 <port>` on stdout and accepts one client.
 The session token is generated for each child process, passed as its first
-argument, and required in `HELLO 13 <token>`; the reply is `OK 13`.
+argument, and required in `HELLO 14 <token>`; the reply is `OK 14`.
 Version 3 adds explicit processing-rate metadata to every node record.
 Rebuild the host together with Java; the handshake rejects old executables.
 
@@ -291,7 +291,7 @@ Legacy `voicemerge ... mix ...` packets remain supported only for existing docum
 The application prefixes native payloads with `!<schema fingerprint>`. Java's `ParameterContract`
 is the single declaration for encoding, input ordering and generated C++ parameter structs.
 Run Maven through `process-classes` before a standalone native build, or use `-Pnative-audio`.
-The handshake is `HELLO 13`; incompatible parameter schemas are rejected without terminating
+The handshake is `HELLO 14`; `DRIVER_TRIGGER <target>` queues driver edges for successive audio blocks. incompatible parameter schemas are rejected without terminating
 host control. The existing unversioned parser is retained for diagnostic/legacy graph fixtures.
 
 `ANALYSIS` returns `OK 2` followed by zero or more records:

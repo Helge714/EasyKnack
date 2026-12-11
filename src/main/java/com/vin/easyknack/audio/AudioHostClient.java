@@ -39,7 +39,7 @@ public final class AudioHostClient implements AutoCloseable {
                 try { return output.readLine(); }
                 catch (IOException error) { throw new CompletionException(error); }
             }).get(12, TimeUnit.SECONDS);
-            if (line == null || !line.matches("READY 13 [0-9]+")) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Audiohost nicht bereit oder veraltet: bitte C++-Host neu bauen"));
+            if (line == null || !line.matches("READY 14 [0-9]+")) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Audiohost nicht bereit oder veraltet: bitte C++-Host neu bauen"));
             int port = Integer.parseInt(line.substring(9));
             socket = new Socket();
             socket.connect(new InetSocketAddress("127.0.0.1", port), 2000);
@@ -47,7 +47,7 @@ public final class AudioHostClient implements AutoCloseable {
             socket.setTcpNoDelay(true);
             reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
-            if (!command("HELLO 13 " + token).equals("OK 13")) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Protokollversion unpassend"));
+            if (!command("HELLO 14 " + token).equals("OK 14")) throw new IOException(com.vin.easyknack.i18n.AppText.literal("Protokollversion unpassend"));
             try{if(!command("AUDIO_FORMAT").equals("OK "+rate+" "+frames))throw new IOException(com.vin.easyknack.i18n.AppText.text("settings.hostFormatMismatch"));}
             catch(CommandRejectedException unsupported){throw new IOException(com.vin.easyknack.i18n.AppText.text("settings.hostFormatMismatch"),unsupported);}
         } catch (Exception failure) { close(); throw failure; }

@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Deliver MIDI and OSC driver trigger bursts across successive audio blocks instead of merging their edges. Rebuild the audio host.
+
 - Apply parameter changes from each OSC message or MIDI event together to reduce graph refreshes for multi-axis sensors.
 
 - Copy and paste MIDI and OSC driver assignments between compatible controls from the Driver submenu, which also contains Add Driver.

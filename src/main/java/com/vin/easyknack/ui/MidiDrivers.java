@@ -121,7 +121,7 @@ public final class MidiDrivers implements AutoCloseable {
         var node=node(a);if(node==null)return null;
         var definition=NodeRegistry.find(node.typeId()).orElse(null);
         if(definition!=null){var row=definition.layout(new NodeState(node.properties())).rows().stream().filter(r->r.id().equals(a.property())).findFirst().orElse(null);
-            return row==null||!row.isDriverAssignable()?null:new Spec(row.editor(),row.kind()==NodeBuilder.RowKind.INPUT?row.id():null,()->ManualTriggers.fire(a.node().toString(),a.property()));}
+            return row==null||!row.isDriverAssignable()?null:new Spec(row.editor(),row.kind()==NodeBuilder.RowKind.INPUT?row.id():null,()->ManualTriggers.fireDriver(a.node().toString(),a.property()));}
         return owner.driverGroupSpec(node,a.property());
     }
     static boolean continuous(Spec spec){var editor=spec==null?null:spec.editor();if(editor instanceof UnitSlider u)editor=u.spec();return editor instanceof Editor.Slider s&&s.continuousChanges();}

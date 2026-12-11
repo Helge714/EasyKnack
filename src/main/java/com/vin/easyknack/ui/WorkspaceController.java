@@ -584,6 +584,7 @@ final class WorkspaceController implements AutoCloseable {
     void enableAudio(java.util.function.Consumer<String> status, java.util.function.Consumer<String> load) {
         audio = new AudioHostService();
         com.vin.easyknack.audio.ManualTriggers.receiver(audio::trigger);
+        com.vin.easyknack.audio.ManualTriggers.driverReceiver(audio::driverTrigger);
         audio.setStatusListener(status);
         audio.setLoadListener(load);
         syncAudio();
@@ -885,7 +886,7 @@ final class WorkspaceController implements AutoCloseable {
         if(choice!=null){var port=descriptor.portMappings().stream().filter(p->GroupInputs.choice(p)&&GroupInputs.property(p).equals(property)).map(p->p.publicPort().id()).findFirst().orElse(null);return new MidiDrivers.Spec(choice.editor(),port,()->{});}
         var port=descriptor.portMappings().stream().filter(p->GroupUnits.key(p.publicPort().id()).equals(property)).findFirst().orElse(null);
         if(port==null)return null;String id=port.publicPort().id();
-        if(port.presentation().inputEditorId().equals(GroupInputSettings.BUTTON))return new MidiDrivers.Spec(new com.vin.easyknack.nodes.Editor.Trigger(),id,()->GroupInputTriggers.fire(composites,node.id().toString(),descriptor,port));
+        if(port.presentation().inputEditorId().equals(GroupInputSettings.BUTTON))return new MidiDrivers.Spec(new com.vin.easyknack.nodes.Editor.Trigger(),id,()->GroupInputTriggers.fireDriver(composites,node.id().toString(),descriptor,port));
         var options=new com.vin.easyknack.nodes.NodeState(port.presentation().editorOptions());
         if(GroupInputSettings.checkbox(port))return new MidiDrivers.Spec(new com.vin.easyknack.nodes.Editor.Toggle(options.number("default",0)!=0),id,()->{});
         if(!port.presentation().inputEditorId().equals(com.vingame.glswing.node.composite.GLNodeInputEditorRegistry.SLIDER)||GroupVectorEditors.isVector(port))return null;

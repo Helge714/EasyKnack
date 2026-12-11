@@ -47,12 +47,14 @@ public final class AudioHostService implements AutoCloseable {
     private AudioHostClient client;
     private boolean playing;
     private boolean retainedGraph;
-    public void trigger(String nodeId){
+    public void trigger(String nodeId){trigger(nodeId, "TRIGGER ");}
+    public void driverTrigger(String nodeId){trigger(nodeId, "DRIVER_TRIGGER ");}
+    private void trigger(String nodeId, String command){
         if(closed||!wanted)return;
         if(!nodeId.matches("[A-Za-z0-9_.:/-]+"))throw new IllegalArgumentException(com.vin.easyknack.i18n.AppText.literal("Invalid trigger node ID"));
         worker.execute(()->{
             if(!closed&&wanted&&graph.error()==null&&!java.util.Objects.equals(graph.command(),sent))tick();
-            if(!closed&&wanted&&playing&&client!=null)try{client.command("TRIGGER "+nodeId);}
+            if(!closed&&wanted&&playing&&client!=null)try{client.command(command+nodeId);}
             catch(java.io.IOException failure){status(com.vin.easyknack.i18n.AppText.literal("Trigger failed: ")+failure.getMessage());}
         });
     }

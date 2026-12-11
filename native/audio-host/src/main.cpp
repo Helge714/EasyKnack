@@ -58,11 +58,11 @@ int main(int argc, char** argv) {
         auto services=offline?easyknack::platform::createOfflineHostServices(*engine):easyknack::platform::createHostServices(*engine,nullDevice);
         auto* midi=services.midi.get();auto& backend=*services.audio;auto& volume=*services.volume;
         auto listener=easyknack::platform::ControlSocket::listenLoopback();
-        std::cout << "READY 13 " << listener.port() << std::endl;
+        std::cout << "READY 14 " << listener.port() << std::endl;
         auto client=listener.acceptClient();
         easyknack::CommandReader commands;
-        if (readLine(client,commands) != "HELLO 13 " + std::string(argv[1])) throw std::runtime_error("invalid handshake");
-        sendLine(client, "OK 13");
+        if (readLine(client,commands) != "HELLO 14 " + std::string(argv[1])) throw std::runtime_error("invalid handshake");
+        sendLine(client, "OK 14");
         std::uint64_t diagnosticGeneration=0;
         easyknack::AudioIOStatistics diagnosticBase;
         for (;;) {
@@ -108,10 +108,11 @@ int main(int argc, char** argv) {
                 if (line == "PLAY") { midi->setRunning(!offline); engine->playing.store(true); backend.setRunning(true); }
                 else if (line == "STOP") { midi->setRunning(false); engine->playing.store(false); backend.setRunning(false); easyknack::AudioRecording::stopAll(); }
                 else if(line=="MIDI_PANIC"){midi->panic();}
-                else if(line.rfind("TRIGGER ",0)==0){
-                    std::istringstream input(line.substr(8));std::string id,extra;
+                else if(line.rfind("TRIGGER ",0)==0 || line.rfind("DRIVER_TRIGGER ",0)==0){
+                    const bool driver=line.rfind("DRIVER_TRIGGER ",0)==0;
+                    std::istringstream input(line.substr(driver?15:8));std::string id,extra;
                     if(!(input>>id)||input>>extra)throw std::runtime_error("invalid trigger target");
-                    if(engine->playing.load())easyknack::submitManualTrigger(id);
+                    if(engine->playing.load())easyknack::submitManualTrigger(id,driver);
                 }
                 else if(line.rfind("MIDI_KEYBOARD ",0)==0){
                     std::istringstream input(line.substr(14));int count;
