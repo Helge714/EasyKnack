@@ -191,6 +191,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         menuBar.addMenu(com.vin.easyknack.i18n.AppText.literal("Audio"), audio);
 
         GLPopupMenu view = new GLPopupMenu();
+        view.addItem(AppText.text("osc.monitor"),event->MidiDrivers.of(controller).osc.show(this,null));
         view.addItem(com.vin.easyknack.i18n.AppText.literal("Vergrößern"), event -> editor.zoomBy(1.2f)).setShortcutAction("app.view.zoom-in");
         view.addItem(com.vin.easyknack.i18n.AppText.literal("Verkleinern"), event -> editor.zoomBy(1 / 1.2f)).setShortcutAction("app.view.zoom-out");
         view.addItem(com.vin.easyknack.i18n.AppText.literal("Ansicht zurücksetzen"), event -> editor.resetView()).setShortcutAction("app.view.reset");

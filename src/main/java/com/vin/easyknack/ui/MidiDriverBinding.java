@@ -7,7 +7,7 @@ import java.util.*;
 
 /** Saved assignment, separate from runtime pickup/edge detection state. */
 public record MidiDriverBinding(String device,String name,int channel,int number,boolean cc,
-        GLDriverMapping mapping,boolean hold,int threshold,ControlInterpolationSettings interpolation){
+        GLDriverMapping mapping,boolean hold,int threshold,ControlInterpolationSettings interpolation) implements DriverBinding {
     public MidiDriverBinding(String device,String name,int channel,int number,boolean cc,GLDriverMapping mapping,boolean hold,int threshold){this(device,name,channel,number,cc,mapping,hold,threshold,null);}
     public MidiDriverBinding {
         Long.parseUnsignedLong(device);Objects.requireNonNull(name);Objects.requireNonNull(mapping);

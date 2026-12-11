@@ -905,7 +905,7 @@ final class WorkspaceController implements AutoCloseable {
         prepareBakeInspector();if(workspace.propertyInspector()!=null)workspace.propertyInspector().refresh();syncAudio();
     }
     void driverWrite(String asset,GLNodeId node,String property,com.vingame.glswing.node.model.GLNodeValue value){
-        writeExternalProperty(asset,node,property,value,"MIDI driver");
+        writeExternalProperty(asset,node,property,value,"Parameter driver");
     }
     void writeExternalProperty(String asset,GLNodeId node,String property,com.vingame.glswing.node.model.GLNodeValue value,String action){
         var before=driverGraphs().get(asset);if(before==null)return;var model=before.findNode(node).orElse(null);
@@ -926,8 +926,8 @@ final class WorkspaceController implements AutoCloseable {
             var properties=new java.util.ArrayList<>(nodes.schemas().properties(node.typeId()));properties.removeIf(p->p.id().startsWith(com.vingame.glswing.ui.GLDriverTarget.PROPERTY_PREFIX));
             node.properties().forEach((key,value)->{if(key.startsWith(com.vingame.glswing.ui.GLDriverTarget.PROPERTY_PREFIX)){
                 String property=MidiDriverBinding.property(key);var address=new MidiDrivers.Address(driverCurrentAsset(),node.id(),property);var target=midiDrivers.target(address);if(target==null)return;
-                properties.add(new com.vingame.glswing.node.model.GLCustomNodeProperty(key,AppText.text("driver.title"),(model,ignored)->new MidiDriverSettingsPanel(MidiDriverBinding.read(model.properties().getOrDefault(key,value)),target,updated->driverConfigure(driverCurrentAsset(),model.id(),key,updated),MidiDrivers.continuous(midiDrivers.spec(address))),
-                    (control,model)->((MidiDriverSettingsPanel)control).update(MidiDriverBinding.read(model.properties().getOrDefault(key,value)))));
+                properties.add(new com.vingame.glswing.node.model.GLCustomNodeProperty(key,OscDriverBinding.isOsc(value)?"OSC":AppText.text("driver.title"),(model,ignored)->new DriverSettingsPanel(model.properties().getOrDefault(key,value),target,updated->driverConfigure(driverCurrentAsset(),model.id(),key,updated),MidiDrivers.continuous(midiDrivers.spec(address))),
+                    (control,model)->((DriverSettingsPanel)control).update(model.properties().getOrDefault(key,value))));
             }});nodes.schemas().register(node.typeId(),properties);
         }
     }

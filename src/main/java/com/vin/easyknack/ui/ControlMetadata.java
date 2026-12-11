@@ -35,7 +35,7 @@ public final class ControlMetadata {
             var values = new HashMap<>(node.properties());
             node.properties().forEach((key, value) -> {
                 if (key.startsWith(GLDriverTarget.PROPERTY_PREFIX)
-                        && value instanceof GLNodeValue.MapValue map && map.values().containsKey("device")) {
+                        && value instanceof GLNodeValue.MapValue map && (map.values().containsKey("device")||OscDriverBinding.isOsc(value))) {
                     var binding = new HashMap<>(map.values());
                     binding.put(ECHO, GLNodeValue.of(external.test(node.id(), MidiDriverBinding.property(key))));
                     values.put(key, GLNodeValue.of(binding));
@@ -84,16 +84,16 @@ public final class ControlMetadata {
             } catch (NumberFormatException unsupportedMapping) {
                 continue; // Tokens/resources are not scalar manual controls.
             }
-            MidiDriverBinding driver = null;
+            DriverBinding driver = null;
             var assignment = node.properties().get(MidiDriverBinding.key(row.id()));
-            if (assignment instanceof GLNodeValue.MapValue map && map.values().containsKey("device"))
-                driver = MidiDriverBinding.read(assignment);
+            if (assignment instanceof GLNodeValue.MapValue map && (map.values().containsKey("device")||OscDriverBinding.isOsc(assignment)))
+                driver = DriverBinding.read(assignment);
             var selected = driver != null && driver.interpolation() != null ? driver.interpolation() : policy;
             boolean enabled = slider.continuousChanges() && selected.enabled() && !state.flag(DISCRETE, false);
-            boolean direct = enabled && driver != null && driver.cc();
+            boolean direct = enabled && driver instanceof MidiDriverBinding midi && midi.cc();
             boolean echo = assignment instanceof GLNodeValue.MapValue map && new NodeState(map.values()).flag(ECHO, false);
-            String table = direct ? lookup(assignment, driver, field, row, state) : "-";
-            entries.add(new Entry(port, enabled, selected, target, direct ? driver : null, echo, table));
+            String table = direct ? lookup(assignment, (MidiDriverBinding) driver, field, row, state) : "-";
+            entries.add(new Entry(port, enabled, selected, target, direct ? (MidiDriverBinding) driver : null, echo, table));
         }
         return entries.isEmpty() ? "" : " ~ " + entries.size() + " "
                 + String.join(" ", entries.stream().map(Entry::encode).toList()) + " ~";

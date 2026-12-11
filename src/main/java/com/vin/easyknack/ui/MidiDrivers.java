@@ -16,6 +16,7 @@ public final class MidiDrivers implements AutoCloseable {
     record Spec(Editor editor,String port,Runnable action){}
     private record Runtime(MidiDriverBinding binding,GLDriverMapping.Pickup pickup,boolean[] high){}
     private final WorkspaceController owner;
+    final OscDrivers osc;
     private final Map<Address,Runtime> runtime=new HashMap<>();
     private final Map<Address,GLNodeValue> external=new LinkedHashMap<>();
     private Set<Address> suspended=Set.of();
@@ -28,7 +29,7 @@ public final class MidiDrivers implements AutoCloseable {
     private Address learning;private GLDriverTarget.Kind learningKind;
     private GLDialog learnDialog;private boolean restoring,closed;
     MidiDrivers(WorkspaceController owner){
-        this.owner=owner;owners.put(owner.history(),this);owner.history().addListener(historyListener);
+        this.owner=owner;osc=new OscDrivers(this,owner);owners.put(owner.history(),this);owner.history().addListener(historyListener);
         subscription=MidiDriverInput.listen(events->{if(!closed){pending.addAll(events);if(!timer.isRunning())timer.start();}});
         timer.setRepeats(false);
     }
@@ -50,19 +51,23 @@ public final class MidiDrivers implements AutoCloseable {
         var address=new Address(owner.driverCurrentAsset(),node,property);var target=target(address);
         if(target==null)return;
         boolean fresh=!addresses.containsKey(control);addresses.put(control,address);control.setDriverTarget(target);
-        if(!fresh){control.setDriverIndicator(binding(address)!=null,"easyknack.signal.MIDI");return;}
+        if(!fresh){control.setDriverIndicator(binding(address)!=null||osc.binding(address)!=null,"easyknack.signal.MIDI");return;}
         if(fresh)controls.add(new java.lang.ref.WeakReference<>(control));
         GLPopupMenu menu=control instanceof GLSlider slider?slider.getContextMenu():new GLPopupMenu();
         var actions=new GLPopupMenu();menu.addSubMenu(AppText.text("driver.title"),actions);
         actions.addItem(AppText.text("driver.learn"),e->learn(address,control));
         var configure=actions.addItem(AppText.text("driver.configure"),e->showSettings(address,control));
         var remove=actions.addItem(AppText.text("driver.remove"),e->assign(address,null));
-        control.setDriverContextMenu(()->{boolean assigned=binding(address)!=null;configure.setEnabled(assigned);remove.setEnabled(assigned);return menu;});
-        control.setDriverIndicator(binding(address)!=null,"easyknack.signal.MIDI");
+        var oscMenu=new GLPopupMenu();menu.addSubMenu("OSC",oscMenu);
+        oscMenu.addItem(AppText.text("osc.monitor"),e->osc.show(control,address));
+        oscMenu.addItem(AppText.text("osc.configure"),e->osc.configure(address,null,control));
+        var removeOsc=oscMenu.addItem(AppText.text("osc.remove"),e->osc.assign(address,null));
+        control.setDriverContextMenu(()->{removeOsc.setEnabled(osc.binding(address)!=null);boolean assigned=binding(address)!=null;configure.setEnabled(assigned);remove.setEnabled(assigned);return menu;});
+        control.setDriverIndicator(binding(address)!=null||osc.binding(address)!=null,"easyknack.signal.MIDI");
     }
     GLGraphNode node(Address a){return owner.driverGraphs().getOrDefault(a.asset(),empty()).findNode(a.node()).orElse(null);}
     private static GLNodeGraphSnapshot empty(){return new GLNodeGraph().snapshot();}
-    MidiDriverBinding binding(Address a){var node=node(a);var value=node==null?null:node.properties().get(MidiDriverBinding.key(a.property()));return value==null?null:MidiDriverBinding.read(value);}
+    MidiDriverBinding binding(Address a){var node=node(a);var value=node==null?null:node.properties().get(MidiDriverBinding.key(a.property()));return value==null||OscDriverBinding.isOsc(value)?null:MidiDriverBinding.read(value);}
     Spec spec(Address a){
         var node=node(a);if(node==null)return null;
         var definition=NodeRegistry.find(node.typeId()).orElse(null);
@@ -87,7 +92,7 @@ public final class MidiDrivers implements AutoCloseable {
         return GLDriverTarget.choice(()->{String id=String.valueOf(read.get().toJavaValue());for(int i=0;i<combo.items().size();i++)if(combo.id().apply(combo.items().get(i)).equals(id))return i;return 0;},
             value->write.accept(GLNodeValue.of(combo.id().apply(combo.items().get((int)value)))),()->combo.items().size());
     }
-    private boolean blocked(Address a){
+    boolean blocked(Address a){
         var spec=spec(a);var graph=owner.driverGraphs().get(a.asset());
         return spec==null||graph==null||owner.driverControlled(a.asset(),a.node(),a.property())||spec.port()!=null&&graph.connections().stream().anyMatch(c->c.input().equals(new GLNodeEndpoint(a.node(),spec.port())));
     }
@@ -160,18 +165,18 @@ public final class MidiDrivers implements AutoCloseable {
     Map<Address,MidiDriverBinding> bindings(){
         var result=new LinkedHashMap<Address,MidiDriverBinding>();
         owner.driverGraphs().forEach((asset,graph)->graph.nodes().forEach(node->node.properties().forEach((key,value)->{
-            if(key.startsWith(GLDriverTarget.PROPERTY_PREFIX))result.put(new Address(asset,node.id(),MidiDriverBinding.property(key)),MidiDriverBinding.read(value));
+            if(key.startsWith(GLDriverTarget.PROPERTY_PREFIX)&&!OscDriverBinding.isOsc(value))result.put(new Address(asset,node.id(),MidiDriverBinding.property(key)),MidiDriverBinding.read(value));
         })));return result;
     }
     void refresh(){
         if(closed)return;
-        var bindings=bindings();runtime.keySet().retainAll(bindings.keySet());
+        osc.refresh();var bindings=bindings();runtime.keySet().retainAll(bindings.keySet());
         var nextSuspended=bindings.keySet().stream().filter(this::blocked).collect(java.util.stream.Collectors.toSet());
         for(var entry:runtime.entrySet())if(nextSuspended.contains(entry.getKey())||suspended.contains(entry.getKey())){entry.getValue().pickup.reset();entry.getValue().high[0]=false;}
         suspended=Set.copyOf(nextSuspended);
         MidiDriverInput.request(this,bindings.values().stream().map(MidiDriverBinding::device).collect(java.util.stream.Collectors.toSet()),learning!=null);refreshIndicators();
     }
-    private void refreshIndicators(){controls.removeIf(ref->{var c=ref.get();if(c==null)return true;var a=addresses.get(c);c.setDriverIndicator(a!=null&&binding(a)!=null,"easyknack.signal.MIDI");return false;});}
+    private void refreshIndicators(){controls.removeIf(ref->{var c=ref.get();if(c==null)return true;var a=addresses.get(c);c.setDriverIndicator(a!=null&&(binding(a)!=null||osc.binding(a)!=null),"easyknack.signal.MIDI");return false;});}
     boolean isExternal(String asset,GLNodeId id,String property){var value=external.get(new Address(asset,id,property));var node=owner.driverGraphs().getOrDefault(asset,empty()).findNode(id).orElse(null);return value!=null&&node!=null&&value.equals(node.properties().get(property));}
     void manualEdit(String asset,GLNodeId node,String property){external.remove(new Address(asset,node,property));}
     void manualGraphChange(GLNodeGraphSnapshot before,GLNodeGraphSnapshot after){
@@ -186,6 +191,6 @@ public final class MidiDrivers implements AutoCloseable {
         try{for(var entry:List.copyOf(external.entrySet()))if(spec(entry.getKey())!=null&&node(entry.getKey())!=null){var a=entry.getKey();owner.driverWrite(a.asset(),a.node(),a.property(),entry.getValue());}}
         finally{restoring=false;}
     }
-    void documentChanged(){external.clear();runtime.clear();pending.clear();cancelLearn();refresh();}
-    @Override public void close(){closed=true;timer.stop();cancelLearn();owner.history().removeListener(historyListener);owners.remove(owner.history());MidiDriverInput.release(this);try{subscription.close();}catch(Exception ignored){}}
+    void documentChanged(){osc.reset();external.clear();runtime.clear();pending.clear();cancelLearn();refresh();}
+    @Override public void close(){closed=true;osc.close();timer.stop();cancelLearn();owner.history().removeListener(historyListener);owners.remove(owner.history());MidiDriverInput.release(this);try{subscription.close();}catch(Exception ignored){}}
 }

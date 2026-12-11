@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add UDP OSC parameter drivers and an input monitor with live per-argument values, sender/address filtering and observed range calibration. Map exact addresses manually or from observed inputs, with independent input/target ranges, direct values, pickup and existing control interpolation. Assignments persist in documents and share MIDI's connection priority and undo-safe live updates; each target accepts one MIDI or OSC driver. Existing MIDI assignments remain compatible. OSC mappings require this application version; the audio-host protocol is unchanged. Scheduled OSC bundles and OSC output are not included.
+
 - Add a configurable Audio Out gain and a clipping indicator in the status bar. The default retains the previous playback gain. Each Audio Recorder has its own file format and peak setting. Select float WAV, 16-bit or 24-bit PCM WAV, or MP3. The recorder can optionally attenuate completed takes to a configurable sample peak ceiling, defaulting to −1 dBFS. Rebuild the audio host.
 
 - Trigger Counter advances from index 0 on the first trigger after start or reset. With Wrap it stays within 0 through Count minus 1. Existing graphs that filter the first trigger by index should account for the increment.

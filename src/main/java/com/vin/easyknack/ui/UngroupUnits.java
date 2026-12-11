@@ -24,7 +24,7 @@ final class UngroupUnits {
             if(adapter==null||authored.graph().findNode(adapter.id()).isPresent()||!adapter.typeId().equals(new UnitConverterNode().registration().id()))continue;
             var state=new NodeState(adapter.properties());
             if(!state.text("from","factor").equals(state.text("to","percent"))||!state.text("rate","auto").equals("auto"))continue;
-            if(state.values().get(MidiDriverBinding.key("value")) instanceof GLNodeValue.MapValue driver&&driver.values().containsKey("device"))continue;
+            if(state.values().get(MidiDriverBinding.key("value")) instanceof GLNodeValue.MapValue driver&&(driver.values().containsKey("device")||OscDriverBinding.isOsc(driver)))continue;
             var outputs=wires.stream().filter(w->w.output().equals(new GLNodeEndpoint(adapter.id(),"out"))).toList();
             if(outputs.size()!=1)continue;
             var target=outputs.get(0).input();var node=nodes.get(target.nodeId());if(node==null)continue;
@@ -48,7 +48,7 @@ final class UngroupUnits {
                     if(slider.min()!=null&&value<slider.min()||slider.max()!=null&&value>slider.max()||slider.integral()&&value!=Math.rint(value))continue;
                 }
             }
-            if(property!=null&&node.properties().get(MidiDriverBinding.key(property)) instanceof GLNodeValue.MapValue driver&&driver.values().containsKey("device"))continue;
+            if(property!=null&&node.properties().get(MidiDriverBinding.key(property)) instanceof GLNodeValue.MapValue driver&&(driver.values().containsKey("device")||OscDriverBinding.isOsc(driver)))continue;
             if(property!=null)nodes.put(node.id(),node.withExplicitProperty(property,GLNodeValue.of(value)));
             var incoming=wires.stream().filter(w->w.input().equals(input)).toList();
             wires.removeIf(w->w.output().nodeId().equals(adapter.id())||w.input().nodeId().equals(adapter.id()));

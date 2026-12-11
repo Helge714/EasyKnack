@@ -24,8 +24,11 @@ public final class MidiDriverSettingsPanel extends GLContainer {
     private final GLNumberSpinner bufferMs=new GLNumberSpinner(0,1000,50),smoothMs=new GLNumberSpinner(0,100,5);
     public MidiDriverSettingsPanel(MidiDriverBinding binding,GLDriverTarget target,Consumer<GLNodeValue> changed){this(binding,target,changed,true);}
     public MidiDriverSettingsPanel(MidiDriverBinding binding,GLDriverTarget target,Consumer<GLNodeValue> changed,boolean continuous){
+        this(binding,target,changed,continuous,true);
+    }
+    MidiDriverSettingsPanel(MidiDriverBinding binding,GLDriverTarget target,Consumer<GLNodeValue> changed,boolean continuous,boolean showSource){
         this.binding=binding;this.target=target;this.changed=changed;
-        rows.add(source);boolean numeric=target!=null&&target.kind()==GLDriverTarget.Kind.NUMBER;
+        if(showSource)rows.add(source);boolean numeric=target!=null&&target.kind()==GLDriverTarget.Kind.NUMBER;
         if(numeric){rows.addAll(List.of(minLabel,minimum,maxLabel,maximum,reverse,log,pickup));}
         if(numeric&&continuous){rows.addAll(List.of(new GLLabel(AppText.text("control.interpolation")),interpolation,new GLLabel(AppText.text("control.minimum")),interpolationMin,new GLLabel(AppText.text("control.maximum")),interpolationMax,buffered,bufferMs,smoothing,smoothMs));}
         bufferMs.setUnit("ms");smoothMs.setUnit("ms");
