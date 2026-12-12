@@ -7,6 +7,12 @@ import org.junit.jupiter.api.Test;
 import com.vingame.glswing.ui.*;
 
 class FormulaEditorHelpTest {
+    @Test void consoleSyntaxAndConstantsAreSuggested(){
+        assertTrue(complete("const str",9).stream().anyMatch(c->c.label().equals("string")));
+        assertEquals(java.util.List.of("print","println"),complete("prin",4).stream().map(GLCodeCompletion::label).toList());
+        String source="const string unit = \" m\"; println(\"x\" + uni";
+        assertTrue(complete(source,source.length()).stream().anyMatch(c->c.label().equals("unit")));
+    }
     @Test void variablesUsePlainLexicalColorBeforeSemanticResultsArrive() {
         var language = new FormulaLanguage(ports, 3);
         String source = "state double phase=0;const double base=2;final double gain=signal;result=phase+base+gain+sampleRate;";

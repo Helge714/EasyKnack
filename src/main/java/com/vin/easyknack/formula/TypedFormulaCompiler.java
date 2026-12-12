@@ -15,7 +15,7 @@ final class TypedFormulaCompiler {
     static final Set<String> TYPES=Set.of("bool","int","uint","long","ulong","float","double","unsigned");
     static boolean isTyped(String source){
         var ts=FormulaCompiler.tokens(source);
-        for(int i=0;i<ts.size();i++)if(Set.of("int","uint","long","ulong","double","unsigned","for","return","final","const","print","string").contains(ts.get(i).text())||TYPES.contains(ts.get(i).text())&&i+2<ts.size()&&ts.get(i+2).text().equals("(")||ts.get(i).text().equals("(")&&i+2<ts.size()&&TYPES.contains(ts.get(i+1).text())&&ts.get(i+2).text().equals(")"))return true;
+        for(int i=0;i<ts.size();i++)if(Set.of("int","uint","long","ulong","double","unsigned","for","return","final","const","print","println","string").contains(ts.get(i).text())||TYPES.contains(ts.get(i).text())&&i+2<ts.size()&&ts.get(i+2).text().equals("(")||ts.get(i).text().equals("(")&&i+2<ts.size()&&TYPES.contains(ts.get(i+1).text())&&ts.get(i+2).text().equals(")"))return true;
         return false;
     }
     static Program compile(String source,List<Port> ports,int version){return new Parser(source,ports,version).compile();}
@@ -46,7 +46,7 @@ final class TypedFormulaCompiler {
                 if(!p.output()||k==K.BOOL)assigned.add(p.name());
             }
         }
-        boolean reserved(String n){return strings.containsKey(n)||n.equals("print")||n.equals("string")||TYPES.contains(n)||Set.of("state","final","const","if","else","for","while","return","true","false","pi","tau").contains(n)||CONTEXT.contains(n)||FUNCTIONS.containsKey(n)||functions.containsKey(n);}
+        boolean reserved(String n){return strings.containsKey(n)||n.equals("print")||n.equals("println")||n.equals("string")||TYPES.contains(n)||Set.of("state","final","const","if","else","for","while","return","true","false","pi","tau").contains(n)||CONTEXT.contains(n)||FUNCTIONS.containsKey(n)||functions.containsKey(n);}
         Program compile(){
             collectFunctions();
             validateFunctions();
@@ -174,7 +174,8 @@ final class TypedFormulaCompiler {
                 if(take("if")){
                     expect("(");Token condition=now();E e=expression(0);try{requireBool(e);}catch(Failure error){throw new Failure(condition,error.getMessage());}expect(")");int j=emit("jz",K.BOOL,0,e.reg(),0,0,"0");var before=new HashSet<>(assigned);String yes=branch();var after=new HashSet<>(assigned);assigned.clear();assigned.addAll(before);int end=emit("jump",K.BOOL,0,0,0,0,"0");jump(j,ins.size());String no=take("else")?branch():"{}\n";after.retainAll(assigned);assigned.clear();assigned.addAll(after);jump(end,ins.size());return "if ("+e.cpp()+") "+yes+"else "+no;
                 }
-                if(take("print"))return printStatement();
+                if(take("println"))return printStatement(true);
+                if(take("print"))return printStatement(false);
                 boolean constant=take("const"),immutable=constant||take("final");
                 if(take("string")){
                     if(!constant)throw fail("Strings must be declared as const string");
@@ -210,7 +211,7 @@ final class TypedFormulaCompiler {
             throw fail("Expected a string literal or const string");
         }
         boolean nextText(){return now().text().startsWith("\"")||strings.containsKey(now().text());}
-        String printStatement(){
+        String printStatement(boolean newline){
             if(printSites>=64)throw fail("At most 64 print sites are supported");
             expect("(");
             StringBuilder prefix=new StringBuilder(),suffix=new StringBuilder();
@@ -233,7 +234,7 @@ final class TypedFormulaCompiler {
             String text=hex.formatHex(prefix.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))+":"+hex.formatHex(suffix.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if(text.length()>385)throw fail("Print text exceeds 192 UTF-8 bytes");
             int register=value==null?0:value.reg();
-            emit("print",K.DOUBLE,printSites++,register,hz,value==null?0:1,text);
+            emit("print",K.DOUBLE,printSites++,register,hz,(value==null?0:1)|(newline?0:2),text);
             contextual=true;
             return "/* Formula console uses the interpreter. */\n";
         }

@@ -18,7 +18,6 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
     private final javax.swing.Timer debounce=new javax.swing.Timer(350,e->apply());
     private final GLCheckBox showConsole=new GLCheckBox("Console");
     private final GLTextArea console=new GLTextArea();
-    private final GLScrollPane consoleScroll=new GLScrollPane(console);
     private long consoleRevision=-1;
     private final javax.swing.Timer consoleTimer=new javax.swing.Timer(100,e->refreshConsole());
     private boolean closed;
@@ -48,9 +47,9 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
     }
     private void initialize(){
         code=FormulaEditorPreparation.acquire();
-        for(var c:List.of(code,apply,format,live,ports,showConsole,consoleScroll))addGL(c);debounce.setRepeats(false);
+        for(var c:List.of(code,apply,format,live,ports,showConsole,console))addGL(c);debounce.setRepeats(false);
         console.setEditable(false);
-        consoleScroll.setVisible(false);
+        console.setVisible(false);
         showConsole.addActionListener(e->{
             if(showConsole.isSelected()){refreshConsole();consoleTimer.start();}
             else consoleTimer.stop();
@@ -87,8 +86,8 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
     private void replace(GLNodeGraphAsset a){groups.replaceAsset(a);refresh();changed.run();}
     @Override protected void resized(float w,float h){if(code==null){status.setBounds(12,12,Math.max(0,w-24),40);return;}apply.setBounds(12,10,110,28);format.setBounds(130,10,110,28);live.setBounds(252,10,140,28);ports.setBounds(12,44,Math.max(0,w-24),24);showConsole.setBounds(370,10,110,28);
         float consoleHeight=showConsole.isSelected()?Math.min(150,Math.max(0,(h-118)/3)):0;
-        consoleScroll.setVisible(showConsole.isSelected());
-        consoleScroll.setBounds(12,h-40-consoleHeight,Math.max(0,w-24),consoleHeight);
+        console.setVisible(showConsole.isSelected());
+        console.setBounds(12,h-40-consoleHeight,Math.max(0,w-24),consoleHeight);
         code.setBounds(12,74,Math.max(0,w-24),Math.max(0,h-118-consoleHeight));status.setBounds(12,Math.max(0,h-34),Math.max(0,w-24),24);}
     @Override protected void record(com.vingame.glswing.rendering.GLContext2D c){}
     public void close(){closed=true;consoleTimer.stop();debounce.stop();if(code!=null)code.clearDiagnosticProvider();}

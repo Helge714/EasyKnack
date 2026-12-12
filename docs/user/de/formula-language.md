@@ -325,3 +325,5 @@ Ein negativer Wurzelexponent liefert den Kehrwert: `root(16, -2)` = 0.25. Null e
 Der bedingte Ausdruck `bedingung ? wertWennWahr : wertWennFalsch` wertet nur den gewählten Zweig aus. Beispiel: `result = idleTime > 0.2 ? 1 : 0;`.
 
 Öffne **Konsole** im Formula-Editor und starte Audio. Beispiel: `const string unit = " m"; print("Position: " + x + unit, 10);`. Die optionale Rate pro Aufrufstelle liegt zwischen 1 und 120 Hz, Standard 10 Hz. Strings müssen auf Formelebene als `const string` deklariert werden. Verkettung in `print` unterstützt einen Zahlenwert. Formeln mit `print` laufen im Interpreter.
+
+Mit `print` wird Text angehängt. `println` fügt zusätzlich einen Zeilenumbruch ein. Beide verwenden dieselbe optionale Rate.

@@ -160,6 +160,7 @@ int main(int argc, char** argv) {
                         line<<entry.prefix.data();
                         if(entry.numeric)line<<entry.value;
                         line<<entry.suffix.data();
+                        if(entry.newline)line<<'\n';
                         auto encoded=easyknack::hexText(line.str());
                         response<<' '<<(encoded.empty()?"-":encoded);
                         read=(read+1)%256;

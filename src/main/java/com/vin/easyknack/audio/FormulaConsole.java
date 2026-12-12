@@ -14,5 +14,5 @@ public final class FormulaConsole {
         revision++;
     }
     public static long revision(){return revision;}
-    public static String text(){return String.join("\n",lines);}
+    public static String text(){return String.join("",lines);}
 }
