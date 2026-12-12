@@ -299,8 +299,26 @@ public final class AudioHostService implements AutoCloseable {
         AudioDeviceVolumes.drain();
         SwingUtilities.invokeLater(()->AudioDeviceVolumes.publish(java.util.Map.of()));
         SwingUtilities.invokeLater(MidiDevices::unavailable);
-        worker.execute(() -> { if (client != null) client.close(); });
+        worker.execute(() -> {
+            try { if (client != null) client.close(); }
+            finally { client = null; driverFrames.clear(); }
+        });
         worker.shutdown();
+        // Closing the last window can end the JVM before the daemon worker
+        // reaches the queued cleanup. Keep the JVM alive until it finishes.
+        var shutdown = new Thread(() -> {
+            boolean interrupted = false;
+            try {
+                while (!worker.isTerminated()) {
+                    try { worker.awaitTermination(1, TimeUnit.SECONDS); }
+                    catch (InterruptedException failure) { interrupted = true; }
+                }
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt();
+            }
+        }, "EasyKnack audio shutdown");
+        shutdown.setDaemon(false);
+        shutdown.start();
     }
 }
 
