@@ -169,6 +169,10 @@ public final class MidiDrivers implements AutoCloseable {
 
     private void publishDisplay(){
         displayTimer.setDelay(1000/com.vin.easyknack.app.ApplicationSettings.driverDisplayRate());
+        // Applying a graph snapshot can replace the focused text control.
+        // Leave the latest display values queued until the edit ends.
+        if(owner.workspace().editor().getGLFocusOwner() instanceof com.vingame.glswing.input.GLEditingHistoryTarget
+                ||owner.workspace().propertyInspector().getGLFocusOwner() instanceof com.vingame.glswing.input.GLEditingHistoryTarget)return;
         var writes=new LinkedHashMap<Address,GLNodeValue>();
         var routes=liveRouting.routes();
         displayValues.forEach((address,update)->{

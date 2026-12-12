@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Update changed node views without running workspace-wide graph preparation on driver display ticks. Defer these ticks during text edits to preserve inline names and inspector drafts.
+
 - Support short-circuit conditional expressions using `condition ? yes : no` in formulas.
 
 - Show the affected OSC endpoint and available Windows port owner information on bind errors. Retry without changing driver assignments.

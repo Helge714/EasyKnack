@@ -15,6 +15,6 @@ record ViewerNameEditor(String initial) implements Editor {
             @Override protected void resized(float w,float h){title.setBounds(0,0,w,24);field.setBounds(0,26,w,Math.max(24,h-26));}
             @Override protected void record(com.vingame.glswing.rendering.GLContext2D c){}
         };
-        return new Control(panel,v->{String text=String.valueOf(v.toJavaValue());if(!field.getText().equals(text))field.setText(text);});
+        return new Control(panel,v->{String text=String.valueOf(v.toJavaValue());if(!field.hasUncommittedChanges()&&!field.getText().equals(text))field.setText(text);});
     }
 }

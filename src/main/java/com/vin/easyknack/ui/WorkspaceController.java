@@ -76,6 +76,7 @@ final class WorkspaceController implements AutoCloseable {
     private final NodeRegistry nodes = new NodeRegistry(types, catalog);
     private final Map<GLNodeGraph, GLNodeGraph.Listener> observed = new java.util.IdentityHashMap<>();
     private boolean changingProperties;
+    private boolean publishingDriverDisplay;
     private boolean closed;
     private final GLNodeWorkspace workspace;
     private MidiDrivers midiDrivers;
@@ -336,7 +337,7 @@ final class WorkspaceController implements AutoCloseable {
     private final Map<GLNodeGraph,Object> connectionValidationKeys=new WeakHashMap<>();
     private int groupEditDepth;
     private void workspaceChanged(){
-        if(reconcilingInterfaces)return;
+        if(reconcilingInterfaces||publishingDriverDisplay)return;
         if(!closed&&!history.isApplying()&&groupEditDepth==0&&!interfaceReconciliationPending){
             interfaceReconciliationPending=true;
             java.awt.EventQueue.invokeLater(()->{
@@ -974,7 +975,9 @@ final class WorkspaceController implements AutoCloseable {
         });
         if(byAsset.isEmpty())return;
         boolean previous=changingProperties;
+        boolean previousDisplay=publishingDriverDisplay;
         changingProperties=true;
+        publishingDriverDisplay=!sync;
         try{
             byAsset.forEach((asset,changes)->{
                 var edited=new GLNodeGraph(graphs.get(asset));
@@ -982,13 +985,19 @@ final class WorkspaceController implements AutoCloseable {
                 var changedNodes=changes.keySet().stream().map(MidiDrivers.Address::node).collect(java.util.stream.Collectors.toSet());
                 var after=nodes.normalize(edited.snapshot(),changedNodes);
                 var target=asset.equals(driverCurrentAsset())?workspace.currentGraph():asset.equals(MidiDrivers.ROOT)?graph:null;
-                if(target!=null)replaceProperties(target,action,after);
+                if(target!=null){
+                    if(sync)replaceProperties(target,action,after);
+                    else target.replace(action,after);
+                }
                 else {
                     var original=composites.findAsset(asset).orElseThrow();
                     composites.replaceAsset(new GLNodeGraphAsset(original.id(),original.version(),original.kind(),after,original.viewState(),original.metadata(),original.compositeDescriptor()));
                 }
             });
-        }finally{changingProperties=previous;}
+        }finally{
+            changingProperties=previous;
+            publishingDriverDisplay=previousDisplay;
+        }
         history.markExternalChange();if(sync)syncAudio();
     }
     private void registerDriverInspector(){
