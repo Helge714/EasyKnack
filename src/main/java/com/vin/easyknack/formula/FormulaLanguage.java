@@ -133,11 +133,9 @@ public final class FormulaLanguage implements GLCodeLanguage {
             for(int i=0;i<symbols.tokens.size();i++){
                 var token=symbols.tokens.get(i);
                 if(i>=2&&i+1<symbols.tokens.size()&&symbols.tokens.get(i-1).text().equals(".")
-                    &&symbols.tokens.get(i+1).text().equals("(")){
-                    String receiver=symbols.tokens.get(i-2).text();
-                    if(isMemberMethod(token.text())&&members(receiver).containsKey(token.text())){
-                        tokens.add(new GLCodeSemanticToken(token.start(),token.end(),"method",Set.of()));
-                    }
+                    &&symbols.tokens.get(i+1).text().equals("(")
+                    &&token.text().matches("[A-Za-z_][A-Za-z0-9_]*")){
+                    tokens.add(new GLCodeSemanticToken(token.start(),token.end(),"method",Set.of()));
                     continue;
                 }
                 if((symbols.functions.containsKey(token.text())||FormulaCompiler.FUNCTIONS.containsKey(token.text()))&&i+1<symbols.tokens.size()&&symbols.tokens.get(i+1).text().equals("(")){
@@ -186,7 +184,6 @@ public final class FormulaLanguage implements GLCodeLanguage {
         }return names;
     }
     private static final String CHANGED_HELP="bool — true when the input differs from its value at the previous evaluation. False on the first evaluation.";
-    private static boolean isMemberMethod(String name){return name.equals("read")||name.equals("changed");}
     private static int clamp(int offset,String text){return Math.max(0,Math.min(offset,text.length()));}
     private static String memberOwner(String text,int start){
         int dot=start-1;while(dot>=0&&Character.isWhitespace(text.charAt(dot)))dot--;if(dot<0||text.charAt(dot)!='.')return null;

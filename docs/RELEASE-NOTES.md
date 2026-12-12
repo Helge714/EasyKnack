@@ -2,7 +2,7 @@
 
 ## Unreleased - 0.5.0
 
-- Standardize Formula operator and call spacing and highlight input methods with the editor's method color.
+- Standardize Formula operator and call spacing. Highlight member calls by their syntax, including methods still being written.
 
 - Add Formula input change detection with `input.changed()` for numeric and trigger inputs, with an optional absolute threshold for numeric inputs. Rebuild the audio host.
 
