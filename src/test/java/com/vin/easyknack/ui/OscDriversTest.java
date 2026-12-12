@@ -14,6 +14,22 @@ class OscDriversTest {
     static final OscInput.Endpoint ENDPOINT=new OscInput.Endpoint("127.0.0.1",19473);
     static OscDriverBinding binding(boolean direct){return new OscDriverBinding(ENDPOINT,"127.0.0.1","/pad",1,-1,1,direct,true,new GLDriverMapping(100,1000,false,false,false),.5,false,new ControlInterpolationSettings(true,8,35));}
     static OscInput.Event event(Object value){return new OscInput.Event(ENDPOINT,"127.0.0.1",new OscInput.Message("/pad",List.of(99,value)),System.nanoTime());}
+    @Test void oscillatorWaveformHasAnOrderedHostDestination()throws Exception{
+        SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
+            var definition=new OscillatorNode();
+            var id=GLNodeId.random();
+            workspace.workspace().currentGraph().edit("Oscillator",e->
+                    e.addNode(new GLGraphNode(id,definition.registration().id(),definition.defaults())));
+            MidiDrivers.of(workspace).assignDriver(new MidiDrivers.Address("",id,"waveform"),binding(false));
+            var destinations=new HashMap<String,List<ControlMetadata.Destination>>();
+            ControlMetadata.DRIVER_DESTINATIONS.set(destinations);
+            try{workspace.audioGraph();}finally{ControlMetadata.DRIVER_DESTINATIONS.remove();}
+            var route=destinations.get(ControlMetadata.driverOrigin("easyknack.root",id,"waveform"));
+            assertNotNull(route);
+            assertEquals(1,route.get(0).port());
+            assertEquals(3.,route.get(0).convert().applyAsDouble(3.));
+        }});
+    }
     @Test void groupDriverRoutesToTheFlattenedNumericInput()throws Exception{
         SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
             workspace.openDocument("Group",GroupUnitsTest.document(false));

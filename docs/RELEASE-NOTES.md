@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Route Oscillator waveform choices through the live MIDI and OSC driver path. Fix clearing limits on copied group slider editors. Rebuild the audio host.
+
 - Schedule OSC and MIDI driver trigger edges in the same timestamped frames as numeric values. Route switches through this path when they have a scalar host input. Rebuild the audio host.
 
 - Preserve native MIDI receive timestamps for numeric driver frames. Read MIDI bursts in bounded batches without dropping the remaining queued events. Audio-host protocol 15 requires a matching host build.

@@ -178,10 +178,10 @@ final class GroupInputSettings extends GLContainer {
         Double entered=field.getText().isBlank()&&!key.equals("default")?null:Double.valueOf(field.getText());
         if(selectedKind(p)==Kind.COPY){
             var base=GroupUnits.base(groups,asset().compositeDescriptor(),p);
-            entered=GroupUnits.initial(p,base).convert(entered,base);
+            if(entered!=null)entered=GroupUnits.initial(p,base).convert(entered,base);
             var state=new NodeState(options);
-            if(state.flag("minimumEnabled",true))entered=Math.max(state.number("minimum",0),entered);
-            if(state.flag("maximumEnabled",true))entered=Math.min(state.number("maximum",1),entered);
+            if(entered!=null&&state.flag("minimumEnabled",true))entered=Math.max(state.number("minimum",0),entered);
+            if(entered!=null&&state.flag("maximumEnabled",true))entered=Math.min(state.number("maximum",1),entered);
         }
         save(GLNodeInputEditorRegistry.SLIDER,GroupSliderBounds.adjust(options,key,entered),selectedKind(p));
     }
