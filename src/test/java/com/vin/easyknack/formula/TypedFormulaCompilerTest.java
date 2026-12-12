@@ -31,6 +31,12 @@ class TypedFormulaCompilerTest {
         assertTrue(program.bytecode().contains("print"));
         assertThrows(FormulaCompiler.Failure.class,()->compile("string unit = \" m\"; result=signal;"));
     }
+    @Test void constantStringConcatenationIsFoldedBeforeExecution(){
+        var joined=compile("const string label=\"Position\"; const string text=label+\": \"+\"m\"; println(text); result=signal;");
+        var literal=compile("println(\"Position: m\"); result=signal;");
+        assertEquals(literal.bytecode(),joined.bytecode());
+        assertThrows(FormulaCompiler.Failure.class,()->compile("const string text=\"Position: \"+signal; result=signal;"));
+    }
     @Test void conditionalExpressionsAreTypedAndBranchLazily(){
         String source="result = signal > 0.2 ? 1 : signal < 0 ? 0.5 : 0;";
         var program=compile(source);

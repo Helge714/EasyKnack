@@ -209,9 +209,13 @@ final class TypedFormulaCompiler {
                     var name=identifier();
                     if(vars.containsKey(name.text())||reserved(name.text())||strings.containsKey(name.text()))throw fail("Duplicate or reserved variable");
                     expect("=");
-                    String value=textPart();
+                    var value=new StringBuilder(textPart());
+                    while(take("+")){
+                        value.append(textPart());
+                        if(value.length()>65536)throw fail("Constant string exceeds 65536 characters");
+                    }
                     expect(";");
-                    strings.put(name.text(),value);
+                    strings.put(name.text(),value.toString());
                     return "";
                 }
                 K declared=type();if(immutable&&declared==null)throw fail("Use one qualifier (const or final), followed by a variable type");Token name=identifier();V v=vars.get(name.text());
@@ -234,7 +238,7 @@ final class TypedFormulaCompiler {
             String text=now().text();
             if(text.startsWith("\"")){at++;return text.substring(1,text.length()-1);}
             if(strings.containsKey(text)){at++;return strings.get(text);}
-            throw fail("Expected a string literal or const string");
+            throw fail("Expected a string literal or an earlier const string");
         }
         boolean nextText(){return now().text().startsWith("\"")||strings.containsKey(now().text());}
         String printStatement(boolean newline){

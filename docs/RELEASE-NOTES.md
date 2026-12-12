@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Allow concatenating literals and previously declared string constants in Formula const string initializers.
+
 - Keep editing keys available while Formula completion is open and normalize spacing before inline control bodies.
 
 - Standardize Formula operator and call spacing. Highlight member calls by their syntax, including methods still being written.
