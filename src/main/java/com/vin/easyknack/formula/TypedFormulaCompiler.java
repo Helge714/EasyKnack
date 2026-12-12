@@ -193,7 +193,27 @@ final class TypedFormulaCompiler {
         E expression(int min){enter();try{E left=primary();while(true){String op=now().text();int p=precedence(op);if(p<min)break;at++;
             if(op.equals("&&")||op.equals("||")){requireBool(left);int reg=registers++;emit("copy",K.BOOL,reg,left.reg(),0,0,"0");int jump=emit(op.equals("&&")?"jz":"jnz",K.BOOL,0,left.reg(),0,0,"0");E right=expression(p+1);requireBool(right);emit("copy",K.BOOL,reg,right.reg(),0,0,"0");jump(jump,ins.size());left=new E(K.BOOL,"("+left.cpp()+op+right.cpp()+")",reg);}
             else left=binary(op,left,expression(p+1));
-        }return left;}finally{depth--;}}
+        }
+        if(min==0&&take("?"))return conditional(left);
+        return left;}finally{depth--;}}
+        E conditional(E condition){
+            requireBool(condition);
+            int result=registers++;
+            int otherwise=emit("jz",K.BOOL,0,condition.reg(),0,0,"0");
+            E yes=expression(0);
+            expect(":");
+            int storeYes=emit("copy",yes.kind(),result,yes.reg(),0,0,"0");
+            int end=emit("jump",K.BOOL,0,0,0,0,"0");
+            jump(otherwise,ins.size());
+            E no=expression(0);
+            K kind=yes.kind()==no.kind()?yes.kind():common(yes.kind(),no.kind());
+            if(yes.kind()!=kind)ins.set(storeYes,new I("cast",kind,result,yes.reg(),yes.kind().ordinal(),0,"0"));
+            E convertedNo=cast(no,kind);
+            emit("copy",kind,result,convertedNo.reg(),0,0,"0");
+            jump(end,ins.size());
+            String yesCpp=yes.kind()==kind?yes.cpp():"easyknack::formulaCast<"+kind.cpp+">("+yes.cpp()+")";
+            return new E(kind,"("+condition.cpp()+" ? "+yesCpp+" : "+convertedNo.cpp()+")",result);
+        }
         E binary(String op,E a,E b){
             K k=common(a.kind(),b.kind());a=cast(a,k);b=cast(b,k);boolean comparison=Set.of("==","!=","<",">","<=",">=").contains(op);
             String name=switch(op){case "+"->"add";case "-"->"sub";case "*"->"mul";case "/"->"div";case "%"->"mod";case "=="->"eq";case "!="->"ne";case "<"->"lt";case ">"->"gt";case "<="->"le";case ">="->"ge";default->throw fail("Unsupported operator");};

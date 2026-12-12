@@ -321,3 +321,5 @@ Ein negativer Wurzelexponent liefert den Kehrwert: `root(16, -2)` = 0.25. Null e
 `rand(minimum, maximum[, seed])` liefert pro Auswertung einen reproduzierbaren, gleichverteilten float-Zufallswert. Der optionale Seed wählt die Folge, sonst gilt der Node-Seed. Vertauschte Grenzen werden getauscht.
 
 [Formula Group](../../nodes/de/formula-group.md) · [Handbuch](index.md) · [English](../en/formula-language.md)
+
+Der bedingte Ausdruck `bedingung ? wertWennWahr : wertWennFalsch` wertet nur den gewählten Zweig aus. Beispiel: `result = idleTime > 0.2 ? 1 : 0;`.

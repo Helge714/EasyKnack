@@ -10,6 +10,15 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 class TypedFormulaCompilerTest {
     private static final List<FormulaCompiler.Port> PORTS=List.of(FormulaCompilerTest.number("signal",false),FormulaCompilerTest.trigger("clock",false),FormulaCompilerTest.number("result",true));
     private static FormulaCompiler.Program compile(String code){return FormulaCompiler.compile(code,PORTS,3);}
+    @Test void conditionalExpressionsAreTypedAndBranchLazily(){
+        String source="result = signal > 0.2 ? 1 : signal < 0 ? 0.5 : 0;";
+        var program=compile(source);
+        assertTrue(program.cpp().contains(" ? "));
+        assertTrue(program.bytecode().contains("jz"));
+        assertTrue(new FormulaLanguage(PORTS,3).diagnose(source).isEmpty());
+        assertDoesNotThrow(()->FormulaCompiler.compile(source,PORTS,2));
+        assertThrows(FormulaCompiler.Failure.class,()->compile("result = signal ? 1 : 0;"));
+    }
     @Test void declarationsCastsPromotionsAndDiagnostics(){
         for(String code:List.of("double seconds=(double)samplePosition/sampleRate;result=(float)sin(tau*440.0*seconds);", "unsigned long p=samplePosition;uint low=(uint)p;result=low;", "state double phase=0;phase+=signal/sampleRate;phase-=floor(phase);result=sin(tau*phase);", "bool active=(bool)signal;int count=active+clock;result=count;", "state long x=-9223372036854775808;state ulong y=18446744073709551615;result=(float)x;", "float a=1.5f;double b=(double)a;result=(float)a/(double)b;", "uint a=1u;ulong b=1ul;result=a+b;")){
             var p=assertDoesNotThrow(()->compile(code),code);assertTrue(p.bytecode().startsWith("FORM3 "));assertTrue(new FormulaLanguage(PORTS,3).diagnose(code).isEmpty());

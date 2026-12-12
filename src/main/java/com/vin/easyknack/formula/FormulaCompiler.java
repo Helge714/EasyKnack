@@ -47,7 +47,7 @@ public final class FormulaCompiler {
                 i++;while(i<source.length()&&(Character.isDigit(source.charAt(i))||source.charAt(i)=='.'))i++;
                 if(i<source.length()&&(source.charAt(i)=='e'||source.charAt(i)=='E')){i++;if(i<source.length()&&(source.charAt(i)=='+'||source.charAt(i)=='-'))i++;while(i<source.length()&&Character.isDigit(source.charAt(i)))i++;}
             }else if(i+1<source.length()&&Set.of("&&","||","==","!=","<=",">=","+=","-=","*=","/=","++","--").contains(source.substring(i,i+2)))i+=2;
-            else if("+-*/%<>=!(){};,.".indexOf(c)>=0)i++;
+            else if("+-*/%<>=!(){};,.?:".indexOf(c)>=0)i++;
             else throw new Failure(new Token("",i,i+1),"Unexpected character: "+c);
             result.add(new Token(source.substring(start,i),start,i));
             if(result.size()>8192)throw new Failure(result.get(result.size()-1),"Formula exceeds 8192 tokens");
@@ -151,7 +151,23 @@ public final class FormulaCompiler {
                     String code=op.equals("%")?"std::fmod("+left.cpp()+", "+right.cpp()+")":"("+left.cpp()+" "+op+" "+right.cpp()+")";
                     if(shortJump>=0){emit("copy",shortResult,right.register(),0,0,0);jump(shortJump,instructions.size());left=new Expr(Type.BOOLEAN,code,shortResult);}
                     else left=operation(bool?Type.BOOLEAN:Type.NUMBER,code,switch(op){case "+"->"add";case "-"->"sub";case "*"->"mul";case "/"->"div";case "%"->"mod";case "=="->"eq";case "!="->"ne";case "<"->"lt";case ">"->"gt";case "<="->"le";case ">="->"ge";default->throw fail("Unsupported operator");},left.register(),right.register(),0,0);
-                }return left;
+                }
+                if(minimum==0&&take("?")){
+                    require(left,Type.BOOLEAN);
+                    int result=registers++;
+                    int otherwise=emit("jz",0,left.register(),0,0,0);
+                    var yes=expression(0);
+                    expect(":");
+                    emit("copy",result,yes.register(),0,0,0);
+                    int end=emit("jump",0,0,0,0,0);
+                    jump(otherwise,instructions.size());
+                    var no=expression(0);
+                    require(no,yes.type());
+                    emit("copy",result,no.register(),0,0,0);
+                    jump(end,instructions.size());
+                    return new Expr(yes.type(),"("+left.cpp()+" ? "+yes.cpp()+" : "+no.cpp()+")",result);
+                }
+                return left;
             }finally{depth--;}
         }
         Expr primary(){

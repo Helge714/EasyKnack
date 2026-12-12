@@ -20,7 +20,10 @@ final class OscMonitorPanel extends GLContainer implements AutoCloseable {
     OscMonitorPanel(){
         port.setIntegerValuesOnly(true);for(var c:List.of(scroll,port,network,filter,status,details,portLabel,filterLabel,start,stop,clear))addGL(c);
         sources.setItemTextProvider(row->row.text()+" · "+AppText.format("osc.eventCount",row.count));
-        start.addActionListener(e->listen());
+        start.addActionListener(e->{
+            if(subscription!=null&&!subscription.error().isEmpty()){subscription.retry();refresh();}
+            else listen();
+        });
         network.addActionListener(e->{if(subscription!=null)listen();});
         port.addChangeListener(e->{if(subscription!=null)listen();});
         stop.addActionListener(e->{stop();refresh();});clear.addActionListener(e->{OscMonitor.shared().clear(displayEndpoint());refresh();});
@@ -40,8 +43,13 @@ final class OscMonitorPanel extends GLContainer implements AutoCloseable {
         var rows=OscMonitor.shared().rows(filter.getText()).stream().filter(r->r.key.endpoint().equals(displayEndpoint())).toList();var selected=sources.getSelectedValue();
         if(!rows.equals(shown)){shown=rows;sources.setItems(rows);if(selected!=null&&rows.contains(selected))sources.setSelectedIndex(rows.indexOf(selected));}
         sources.invalidateRecording();sources.repaintGL();
-        status.setText(subscription==null?AppText.text("osc.stopped"):subscription.error().isEmpty()?AppText.format("osc.listening",endpoint.host(),endpoint.port(),subscription.dropped()):AppText.format("osc.error",subscription.error()));
+        start.setText(AppText.text(subscription!=null&&!subscription.error().isEmpty()?"osc.retry":"osc.start"));
+        status.setText(subscription==null?AppText.text("osc.stopped"):subscription.error().isEmpty()?AppText.format("osc.listening",endpoint.host(),endpoint.port(),subscription.dropped()):AppText.format("osc.error",subscription.error())+ownerHint(subscription));
         var row=sources.getSelectedValue();details.setText(row==null?AppText.text("driver.osc.retention"):AppText.format("osc.details",row.displayValue(),row.numeric()?row.minimum:"—",row.numeric()?row.maximum:"—",row.count));
+    }
+    static String ownerHint(OscInput.Subscription subscription){
+        var owners=subscription.portOwners();
+        return owners.isEmpty()?"":" · "+AppText.format("osc.portOwners",String.join(", ",owners));
     }
     public void close(){timer.stop();stop();}
     @Override protected void resized(float w,float h){

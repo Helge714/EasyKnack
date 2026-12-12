@@ -58,6 +58,9 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
         field("driver.channel",channel,()->!isOsc());field("driver.number",number,()->!isOsc());
         field("driver.sender",sender,this::isOsc);field("osc.port",port,this::isOsc);field(null,network,this::isOsc);field("osc.address",command,this::isOsc);field("driver.argument",argument,this::isOsc);
         field(null,sourceStatus,()->!sourceStatus.getText().isBlank());
+        var retry=new GLButton(AppText.text("osc.retry"));
+        retry.addActionListener(e->{if(osc!=null){osc.retry();refreshSource();}});
+        field(null,retry,()->isOsc()&&osc!=null&&!osc.error().isEmpty());
         heading("driver.mapping");field(null,new RangeFields(),()->true);
         field("driver.behavior",mode,()->kind()!=GLDriverTarget.Kind.NUMBER);
         field("driver.curve",curve,()->kind()==GLDriverTarget.Kind.NUMBER);field(null,pickup,()->kind()==GLDriverTarget.Kind.NUMBER);
@@ -109,7 +112,7 @@ public class DriverSettingsPanel extends GLContainer implements AutoCloseable {
     private void refreshSource(){
         if(!isOsc()||disposed)return;
         command.refresh();
-        if(osc!=null&&!osc.error().isEmpty()){sourceStatus.setText(AppText.format("osc.error",osc.error()));received=null;preview();return;}
+        if(osc!=null&&!osc.error().isEmpty()){sourceStatus.setText(AppText.format("osc.error",osc.error())+OscMonitorPanel.ownerHint(osc));received=null;preview();return;}
         var match=OscMonitor.shared().rows("").stream().filter(r->r.key.endpoint().equals(endpoint())&&r.key.address().equals(command.text.getText())&&r.key.argument()==(int)argument.getValue()-1&&(sender.getText().isBlank()||r.key.sender().equals(sender.getText().strip()))).max(Comparator.comparingLong(r->r.received)).orElse(null);
         received=match==null?null:OscDriverBinding.number(match.value);
         sourceStatus.setText(match==null?(osc==null?AppText.text("driver.waitingSource"):AppText.format("osc.listening",endpoint.host(),endpoint.port(),osc.dropped())):AppText.format("driver.lastSeen",Math.max(0,(System.nanoTime()-match.received)/1_000_000_000L))+" · "+match.displayValue());preview();

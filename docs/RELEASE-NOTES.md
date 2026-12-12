@@ -2,6 +2,10 @@
 
 ## Unreleased - 0.5.0
 
+- Support short-circuit conditional expressions using `condition ? yes : no` in formulas.
+
+- Show the affected OSC endpoint and available Windows port owner information on bind errors. Retry without changing driver assignments.
+
 - Share OSC sockets by UDP port so local and network subscriptions can coexist. Local subscriptions still accept only loopback traffic.
 
 - Prepare MIDI and OSC choice and configuration changes on a background worker using the standard graph encoder. Fix clearing limits on copied group slider editors. Rebuild the audio host.

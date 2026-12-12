@@ -321,3 +321,5 @@ A negative degree gives the reciprocal root: `root(16, -2)` = 0.25. Zero with a 
 `rand(minimum, maximum[, seed])` returns a reproducible uniform float random value per evaluation. The optional seed selects the sequence; otherwise the node seed is used. Reversed bounds are exchanged.
 
 [Formula Group](../../nodes/en/formula-group.md) · [Manual](index.md) · [Deutsch](../de/formula-language.md)
+
+The conditional expression `condition ? valueIfTrue : valueIfFalse` evaluates only the selected branch. For example, `result = idleTime > 0.2 ? 1 : 0;`.

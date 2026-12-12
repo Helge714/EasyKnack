@@ -34,6 +34,7 @@ public final class OscInput {
             this.listener=listener;
         }
         public String error() { return receiver.error; }
+        public List<String> portOwners() { return receiver.portOwners; }
         public long dropped() { return receiver.dropped.get(); }
         public void retry() { requireEdt();if(!closed)receiver.bind(); }
         @Override public void close() {
@@ -77,6 +78,8 @@ public final class OscInput {
         volatile String error="";
         volatile DatagramSocket socket;
         private String boundHost;
+        private volatile List<String> portOwners=List.of();
+        private long bindAttempt;
 
         Receiver(int port){this.port=port;}
 
@@ -88,6 +91,8 @@ public final class OscInput {
             socket=null;
             boundHost=null;
             error="";
+            portOwners=List.of();
+            long attempt=++bindAttempt;
             try(var candidate=new SocketCandidate()){
                 candidate.socket.bind(new InetSocketAddress(InetAddress.getByName(host),port));
                 var active=candidate.socket;
@@ -98,7 +103,15 @@ public final class OscInput {
                 thread.setDaemon(true);
                 thread.start();
                 timer.start();
-            }catch(java.io.IOException failure){error=failure.toString();}
+            }catch(java.io.IOException failure){
+                error=host+":"+port+" · "+failure.getMessage();
+                if(failure instanceof BindException && System.getProperty("os.name","").startsWith("Windows")){
+                    java.util.concurrent.CompletableFuture.supplyAsync(()->windowsPortOwners(port))
+                            .thenAccept(owners->java.awt.EventQueue.invokeLater(()->{
+                                if(bindAttempt==attempt&&socket==null)portOwners=owners;
+                            }));
+                }
+            }
         }
 
         private static final class SocketCandidate implements AutoCloseable {
@@ -149,11 +162,35 @@ public final class OscInput {
         }
 
         public void close(){
+            ++bindAttempt;
             var active=socket;
             socket=null;
             if(active!=null)active.close();
             timer.stop();
             queue.clear();
+        }
+    }
+
+    private static List<String> windowsPortOwners(int port){
+        try {
+            var executable=java.nio.file.Path.of(System.getenv("SystemRoot"),"System32","netstat.exe");
+            var process=new ProcessBuilder(executable.toString(),"-ano","-p","udp").redirectErrorStream(true).start();
+            process.onExit().orTimeout(3,java.util.concurrent.TimeUnit.SECONDS)
+                    .exceptionally(failure->{process.destroyForcibly();return null;});
+            try(var output=process.inputReader()){
+                var owners=new LinkedHashSet<String>();
+                for(String line;(line=output.readLine())!=null;){
+                    var columns=line.strip().split("\\s+");
+                    if(columns.length<4||!columns[0].equalsIgnoreCase("UDP")||!columns[1].endsWith(":"+port))continue;
+                    long pid=Long.parseLong(columns[columns.length-1]);
+                    var name=ProcessHandle.of(pid).flatMap(handle->handle.info().command())
+                            .map(path->java.nio.file.Path.of(path).getFileName().toString()).orElse("");
+                    owners.add(name.isEmpty()?"PID "+pid:name+" (PID "+pid+")");
+                }
+                return List.copyOf(owners);
+            }
+        }catch(java.io.IOException|RuntimeException unavailable){
+            return List.of();
         }
     }
 
