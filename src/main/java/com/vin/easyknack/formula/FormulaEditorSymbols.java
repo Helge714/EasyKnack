@@ -11,7 +11,8 @@ final class FormulaEditorSymbols {
         FormulaEditorHelp.Call call(){return new FormulaEditorHelp.Call(name,parameters.stream().map(p->(p.readOnly()?"final ":"")+p.type()+" "+p.name()).toList(),type,"User-defined function; returns "+type+".");}
     }
     static final String STRING_LITERAL="\"[^\"\\r\\n]*\"?";
-    static final Pattern LEXER=Pattern.compile(STRING_LITERAL+"|//[^\\r\\n]*|[A-Za-z_][A-Za-z0-9_]*|\\S");
+    static final Pattern LEXER=Pattern.compile(STRING_LITERAL+"|//[^\\r\\n]*|[A-Za-z_][A-Za-z0-9_]*"
+        +"|(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|&&|\\|\\||[=!<>+*/-]=|\\+\\+|--|\\S");
     static final class Scope {int end;Scope(int end){this.end=end;}}
     record Symbol(String name,String type,boolean state,String qualifier,int start,int end,int available,Scope scope){
         String description(){return (qualifier.isEmpty()?"":qualifier+" ")+type+" "+name+" — "+(state?"persistent state; retained between evaluations":qualifier.equals("const")?"constant expression; independent of inputs and time":qualifier.equals("final")?"read-only for this evaluation":"local variable");}

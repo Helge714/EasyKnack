@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Standardize Formula operator and call spacing and highlight input methods with the editor's method color.
+
 - Add Formula input change detection with `input.changed()` for numeric and trigger inputs, with an optional absolute threshold for numeric inputs. Rebuild the audio host.
 
 - Allow pausing the Formula console display while audio runs.

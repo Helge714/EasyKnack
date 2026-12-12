@@ -4,6 +4,9 @@ import java.util.*;
 
 /** Tolerant statement layout shared by Enter and Format, including braceless bodies. */
 final class FormulaIndentation {
+    private static final Set<String> CONTROL=Set.of("if","for","while","switch","return");
+    private static final Set<String> OPERATORS=Set.of("+","-","*","/","%","=","+=","-=","*=","/=",
+        "==","!=","<",">","<=",">=","&&","||","?",":");
     private final String source;
     private final List<FormulaEditorSymbols.Token> tokens=new ArrayList<>();
     private final Map<Integer,Integer> lines=new HashMap<>();
@@ -17,26 +20,48 @@ final class FormulaIndentation {
     static String format(String source,int width){
         var layout=new FormulaIndentation(source);var result=new StringBuilder();String[] rows=source.split("\n",-1);int offset=0,previous=0;
         for(int i=0;i<rows.length;i++){
-            String row=spacing(rows[i].strip());int level=layout.lines.getOrDefault(offset,previous);
+            String row=spacing(rows[i]);int level=layout.lines.getOrDefault(offset,previous);
             if(!row.isEmpty())result.append(" ".repeat(level*width)).append(row);
             previous=level;if(i+1<rows.length)result.append('\n');offset+=rows[i].length()+1;
         }
         return result.toString();
     }
     private static String spacing(String row){
-        int comment=row.indexOf("//");String suffix=comment<0?"":row.substring(comment);
-        String code=comment<0?row:row.substring(0,comment).stripTrailing();
-        var matcher=java.util.regex.Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)[ \\t]*\\(").matcher(code);var normalized=new StringBuffer();
+        var matcher=FormulaEditorSymbols.LEXER.matcher(row);
+        var result=new StringBuilder();
+        String previous="";
+        int previousEnd=0;
+        boolean previousPrefix=false;
         while(matcher.find()){
-            String name=matcher.group(1);String gap=Set.of("if","for","while","switch","return").contains(name)?" ":"";
-            matcher.appendReplacement(normalized,java.util.regex.Matcher.quoteReplacement(name+gap+"("));
+            String token=matcher.group();
+            boolean prefix=token.equals("!")||(token.equals("-")||token.equals("+"))
+                &&(previous.isEmpty()||previousPrefix||OPERATORS.contains(previous)
+                    ||Set.of("(","{",",",";","return").contains(previous));
+            if(!previous.isEmpty()&&space(previous,token,previousPrefix,prefix,previousEnd<matcher.start()))result.append(' ');
+            result.append(token);
+            previous=token;
+            previousEnd=matcher.end();
+            previousPrefix=prefix;
         }
-        matcher.appendTail(normalized);
-        code=normalized.toString().replaceAll("[ \\t]+"," ").replaceAll("\\([ \\t]+","(").replaceAll("[ \\t]+\\)",")")
-            .replaceAll("[ \\t]*,[ \\t]*",", ").replaceAll("\\)[ \\t]*\\{",") {")
-            .replaceAll("\\belse[ \\t]*\\{","else {").replaceAll("\\}[ \\t]*else\\b","} else")
-            .replaceAll("\\{[ \\t]+\\}","{}").stripTrailing();
-        return code+(suffix.isEmpty()?"":code.isEmpty()?suffix:" "+suffix);
+        return result.toString();
+    }
+    private static boolean space(String left,String right,boolean leftPrefix,boolean rightPrefix,boolean hadSpace){
+        if(right.startsWith("//"))return true;
+        if(left.equals(".")||right.equals("."))return hadSpace&&digitEdge(left,right);
+        if(Set.of(")",",",";").contains(right)||left.equals("("))return false;
+        if(left.equals("{")&&right.equals("}"))return false;
+        if(leftPrefix)return hadSpace&&(right.charAt(0)==left.charAt(0)||right.equals("="));
+        if(OPERATORS.contains(left)||!rightPrefix&&OPERATORS.contains(right))return true;
+        if(right.equals("("))return CONTROL.contains(left)||Set.of(";",",","{","}").contains(left);
+        if(right.equals("++")||right.equals("--"))return hadSpace&&(!word(left)||digitEdge(left,right));
+        if(left.equals("++")||left.equals("--"))return hadSpace||Set.of("=","+","-").contains(right);
+        if(left.equals(",")||left.equals(";")||left.equals("{")||right.equals("{")||right.equals("}")||left.equals("}"))return true;
+        return hadSpace||word(left)&&word(right)&&!digitEdge(left,right)
+            ||rightPrefix&&(left.equals(")")||left.equals("return"));
+    }
+    private static boolean word(String token){return Character.isJavaIdentifierPart(token.charAt(0));}
+    private static boolean digitEdge(String left,String right){
+        return Character.isDigit(left.charAt(left.length()-1))||Character.isDigit(right.charAt(0));
     }
     private void mark(int level){if(at<tokens.size()){int line=source.lastIndexOf('\n',Math.max(0,tokens.get(at).start()-1))+1;lines.putIfAbsent(line,level);}next=level;}
     private boolean peek(String value){return at<tokens.size()&&tokens.get(at).text().equals(value);}

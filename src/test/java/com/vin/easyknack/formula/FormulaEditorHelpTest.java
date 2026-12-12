@@ -7,6 +7,16 @@ import org.junit.jupiter.api.Test;
 import com.vingame.glswing.ui.*;
 
 class FormulaEditorHelpTest {
+    @Test void inputMethodsUseTheMethodColor(){
+        String text="result = signal.changed() ? buffer.read(0) : signal.value;";
+        var document=doc(text);
+        var language=new FormulaLanguage(ports,3);
+        try(var session=language.codeIntelligenceProvider().open(document,r->{})){
+            var tokens=session.semanticTokens(document).toCompletableFuture().join();
+            assertEquals(List.of("changed","read"),tokens.stream().filter(t->t.type().equals("method"))
+                .map(t->text.substring(t.start(),t.end())).toList());
+        }
+    }
     @Test void quotedTextHasStringHighlightingAndNoVariableEmphasis(){
         String literal="\"signal // true\"";
         String source="final float level=signal; println("+literal+"); result=level;";

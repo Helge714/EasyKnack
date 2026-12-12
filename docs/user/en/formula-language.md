@@ -4,6 +4,8 @@ The Formula language is a bounded, C++-like language for numeric signal processi
 
 [Variables](#variables) · [state](#state) · [final](#final) · [const](#const) · [Types](#types) · [Expressions](#expressions) · [Context](#context) · [Buffers](#buffers) · [Functions and loops](#user-functions-and-bounded-loops) · [Built-in functions](#built-in-function-reference)
 
+**Format** uses one space before the opening parenthesis of `if` and `for`, and none immediately inside parentheses. Calls stay attached to their names, as in `signal.changed(0.01)`. Binary operators and `? :` get one space on each side, commas get a following space, and unary operators stay attached to their operands. Quoted text and comment contents keep their original spacing.
+
 ## Evaluation
 
 Statements execute in source order. Audio rate evaluates once per sample; Control once per block. Auto selects the permitted rate from the used inputs. In Spectral Groups the enclosing group provides bin/frame evaluation; sample timing must not be treated as a bin index.
