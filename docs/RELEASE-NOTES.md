@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Keep editing keys available while Formula completion is open and normalize spacing before inline control bodies.
+
 - Standardize Formula operator and call spacing. Highlight member calls by their syntax, including methods still being written.
 
 - Add Formula input change detection with `input.changed()` for numeric and trigger inputs, with an optional absolute threshold for numeric inputs. Rebuild the audio host.

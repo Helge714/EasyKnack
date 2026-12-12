@@ -19,26 +19,36 @@ final class FormulaIndentation {
     static int next(String source){return new FormulaIndentation(source).next;}
     static String format(String source,int width){
         var layout=new FormulaIndentation(source);var result=new StringBuilder();String[] rows=source.split("\n",-1);int offset=0,previous=0;
+        var parentheses=new ArrayDeque<Boolean>();
+        String previousToken="";
         for(int i=0;i<rows.length;i++){
-            String row=spacing(rows[i]);int level=layout.lines.getOrDefault(offset,previous);
+            String row=spacing(rows[i],parentheses,previousToken);int level=layout.lines.getOrDefault(offset,previous);
             if(!row.isEmpty())result.append(" ".repeat(level*width)).append(row);
+            var matcher=FormulaEditorSymbols.LEXER.matcher(rows[i]);
+            while(matcher.find()&&!matcher.group().startsWith("//"))previousToken=matcher.group();
             previous=level;if(i+1<rows.length)result.append('\n');offset+=rows[i].length()+1;
         }
         return result.toString();
     }
-    private static String spacing(String row){
+    private static String spacing(String row,Deque<Boolean> parentheses,String previousToken){
         var matcher=FormulaEditorSymbols.LEXER.matcher(row);
         var result=new StringBuilder();
         String previous="";
         int previousEnd=0;
         boolean previousPrefix=false;
+        boolean afterCondition=false;
         while(matcher.find()){
             String token=matcher.group();
             boolean prefix=token.equals("!")||(token.equals("-")||token.equals("+"))
                 &&(previous.isEmpty()||previousPrefix||OPERATORS.contains(previous)
                     ||Set.of("(","{",",",";","return").contains(previous));
-            if(!previous.isEmpty()&&space(previous,token,previousPrefix,prefix,previousEnd<matcher.start()))result.append(' ');
+            if(!previous.isEmpty()&&(afterCondition&&!Set.of(")",",",";").contains(token)
+                ||space(previous,token,previousPrefix,prefix,previousEnd<matcher.start())))result.append(' ');
             result.append(token);
+            afterCondition=false;
+            if(token.equals("("))parentheses.push(Set.of("if","for","while","switch").contains(previousToken));
+            else if(token.equals(")")&&!parentheses.isEmpty())afterCondition=parentheses.pop();
+            previousToken=token;
             previous=token;
             previousEnd=matcher.end();
             previousPrefix=prefix;

@@ -109,4 +109,12 @@ class FormulaFunctionsTest {
         assertEquals(FormulaCompiler.compile(source,ports,3).bytecode(),FormulaCompiler.compile(formatted,ports,3).bytecode());
         assertEquals(formatted,FormulaIndentation.format(formatted,4));
     }
+
+    @Test void formatSpacesInlineBodiesAfterControlConditions(){
+        String source="if(test(signal))result=1;\nelse if(\n    signal>0)result=2;\nelse result=3;";
+        String formatted=FormulaIndentation.format(source,4);
+        assertTrue(formatted.contains("if (test(signal)) result = 1;"));
+        assertTrue(formatted.contains("signal > 0) result = 2;"));
+        assertEquals(formatted,FormulaIndentation.format(formatted,4));
+    }
 }
