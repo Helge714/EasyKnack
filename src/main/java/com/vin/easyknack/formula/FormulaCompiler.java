@@ -15,6 +15,7 @@ public final class FormulaCompiler {
     public record Instruction(String op,int target,int a,int b,int c,float value) {}
     public record State(String name,Type type,float initial){}
     public record Program(String cpp, Set<String> usedInputs, List<Port> ports,List<Instruction> instructions,int registers,List<State> states,String typedBytecode,boolean typedSampleContext) {
+        public boolean usesConsole(){return cpp.contains("/* Formula console uses the interpreter. */");}
         public Program(String cpp,Set<String> used,List<Port> ports,List<Instruction> instructions,int registers,List<State> states){this(cpp,used,ports,instructions,registers,states,null,false);}
         public Program {usedInputs=Set.copyOf(usedInputs);ports=List.copyOf(ports);instructions=List.copyOf(instructions);states=List.copyOf(states);}
         public String bytecode(){if(typedBytecode!=null)return typedBytecode;var s=new StringBuilder("FORM2 ").append(registers).append(' ').append(instructions.size()).append(' ').append(states.size());for(var state:states)s.append(' ').append(state.name()).append(' ').append(state.type()==Type.BOOLEAN?1:0).append(' ').append(state.initial());for(var i:instructions)s.append(' ').append(i.op()).append(' ').append(i.target()).append(' ').append(i.a()).append(' ').append(i.b()).append(' ').append(i.c()).append(' ').append(i.value());return s.toString();}
@@ -42,7 +43,12 @@ public final class FormulaCompiler {
             char c=source.charAt(i);if(Character.isWhitespace(c)){i++;continue;}
             int start=i;
             if(c=='/'&&i+1<source.length()&&source.charAt(i+1)=='/'){while(i<source.length()&&source.charAt(i)!='\n')i++;continue;}
-            if(Character.isLetter(c)||c=='_'){i++;while(i<source.length()&&(Character.isLetterOrDigit(source.charAt(i))||source.charAt(i)=='_'))i++;}
+            if(c=='"'){
+                i++;
+                while(i<source.length()&&source.charAt(i)!='"'&&source.charAt(i)!=10)i++;
+                if(i==source.length()||source.charAt(i)!='"')throw new Failure(new Token("",start,i),"Unterminated string");
+                i++;
+            }else if(Character.isLetter(c)||c=='_'){i++;while(i<source.length()&&(Character.isLetterOrDigit(source.charAt(i))||source.charAt(i)=='_'))i++;}
             else if(Character.isDigit(c)||c=='.'&&i+1<source.length()&&Character.isDigit(source.charAt(i+1))){
                 i++;while(i<source.length()&&(Character.isDigit(source.charAt(i))||source.charAt(i)=='.'))i++;
                 if(i<source.length()&&(source.charAt(i)=='e'||source.charAt(i)=='E')){i++;if(i<source.length()&&(source.charAt(i)=='+'||source.charAt(i)=='-'))i++;while(i<source.length()&&Character.isDigit(source.charAt(i)))i++;}

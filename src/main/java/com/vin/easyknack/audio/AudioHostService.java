@@ -41,7 +41,7 @@ public final class AudioHostService implements AutoCloseable {
     private volatile Consumer<String> listener = text -> { };
     private volatile Consumer<String> loadListener = text -> { };
     private volatile Consumer<AudioDiagnostics> diagnosticsListener=value->{};
-    private boolean diagnosticsUnavailable;
+    private boolean diagnosticsUnavailable, formulaConsoleUnavailable;
     public void setDiagnosticsListener(Consumer<AudioDiagnostics> listener){diagnosticsListener=listener;}
     public void resetDiagnostics(){worker.execute(()->{if(client!=null)try{client.command("DIAGNOSTICS_RESET");}catch(java.io.IOException e){status(com.vin.easyknack.i18n.AppText.literal("Diagnostics reset failed: ")+e.getMessage());}});}
     private AudioHostClient client;
@@ -247,6 +247,13 @@ public final class AudioHostService implements AutoCloseable {
                 nextDiscovery = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
             }
             if(System.nanoTime()>=nextAnalysis){
+                if(!formulaConsoleUnavailable)try{
+                    var response=client.command("FORMULA_CONSOLE");
+                    if(response.length()>3){
+                        var lines=java.util.Arrays.stream(response.substring(3).split(" ")).map(AudioEndpoint::unhex).toList();
+                        SwingUtilities.invokeLater(()->{if(!closed)FormulaConsole.append(lines);});
+                    }
+                }catch(AudioHostClient.CommandRejectedException unsupported){formulaConsoleUnavailable=true;}
                 nextAnalysis=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(playing?50:250);
                 var analysis=AudioAnalysis.parse(client.command("ANALYSIS"));
                 if(!analysis.isEmpty())SwingUtilities.invokeLater(()->{if(!closed){

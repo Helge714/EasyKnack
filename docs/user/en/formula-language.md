@@ -323,3 +323,5 @@ A negative degree gives the reciprocal root: `root(16, -2)` = 0.25. Zero with a 
 [Formula Group](../../nodes/en/formula-group.md) · [Manual](index.md) · [Deutsch](../de/formula-language.md)
 
 The conditional expression `condition ? valueIfTrue : valueIfFalse` evaluates only the selected branch. For example, `result = idleTime > 0.2 ? 1 : 0;`.
+
+Open **Console** in the Formula editor and start audio. Example: `const string unit = " m"; print("Position: " + x + unit, 10);`. The optional per-site rate is 1–120 Hz and defaults to 10 Hz. Declare strings as top-level `const string`. Print concatenation supports one numeric value. Formulas with `print` run in the interpreter.

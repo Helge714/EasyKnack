@@ -15,7 +15,7 @@ final class TypedFormulaCompiler {
     static final Set<String> TYPES=Set.of("bool","int","uint","long","ulong","float","double","unsigned");
     static boolean isTyped(String source){
         var ts=FormulaCompiler.tokens(source);
-        for(int i=0;i<ts.size();i++)if(Set.of("int","uint","long","ulong","double","unsigned","for","return","final","const").contains(ts.get(i).text())||TYPES.contains(ts.get(i).text())&&i+2<ts.size()&&ts.get(i+2).text().equals("(")||ts.get(i).text().equals("(")&&i+2<ts.size()&&TYPES.contains(ts.get(i+1).text())&&ts.get(i+2).text().equals(")"))return true;
+        for(int i=0;i<ts.size();i++)if(Set.of("int","uint","long","ulong","double","unsigned","for","return","final","const","print","string").contains(ts.get(i).text())||TYPES.contains(ts.get(i).text())&&i+2<ts.size()&&ts.get(i+2).text().equals("(")||ts.get(i).text().equals("(")&&i+2<ts.size()&&TYPES.contains(ts.get(i+1).text())&&ts.get(i+2).text().equals(")"))return true;
         return false;
     }
     static Program compile(String source,List<Port> ports,int version){return new Parser(source,ports,version).compile();}
@@ -24,6 +24,8 @@ final class TypedFormulaCompiler {
     record S(String name,K kind,String bits){}
     record I(String op,K kind,int target,int a,int b,int c,String value){}
     static final class Parser {
+        final Map<String,String> strings=new HashMap<>();
+        int printSites;
         final List<Token> ts; final List<Port> ports; final int version;
         final Map<String,V> vars=new LinkedHashMap<>();final Set<String> assigned=new HashSet<>(),used=new LinkedHashSet<>();
         final List<I> ins=new ArrayList<>();final List<S> states=new ArrayList<>();int at,registers,depth,serial;boolean body,contextual;
@@ -44,7 +46,7 @@ final class TypedFormulaCompiler {
                 if(!p.output()||k==K.BOOL)assigned.add(p.name());
             }
         }
-        boolean reserved(String n){return TYPES.contains(n)||Set.of("state","final","const","if","else","for","while","return","true","false","pi","tau").contains(n)||CONTEXT.contains(n)||FUNCTIONS.containsKey(n)||functions.containsKey(n);}
+        boolean reserved(String n){return strings.containsKey(n)||n.equals("print")||n.equals("string")||TYPES.contains(n)||Set.of("state","final","const","if","else","for","while","return","true","false","pi","tau").contains(n)||CONTEXT.contains(n)||FUNCTIONS.containsKey(n)||functions.containsKey(n);}
         Program compile(){
             collectFunctions();
             validateFunctions();
@@ -172,7 +174,19 @@ final class TypedFormulaCompiler {
                 if(take("if")){
                     expect("(");Token condition=now();E e=expression(0);try{requireBool(e);}catch(Failure error){throw new Failure(condition,error.getMessage());}expect(")");int j=emit("jz",K.BOOL,0,e.reg(),0,0,"0");var before=new HashSet<>(assigned);String yes=branch();var after=new HashSet<>(assigned);assigned.clear();assigned.addAll(before);int end=emit("jump",K.BOOL,0,0,0,0,"0");jump(j,ins.size());String no=take("else")?branch():"{}\n";after.retainAll(assigned);assigned.clear();assigned.addAll(after);jump(end,ins.size());return "if ("+e.cpp()+") "+yes+"else "+no;
                 }
+                if(take("print"))return printStatement();
                 boolean constant=take("const"),immutable=constant||take("final");
+                if(take("string")){
+                    if(!constant)throw fail("Strings must be declared as const string");
+                    if(depth!=1)throw fail("Declare const string at formula scope");
+                    var name=identifier();
+                    if(vars.containsKey(name.text())||reserved(name.text())||strings.containsKey(name.text()))throw fail("Duplicate or reserved variable");
+                    expect("=");
+                    String value=textPart();
+                    expect(";");
+                    strings.put(name.text(),value);
+                    return "";
+                }
                 K declared=type();if(immutable&&declared==null)throw fail("Use one qualifier (const or final), followed by a variable type");Token name=identifier();V v=vars.get(name.text());
                 if(declared!=null){if(v!=null||reserved(name.text()))throw fail("Duplicate or reserved variable");v=new V(declared,"local"+(serial++),registers++,null);}
                 else if(v==null)throw new Failure(name,"Unknown variable: "+name.text());
@@ -189,6 +203,40 @@ final class TypedFormulaCompiler {
             }finally{depth--;}
         }
         int outputIndex(Port p){int n=0;for(var q:ports)if(q.output()){if(q==p)return n;n++;}throw new AssertionError();}
+        String textPart(){
+            String text=now().text();
+            if(text.startsWith("\"")){at++;return text.substring(1,text.length()-1);}
+            if(strings.containsKey(text)){at++;return strings.get(text);}
+            throw fail("Expected a string literal or const string");
+        }
+        boolean nextText(){return now().text().startsWith("\"")||strings.containsKey(now().text());}
+        String printStatement(){
+            if(printSites>=64)throw fail("At most 64 print sites are supported");
+            expect("(");
+            StringBuilder prefix=new StringBuilder(),suffix=new StringBuilder();
+            E value=null;
+            do {
+                if(nextText())(value==null?prefix:suffix).append(textPart());
+                else {
+                    if(value!=null)throw fail("print supports one numeric value");
+                    value=cast(expression(5),K.DOUBLE);
+                }
+            }while(take("+"));
+            int hz=10;
+            if(take(",")){
+                try{hz=Integer.parseInt(now().text());}catch(NumberFormatException e){throw fail("Expected a literal rate from 1 to 120 Hz");}
+                at++;
+                if(hz<1||hz>120)throw fail("Expected a literal rate from 1 to 120 Hz");
+            }
+            expect(")");expect(";");
+            var hex=java.util.HexFormat.of();
+            String text=hex.formatHex(prefix.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))+":"+hex.formatHex(suffix.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if(text.length()>385)throw fail("Print text exceeds 192 UTF-8 bytes");
+            int register=value==null?0:value.reg();
+            emit("print",K.DOUBLE,printSites++,register,hz,value==null?0:1,text);
+            contextual=true;
+            return "/* Formula console uses the interpreter. */\n";
+        }
         String branch(){var before=new HashSet<>(vars.keySet());String s=statement();vars.keySet().retainAll(before);assigned.retainAll(before);readOnly.retainAll(before);constants.retainAll(before);return "{\n"+s+"}\n";}
         E expression(int min){enter();try{E left=primary();while(true){String op=now().text();int p=precedence(op);if(p<min)break;at++;
             if(op.equals("&&")||op.equals("||")){requireBool(left);int reg=registers++;emit("copy",K.BOOL,reg,left.reg(),0,0,"0");int jump=emit(op.equals("&&")?"jz":"jnz",K.BOOL,0,left.reg(),0,0,"0");E right=expression(p+1);requireBool(right);emit("copy",K.BOOL,reg,right.reg(),0,0,"0");jump(jump,ins.size());left=new E(K.BOOL,"("+left.cpp()+op+right.cpp()+")",reg);}

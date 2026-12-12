@@ -149,6 +149,23 @@ int main(int argc, char** argv) {
                 else if (line == "PING") {
                     sendLine(client, "OK " + std::to_string(engine->callbacks.load()));
                     continue;
+                } else if (line == "FORMULA_CONSOLE") {
+                    std::ostringstream response;
+                    response<<"OK";
+                    auto read=easyknack::formulaPrintRead.load(std::memory_order_relaxed);
+                    auto end=easyknack::formulaPrintWrite.load(std::memory_order_acquire);
+                    while(read!=end){
+                        const auto& entry=easyknack::formulaPrintQueue[read];
+                        std::ostringstream line;
+                        line<<entry.prefix.data();
+                        if(entry.numeric)line<<entry.value;
+                        line<<entry.suffix.data();
+                        auto encoded=easyknack::hexText(line.str());
+                        response<<' '<<(encoded.empty()?"-":encoded);
+                        read=(read+1)%256;
+                    }
+                    easyknack::formulaPrintRead.store(read,std::memory_order_release);
+                    sendLine(client,response.str());continue;
                 } else if (line == "ANALYSIS") {
                     sendLine(client,easyknack::analysisResponse());continue;
                 } else if(line=="DIAGNOSTICS" || line=="DIAGNOSTICS_RESET") {

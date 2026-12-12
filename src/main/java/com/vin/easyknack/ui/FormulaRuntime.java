@@ -17,6 +17,7 @@ final class FormulaRuntime implements AutoCloseable {
         for(var asset:groups.assets())if(FormulaGroups.isFormula(asset))try{
             var program=FormulaGroups.program(asset);String key=FormulaGroups.key(program);
             if(key.equals(requested.get(asset.id())))continue;requested.put(asset.id(),key);
+            if(program.usesConsole()){states.put(asset.id(),AppText.text("formula.preview"));continue;}
             if(FormulaGroups.libraries.containsKey(key)){states.put(asset.id(),AppText.text("formula.optimized"));continue;}
             var session=sessions.computeIfAbsent(asset.id(),id->new FormulaLiveSession(p->{COMPILERS.acquire();try{return com.vin.easyknack.plugins.PluginManager.current().formulaCompiler().compile(p);}finally{COMPILERS.release();}},java.awt.EventQueue::invokeLater,status->{
                 if(closed)return;

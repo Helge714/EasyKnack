@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add a Formula console with rate-limited print calls and constant string labels. Rebuild the audio host. Formulas containing print use the interpreter.
+
 - Wait for audio-host cleanup when the last window closes so the child process can exit.
 
 - Update changed node views without running workspace-wide graph preparation on driver display ticks. Defer these ticks during text edits to preserve inline names and inspector drafts.

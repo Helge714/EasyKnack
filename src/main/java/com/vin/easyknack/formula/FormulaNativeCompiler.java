@@ -22,6 +22,7 @@ public final class FormulaNativeCompiler {
         }catch(IOException e){throw new java.io.UncheckedIOException(e);}}
     }
     public static String translationUnit(FormulaCompiler.Program program){
+        if(program.usesConsole())throw new IllegalArgumentException("Formula print requires the interpreter");
         int inputs=(int)program.ports().stream().filter(p->!p.output()).count();
         int outputs=program.ports().size()-inputs;
         StringBuilder block=new StringBuilder("EK_EXPORT void easyknack_formula_block(const float* const* inputs, const unsigned* strides, float* const* outputs, unsigned frames,const easyknack::FormulaContext* supplied) noexcept {\nauto context=*supplied;for(unsigned frame=0;frame<frames;++frame){context.sampleIndex=supplied->sampleIndex+frame;context.samplePosition=supplied->samplePosition+frame;\n");
