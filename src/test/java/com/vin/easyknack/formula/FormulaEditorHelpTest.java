@@ -135,8 +135,8 @@ class FormulaEditorHelpTest {
         assertTrue(hover(source,source.indexOf("sampleRate")).startsWith("double sampleRate"));
         assertTrue(hover("result=clock.active;",15).startsWith("bool"));
         assertEquals("",hover("result=signal.size;",16));
-        assertEquals(List.of("rate","value"),complete("signal . ",9).stream().map(GLCodeCompletion::label).toList());
-        assertEquals(List.of("active"),complete("clock.",6).stream().map(GLCodeCompletion::label).toList());
+        assertEquals(List.of("changed","rate","value"),complete("signal . ",9).stream().map(GLCodeCompletion::label).toList());
+        assertEquals(List.of("active","changed"),complete("clock.",6).stream().map(GLCodeCompletion::label).toList());
     }
     @Test void functionCompletionInsertsParenthesesAndReplacesWholeIdentifier(){
         var sine=complete("result=sin",10).stream().filter(c->c.label().equals("sineWave")).findFirst().orElseThrow();

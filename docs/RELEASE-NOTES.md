@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add Formula input change detection with `input.changed()` for numeric and trigger inputs, with an optional absolute threshold for numeric inputs. Rebuild the audio host.
+
 - Allow pausing the Formula console display while audio runs.
 
 - Highlight Formula string literals separately from symbols and print boolean values as `true` or `false`. Rebuild the audio host.

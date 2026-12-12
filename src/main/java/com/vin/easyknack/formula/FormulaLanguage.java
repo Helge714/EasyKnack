@@ -46,7 +46,7 @@ public final class FormulaLanguage implements GLCodeLanguage {
             String prefix=text.substring(start,offset),previous="";for(var t:symbols.tokens){if(t.end()>start)break;previous=t.text();}boolean typed=version>=3||symbols.typed();
             var names=new TreeMap<String,String>();var callable=new HashSet<String>();String owner=memberOwner(text,start);
             if(owner!=null){
-                names.putAll(members(owner));if(names.containsKey("read"))callable.add("read");
+                names.putAll(members(owner));if(names.containsKey("read"))callable.add("read");if(names.containsKey("changed"))callable.add("changed");
             }else if(previous.equals("unsigned")){
                 names.put("int",FormulaEditorHelp.type("uint"));names.put("long",FormulaEditorHelp.type("ulong"));
             }else if(Set.of("state","final","const").contains(previous)){
@@ -173,10 +173,11 @@ public final class FormulaLanguage implements GLCodeLanguage {
     private Map<String,String> members(String owner){
         var names=new LinkedHashMap<String,String>();for(var p:ports)if(!p.output()&&p.name().equals(owner))switch(p.type()){
             case BUFFER->{names.put("read",FormulaEditorHelp.read(version).description());names.put("size","float — capacity in samples; zero for an empty buffer.");names.put("begin","float — oldest available absolute sample position.");names.put("end","float — position after the newest available sample.");names.put("writePosition","float — next write position; fixed at end for file buffers.");names.put("writepos","float — alias of writePosition; absolute next write sample position.");names.put("sampleRate","float — buffer sample rate in Hz.");}
-            case NUMBER->{names.put("value","float — current sample or held Control value.");names.put("rate","float — Audio (1) or Control (0).");}
-            case BOOLEAN->names.put("active","bool — trigger at the current sample.");
+            case NUMBER->{names.put("value","float — current sample or held Control value.");names.put("rate","float — Audio (1) or Control (0).");names.put("changed",CHANGED_HELP+" An optional absolute threshold filters smaller changes.");}
+            case BOOLEAN->{names.put("active","bool — trigger at the current sample.");names.put("changed",CHANGED_HELP);}
         }return names;
     }
+    private static final String CHANGED_HELP="bool — true when the input differs from its value at the previous evaluation. False on the first evaluation.";
     private static int clamp(int offset,String text){return Math.max(0,Math.min(offset,text.length()));}
     private static String memberOwner(String text,int start){
         int dot=start-1;while(dot>=0&&Character.isWhitespace(text.charAt(dot)))dot--;if(dot<0||text.charAt(dot)!='.')return null;

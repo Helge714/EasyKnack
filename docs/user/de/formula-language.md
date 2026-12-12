@@ -15,6 +15,8 @@ final float gain = signal * 2;
 result = clamp(gain, -1, 1);
 ```
 
+Für Zahlen- und Trigger-Eingänge liefert `signal.changed()` einen booleschen Wert. Bei der ersten Auswertung ist er false, danach ist er bei einer Änderung seit der vorigen Auswertung true. Alle Abfragen innerhalb einer Auswertung verwenden dieselbe gemessene Änderung. Bei Zahlen-Eingängen liefert `signal.changed(0.01)` nur dann true, wenn die absolute Differenz größer als 0,01 in der Einheit des Eingangs ist. Die Schwelle wird als Betrag interpretiert. Kleine Änderungen werden nicht aufsummiert. Bei Audio-Rate werden Samples verglichen, bei Control-Rate Blockwerte. Bei Trigger-Eingängen erkennt `.changed()` beide Übergänge. Den Trigger kannst du direkt als bool verwenden, etwa mit `if (clock)`. Die bisherige Eigenschaft `clock.active` ist ein Alias.
+
 ## Variablen
 
 Jede Deklaration benötigt Typ, Namen und Anfangswert, gefolgt von einem Semikolon. Namen bestehen aus ASCII-Buchstaben (A–Z, a–z), Ziffern und Unterstrichen, dürfen nicht mit einer Ziffer beginnen und unterscheiden Groß-/Kleinschreibung. Schlüsselwörter, eingebaute Funktionen und Kontextnamen sind reserviert. Ein Name muss vor seiner Verwendung deklariert sein. Lokale Variablen in einem Block sind nur dort verfügbar; eine bereits sichtbare Variable darf dort nicht erneut deklariert werden. Funktionsparameter haben ihren eigenen Gültigkeitsbereich.

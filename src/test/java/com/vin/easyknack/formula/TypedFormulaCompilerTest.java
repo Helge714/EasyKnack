@@ -10,6 +10,15 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 class TypedFormulaCompilerTest {
     private static final List<FormulaCompiler.Port> PORTS=List.of(FormulaCompilerTest.number("signal",false),FormulaCompilerTest.trigger("clock",false),FormulaCompilerTest.number("result",true));
     private static FormulaCompiler.Program compile(String code){return FormulaCompiler.compile(code,PORTS,3);}
+    @Test void changedInputsShareHistoryAndSupportLegacyDocuments(){
+        String source="if(signal.changed()) result=signal.changed(-0.2)?2:1; else result=clock.changed()?1:0;";
+        var program=FormulaCompiler.compile(source,PORTS,2);
+        assertEquals(2,java.util.regex.Pattern.compile("\\binputChanged ").matcher(program.bytecode()).results().count());
+        assertEquals(2,java.util.regex.Pattern.compile("formulaInputDelta").matcher(program.cpp()).results().count());
+        assertTrue(new FormulaLanguage(PORTS,2).diagnose(source).isEmpty());
+        assertThrows(FormulaCompiler.Failure.class,()->compile("result=result.changed()?1:0;"));
+        assertThrows(FormulaCompiler.Failure.class,()->compile("result=clock.changed(1)?1:0;"));
+    }
     @Test void consoleEncodesBooleanValuesForTextOutput(){
         var program=compile("bool active=signal>0; println(\"active: \" + active); print(false); result=signal;");
         var instructions=java.util.regex.Pattern.compile("\\bprint \\d+ \\d+ \\d+ \\d+ (\\d+) \\S+")

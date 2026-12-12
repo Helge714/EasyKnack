@@ -15,6 +15,8 @@ final float gain = signal * 2;
 result = clamp(gain, -1, 1);
 ```
 
+For numeric and trigger inputs, `signal.changed()` returns a bool. It is false on the first evaluation, then true whenever the value differs from the preceding evaluation. All calls in an evaluation use the same measured change. For numeric inputs, `signal.changed(0.01)` is true only when the absolute difference exceeds 0.01 in the input's units. The threshold is interpreted as a magnitude. Small differences do not accumulate. Audio-rate Formula compares samples; Control-rate Formula compares block values. On trigger inputs, `.changed()` detects both transitions. Use the trigger directly as a bool, for example `if (clock)`. The existing `clock.active` property is an alias.
+
 ## Variables
 
 Every declaration needs a type, name and initializer, followed by a semicolon. Names use ASCII letters (A–Z, a–z), digits and underscores, cannot start with a digit and are case-sensitive. Keywords, built-in functions and context names are reserved. A name must be declared before use. A local in a block is only available in that block; an already visible variable cannot be redeclared there. Function parameters have their own scope.

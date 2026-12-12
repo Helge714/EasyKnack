@@ -25,7 +25,7 @@ inline void enqueueFormulaPrint(const FormulaPrintRecord& record) noexcept {
     formulaPrintProducer.clear(std::memory_order_release);
 }
 struct TypedFormulaProgram {
-    enum Op {constant,input,output,copy,cast,load,store,jump,jz,jnz,not_,sampleRate,blockSize,sampleIndex,samplePosition,rand_,randSeed,bufferSize,bufferInfo,bufferRead,bufferTimeline,inputRate,sineWave,print,arithmetic};
+    enum Op {constant,input,output,copy,cast,load,store,jump,jz,jnz,not_,sampleRate,blockSize,sampleIndex,samplePosition,rand_,randSeed,bufferSize,bufferInfo,bufferRead,bufferTimeline,inputRate,sineWave,print,inputChanged,arithmetic};
     struct Instruction {Op op;unsigned kind,target,a,b,c;std::uint64_t value;FormulaOp math{};};
     struct State {std::string name;unsigned kind;std::uint64_t initial;};
     struct PrintSite { FormulaPrintRecord text; std::uint64_t next=0; };
@@ -33,7 +33,7 @@ struct TypedFormulaProgram {
     std::vector<Instruction> code;std::vector<std::uint64_t> registers;std::vector<State> states;std::array<std::uint64_t,64> values{};bool sampleContext=false;
     void inheritState(const TypedFormulaProgram& old)noexcept{for(std::size_t i=0;i<states.size();i++)for(std::size_t j=0;j<old.states.size();j++)if(states[i].name==old.states[j].name&&states[i].kind==old.states[j].kind&&states[i].initial==old.states[j].initial){values[i]=old.values[j];break;}}
     void read(const std::string& text,unsigned inputs,unsigned outputs){
-        static const std::vector<std::string> ops={"constant","input","output","copy","cast","load","store","jump","jz","jnz","not","sampleRate","blockSize","sampleIndex","samplePosition","rand","randSeed","bufferSize","bufferInfo","bufferRead","bufferTimeline","inputRate","sineWave","print"};
+        static const std::vector<std::string> ops={"constant","input","output","copy","cast","load","store","jump","jz","jnz","not","sampleRate","blockSize","sampleIndex","samplePosition","rand","randSeed","bufferSize","bufferInfo","bufferRead","bufferTimeline","inputRate","sineWave","print","inputChanged"};
         static const std::vector<std::string> math={"add","sub","mul","div","mod","neg","abs","sqrt","sin","cos","tan","asin","acos","atan","atan2","exp","log","log2","log10","floor","ceil","round","pow","min","max","clamp","mix","sign","sinh","cosh","tanh","asinh","acosh","atanh","expm1","log1p","logBase","root","eq","ne","lt","gt","le","ge"};
         std::istringstream in(text);std::string version;unsigned size,count,sc,context;
         auto bad=[](){throw std::invalid_argument("Invalid typed formula program");};
@@ -71,6 +71,7 @@ struct TypedFormulaProgram {
                 reg(i.target);
                 if(i.op==input){if(i.a>=inputs||(i.kind!=0&&i.kind!=5))bad();}
                 else if(i.op==load){if(i.a>=sc||states[i.a].kind!=i.kind)bad();}
+                else if(i.op==inputChanged){reg(i.a);if(i.kind!=6||i.b>=sc||states[i.b].kind!=4||(kinds[i.a]!=0&&kinds[i.a]!=5))bad();i.c=kinds[i.a];}
                 else if(i.op==sineWave){reg(i.a);if(kinds[i.a]!=6||i.kind!=5)bad();}
                 else if(i.op==copy||i.op==not_){reg(i.a);if(kinds[i.a]!=i.kind||(i.op==not_&&i.kind!=0))bad();}
                 else if(i.op==cast){reg(i.a);if(i.b>6||kinds[i.a]!=i.b)bad();}
@@ -107,6 +108,12 @@ struct TypedFormulaProgram {
             case constant:r[i.target]=i.value;break;case TypedFormulaProgram::input:r[i.target]=i.kind==0?formulaPack(input[i.a]!=0):formulaPack(input[i.a]);break;
             case TypedFormulaProgram::output:output[i.target]=formulaUnpack<float>(convert(r[i.a],i.kind,5));break;case copy:r[i.target]=r[i.a];break;case cast:r[i.target]=convert(r[i.a],i.b,i.kind);break;
             case load:r[i.target]=state[i.a];break;case store:state[i.target]=r[i.a];break;
+            case inputChanged:{
+                auto& previous=state[i.b];
+                r[i.target]=formulaPack(i.c==0?formulaInputDelta(previous,formulaUnpack<bool>(r[i.a]))
+                                             :formulaInputDelta(previous,formulaUnpack<float>(r[i.a])));
+                break;
+            }
             case jump:pc=i.target;break;case jz:if(!r[i.a])pc=i.target;break;case jnz:if(r[i.a])pc=i.target;break;case not_:r[i.target]=formulaPack(!r[i.a]);break;
             case sineWave:r[i.target]=formulaPack(context.sineWave(formulaUnpack<double>(r[i.a])));break;
             case sampleRate:r[i.target]=formulaPack(context.sampleRate);break;case blockSize:r[i.target]=context.blockSize;break;case sampleIndex:r[i.target]=context.sampleIndex;break;case samplePosition:r[i.target]=context.samplePosition;break;

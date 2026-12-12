@@ -15,6 +15,7 @@ final class TypedFormulaCompiler {
     static final Set<String> TYPES=Set.of("bool","int","uint","long","ulong","float","double","unsigned");
     static boolean isTyped(String source){
         var ts=FormulaCompiler.tokens(source);
+        for(int i=1;i<ts.size();i++)if(ts.get(i).text().equals("changed")&&ts.get(i-1).text().equals("."))return true;
         for(int i=0;i<ts.size();i++)if(Set.of("int","uint","long","ulong","double","unsigned","for","return","final","const","print","println","string").contains(ts.get(i).text())||TYPES.contains(ts.get(i).text())&&i+2<ts.size()&&ts.get(i+2).text().equals("(")||ts.get(i).text().equals("(")&&i+2<ts.size()&&TYPES.contains(ts.get(i+1).text())&&ts.get(i+2).text().equals(")"))return true;
         return false;
     }
@@ -29,6 +30,7 @@ final class TypedFormulaCompiler {
         final List<Token> ts; final List<Port> ports; final int version;
         final Map<String,V> vars=new LinkedHashMap<>();final Set<String> assigned=new HashSet<>(),used=new LinkedHashSet<>();
         final List<I> ins=new ArrayList<>();final List<S> states=new ArrayList<>();int at,registers,depth,serial;boolean body,contextual;
+        final Map<V,Integer> changedInputs=new LinkedHashMap<>();
         record Parameter(String name,K kind,boolean readOnly){}
         record Function(String name,K kind,List<Parameter> parameters,int body,int end){}
         record ReturnFrame(K kind,int register,List<Integer> jumps){}
@@ -54,7 +56,27 @@ final class TypedFormulaCompiler {
             while(!peek("")){if(definitions.containsKey(at)){at=definitions.get(at).end();continue;}cpp.append(statement());if(cpp.length()>1048576)throw fail("Generated formula exceeds 1 MiB");}
             index=0;for(var p:ports)if(p.output()){if(!assigned.contains(p.name()))throw fail("Output must be assigned on every path: "+p.name());var v=vars.get(p.name());emit("output",v.kind(),index++,v.reg(),0,0,"0");}
             for(int i=0;i<states.size();i++){var v=vars.get(states.get(i).name());emit("store",v.kind(),i,v.reg(),0,0,"0");cpp.append("context.typedState[").append(i).append("] = easyknack::formulaPack(").append(v.cpp()).append(");\n");}
-            var wire=new StringBuilder("FORM3 ").append(registers).append(' ').append(ins.size()).append(' ').append(states.size()).append(' ').append(contextual||!states.isEmpty()?1:0);
+            boolean sampleContext=contextual||!states.isEmpty();
+            int portInstructions=ports.size(), changeCount=changedInputs.size();
+            var changeCode=new StringBuilder();
+            var changeInstructions=new ArrayList<I>();
+            for(var entry:changedInputs.entrySet()){
+                V input=entry.getKey();
+                int register=entry.getValue(), slot=states.size();
+                if(slot>=64)throw fail("At most 64 state variables and changed inputs combined");
+                states.add(new S("$changed_"+input.port().name(),K.ULONG,"0"));
+                changeInstructions.add(new I("inputChanged",K.DOUBLE,register,input.reg(),slot,0,"0"));
+                changeCode.append("const double changed").append(register)
+                    .append(" = easyknack::formulaInputDelta(context.typedState[").append(slot)
+                    .append("], ").append(input.cpp()).append(");\n");
+            }
+            if(changeCount!=0){
+                for(int i=portInstructions;i<ins.size();i++)
+                    if(Set.of("jump","jz","jnz").contains(ins.get(i).op()))jump(i,ins.get(i).target()+changeCount);
+                ins.addAll(portInstructions,changeInstructions);
+                cpp.insert(0,changeCode);
+            }
+            var wire=new StringBuilder("FORM3 ").append(registers).append(' ').append(ins.size()).append(' ').append(states.size()).append(' ').append(sampleContext?1:0);
             for(var s:states)wire.append(' ').append(s.name()).append(' ').append(s.kind().ordinal()).append(' ').append(s.bits());
             for(var i:ins)wire.append(' ').append(i.op()).append(' ').append(i.kind().ordinal()).append(' ').append(i.target()).append(' ').append(i.a()).append(' ').append(i.b()).append(' ').append(i.c()).append(' ').append(i.value());
             return new Program(cpp.toString(),used,ports,List.of(),registers,List.of(),wire.toString(),contextual||!states.isEmpty());
@@ -86,11 +108,13 @@ final class TypedFormulaCompiler {
             return inlineFunction(f,args,token);
         }
         void validateFunctions(){
+            var savedChanges=new LinkedHashMap<>(changedInputs);
             int size=ins.size(),savedRegisters=registers,savedSerial=serial;boolean savedContext=contextual;var savedUsed=new LinkedHashSet<>(used);
             for(var f:functions.values()){
                 var args=new ArrayList<E>();for(var parameter:f.parameters())args.add(constant(parameter.kind(),"0"));
                 inlineFunction(f,args,ts.get(f.body()));
                 ins.subList(size,ins.size()).clear();registers=savedRegisters;serial=savedSerial;contextual=savedContext;used.clear();used.addAll(savedUsed);
+                changedInputs.clear();changedInputs.putAll(savedChanges);
             }
         }
         E inlineFunction(Function f,List<E> args,Token token){
@@ -132,6 +156,7 @@ final class TypedFormulaCompiler {
                 if(values.size()>=1024)throw new Failure(name,"Loop exceeds 1024 iterations");if(value<Integer.MIN_VALUE||value>Integer.MAX_VALUE)throw new Failure(name,"Loop counter overflow");values.add(value);value+=step;
             }
             int start=at;var outerVars=new LinkedHashMap<>(vars);var outerAssigned=new HashSet<>(assigned);var savedUsed=new LinkedHashSet<>(used);boolean savedContext=contextual;int instructions=ins.size(),savedRegisters=registers,savedSerial=serial,returnJumps=returns==null?0:returns.jumps().size();var code=new StringBuilder();
+            var savedChanges=values.isEmpty()?new LinkedHashMap<>(changedInputs):null;
             counters.add(name.text());
             try{
                 for(long iteration:values.isEmpty()?List.of(0L):values){
@@ -141,6 +166,7 @@ final class TypedFormulaCompiler {
                     if(code.length()>1048576)throw fail("Expanded loop exceeds 1 MiB");
                 }
                 if(values.isEmpty()){ins.subList(instructions,ins.size()).clear();registers=savedRegisters;serial=savedSerial;contextual=savedContext;used.clear();used.addAll(savedUsed);assigned.clear();assigned.addAll(outerAssigned);if(returns!=null)returns.jumps().subList(returnJumps,returns.jumps().size()).clear();code.setLength(0);}
+                if(savedChanges!=null){changedInputs.clear();changedInputs.putAll(savedChanges);}
                 vars.keySet().retainAll(outerVars.keySet());assigned.retainAll(outerVars.keySet());return code.toString();
             }finally{counters.remove(name.text());vars.remove(name.text());}
         }
@@ -296,6 +322,19 @@ final class TypedFormulaCompiler {
         E member(V v){
             if(v.port()==null||v.port().output())throw fail("Properties belong to inputs only");used.add(v.port().id());int slot=0;for(var p:ports){if(p==v.port())break;if(!p.output())slot++;}
             Token fieldToken=identifier();String name=fieldToken.text();
+            if(name.equals("changed")&&v.kind()!=K.BUFFER){
+                expect("(");
+                int register=changedInputs.computeIfAbsent(v,key->registers++);
+                E threshold;
+                if(peek(")"))threshold=constant(K.DOUBLE,"0");
+                else{
+                    if(v.kind()==K.BOOL)throw fail("A change threshold requires a numeric input");
+                    E argument=cast(expression(0),K.DOUBLE);
+                    threshold=operation(K.DOUBLE,K.DOUBLE,"std::abs("+argument.cpp()+")","abs",argument.reg(),0,0,"0");
+                }
+                expect(")");
+                return binary(">",new E(K.DOUBLE,"changed"+register,register),threshold);
+            }
             if(v.kind()!=K.BUFFER){if(name.equals(v.kind()==K.BOOL?"active":"value"))return new E(v.kind(),v.cpp(),v.reg());if(name.equals("rate")&&v.kind()==K.FLOAT)return operation(K.FLOAT,K.FLOAT,"context.rate("+slot+")","inputRate",0,0,0,""+slot);throw new Failure(fieldToken,"Invalid input property");}
             if(name.equals("size"))return operation(K.FLOAT,K.FLOAT,"context.size("+slot+")","bufferSize",0,0,0,""+slot);
             int field=List.of("begin","end","writePosition","sampleRate").indexOf(name.equals("writepos")?"writePosition":name);if(field>=0){contextual|=field!=3;return operation(K.FLOAT,K.FLOAT,"context.info("+slot+", "+field+")","bufferInfo",0,0,0,""+(slot*4+field));}

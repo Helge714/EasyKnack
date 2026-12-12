@@ -5,6 +5,16 @@
 #include <cstring>
 #include "FormulaNumeric.hpp"
 namespace easyknack {
+template<class T>
+inline double formulaInputDelta(std::uint64_t& previous,T input)noexcept {
+    // Bit 32 marks an initialized value, including zero.
+    const auto current=(std::uint64_t{1}<<32)|formulaPack(input==T(0)?T(0):input);
+    const auto old=previous;
+    previous=current;
+    if(old==0||old==current)return 0;
+    const double delta=std::abs(double(input)-double(formulaUnpack<T>(std::uint32_t(old))));
+    return std::isnan(delta)?std::numeric_limits<double>::infinity():delta;
+}
 // ABI 6: typed persistent state; no ownership or C++ containers cross DLL boundaries.
 struct FormulaContext {
     double sampleRate=48000;
