@@ -83,10 +83,21 @@ public final class AudioHostService implements AutoCloseable {
                 continue;
             }
             if (!latest.command().equals(sent)) return;
-            if ("OK BUSY".equals(client.command(frame.command()))) return;
+            try {
+                if ("OK BUSY".equals(client.command(frame.command()))) return;
+            } catch(AudioHostClient.CommandRejectedException rejected){
+                driverConfigurationError(rejected.getMessage());
+            }
             driverFrames.poll();
         }
     }
+
+    public void driverConfiguration(String command){
+        if(closed)return;
+        if(!driverFrames.offer(new DriverFrame(graph,command)))driverConfigurationError("Driver input queue full");
+    }
+
+    public void driverConfigurationError(String reason){status("Driver configuration: "+reason);}
 
     private String sent;
     private String sentDrivers;

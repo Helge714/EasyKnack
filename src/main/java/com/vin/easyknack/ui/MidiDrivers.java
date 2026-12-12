@@ -22,15 +22,21 @@ public final class MidiDrivers implements AutoCloseable {
     private record LiveRoute(Address address, DriverBinding binding,
                              List<ControlMetadata.Destination> destinations,
                              GLDriverTarget target, DriverRuntime runtime, boolean checkbox, List<DriverChoices.Choice> choices) {}
-    private record LiveRouting(List<LiveRoute> routes, AudioHostService host) {}
-    private volatile LiveRouting liveRouting=new LiveRouting(List.of(),null);
+    private record LiveRouting(List<LiveRoute> routes, AudioHostService host,
+            java.util.function.Function<Map<Address,GLNodeValue>,String> compile) {}
+    private final java.util.concurrent.ThreadPoolExecutor configurationWorker=new java.util.concurrent.ThreadPoolExecutor(
+            1,1,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(256),
+            task->{var thread=new Thread(task,"EasyKnack driver configuration");thread.setDaemon(true);return thread;});
+    private final Map<Address,GLNodeValue> configurationValues=new LinkedHashMap<>();
+    private boolean configurationDirty;
+    private volatile LiveRouting liveRouting=new LiveRouting(List.of(),null,null);
     private record DisplayValue(LiveRoute route, GLNodeValue value) {}
     private final java.util.concurrent.ConcurrentHashMap<Address,DisplayValue> displayValues =
             new java.util.concurrent.ConcurrentHashMap<>();
     private final javax.swing.Timer displayTimer=new javax.swing.Timer(33,e->publishDisplay());
     private final AutoCloseable liveMidi;
 
-    synchronized void installLiveRoutes(Map<String,List<ControlMetadata.Destination>> destinations,AudioHostService host){
+    synchronized void installLiveRoutes(Map<String,List<ControlMetadata.Destination>> destinations,AudioHostService host,java.util.function.Function<Map<Address,GLNodeValue>,String> compiler){
         var routes=new ArrayList<LiveRoute>();
         var candidates=new LinkedHashMap<Address,DriverBinding>();
         candidates.putAll(bindings());
@@ -45,7 +51,7 @@ public final class MidiDrivers implements AutoCloseable {
                 routes.add(new LiveRoute(address,binding,List.of(),target,previous==null?new DriverRuntime():previous.runtime(),false,List.of()));
                 return;
             }
-            if(output==null||target.kind()!=GLDriverTarget.Kind.NUMBER&&target.kind()!=GLDriverTarget.Kind.TOGGLE&&target.kind()!=GLDriverTarget.Kind.CHOICE)return;
+
             var previous=liveRouting.routes().stream().filter(route->route.address().equals(address)&&route.binding().equals(binding)).findFirst().orElse(null);
             var value=new double[]{previous==null?target.read():previous.target().read()};
             var editor=spec(address).editor();
@@ -55,9 +61,10 @@ public final class MidiDrivers implements AutoCloseable {
                 case TOGGLE -> GLDriverTarget.toggle(()->value[0],v->value[0]=v);
                 default -> GLDriverTarget.number(()->value[0],v->value[0]=v,target.minimum(),target.maximum(),target.integral());
             };
-            routes.add(new LiveRoute(address,binding,List.copyOf(output),local,previous==null?new DriverRuntime():previous.runtime(),editor instanceof Editor.CheckBox,choices));
+            routes.add(new LiveRoute(address,binding,output==null?List.of():List.copyOf(output),local,previous==null?new DriverRuntime():previous.runtime(),editor instanceof Editor.CheckBox,choices));
         });
-        liveRouting=new LiveRouting(List.copyOf(routes),host);
+        configurationValues.clear();
+        liveRouting=new LiveRouting(List.copyOf(routes),host,compiler);
         if(!displayTimer.isRunning())displayTimer.start();
     }
 
@@ -130,6 +137,8 @@ public final class MidiDrivers implements AutoCloseable {
                     ? GLNodeValue.of(route.choices().get((int)value).id())
                     : route.checkbox()?GLNodeValue.of(value!=0):GLNodeValue.of(value);
             displayValues.put(route.address(),new DisplayValue(route,display));
+            configurationValues.put(route.address(),display);
+            if(route.destinations().isEmpty())configurationDirty=true;
         }
     }
 
@@ -137,7 +146,24 @@ public final class MidiDrivers implements AutoCloseable {
         ManualTriggers.captureDriverTargets(action,id->frame.add(id+" 256 0"));
     }
 
-    private static void sendLiveFrame(LiveRouting routing,List<String> frame,long receivedNanos,int clock){
+    private void sendLiveFrame(LiveRouting routing,List<String> frame,long receivedNanos,int clock){
+        if(configurationDirty){
+            configurationDirty=false;
+            var values=Map.copyOf(configurationValues);
+            try{
+                configurationWorker.execute(()->{
+                    if(liveRouting!=routing)return;
+                    try{
+                        var command=routing.compile().apply(values);
+                        synchronized(this){if(liveRouting==routing)routing.host().driverConfiguration(command);}
+                    }catch(RuntimeException failure){
+                        if(liveRouting==routing)routing.host().driverConfigurationError(failure.getMessage());
+                    }
+                });
+            }catch(java.util.concurrent.RejectedExecutionException overflow){
+                routing.host().driverConfigurationError("Driver configuration queue full");
+            }
+        }
         if(!frame.isEmpty())routing.host().driverValues(receivedNanos,clock,frame.size()+" "+String.join(" ",frame));
     }
 
@@ -382,6 +408,6 @@ public final class MidiDrivers implements AutoCloseable {
         try{for(var entry:List.copyOf(external.entrySet()))if(spec(entry.getKey())!=null&&node(entry.getKey())!=null){var a=entry.getKey();owner.driverWrite(a.asset(),a.node(),a.property(),entry.getValue());}}
         finally{restoring=false;}
     }
-    void documentChanged(){liveRouting=new LiveRouting(List.of(),null);displayValues.clear();for(var dialog:List.copyOf(settings))dialog.close();osc.reset();external.clear();runtime.clear();pending.clear();cancelLearn();refresh();}
-    @Override public void close(){closed=true;displayTimer.stop();liveRouting=new LiveRouting(List.of(),null);displayValues.clear();try{liveMidi.close();}catch(Exception ignored){}for(var dialog:List.copyOf(settings))dialog.close();osc.close();timer.stop();cancelLearn();owner.history().removeListener(historyListener);owners.remove(owner.history());MidiDriverInput.release(this);try{subscription.close();}catch(Exception ignored){}}
+    void documentChanged(){liveRouting=new LiveRouting(List.of(),null,null);displayValues.clear();for(var dialog:List.copyOf(settings))dialog.close();osc.reset();external.clear();runtime.clear();pending.clear();cancelLearn();refresh();}
+    @Override public void close(){closed=true;configurationWorker.shutdownNow();displayTimer.stop();liveRouting=new LiveRouting(List.of(),null,null);displayValues.clear();try{liveMidi.close();}catch(Exception ignored){}for(var dialog:List.copyOf(settings))dialog.close();osc.close();timer.stop();cancelLearn();owner.history().removeListener(historyListener);owners.remove(owner.history());MidiDriverInput.release(this);try{subscription.close();}catch(Exception ignored){}}
 }

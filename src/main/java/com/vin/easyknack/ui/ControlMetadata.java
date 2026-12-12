@@ -78,22 +78,6 @@ public final class ControlMetadata {
             var slider = row.editor() instanceof UnitSlider unit ? unit.spec()
                     : row.editor() instanceof Editor.Slider spec ? spec : null;
             Integer port = bindings.get(row.key());
-            // A waveform selector maps stable choices to the host oscillator's table indexes.
-            if(definition instanceof OscillatorNode&&row.key().equals(OscillatorNode.WAVEFORM)){
-                var destinations=DRIVER_DESTINATIONS.get();
-                var assignment=node.properties().get(MidiDriverBinding.key(row.id()));
-                if(destinations!=null&&assignment instanceof GLNodeValue.MapValue map&&DriverBinding.read(assignment).enabled()){
-                    String origin=new NodeState(map.values()).text(DRIVER_ORIGIN,"");
-                    var choices=DriverChoices.of(row.editor());
-                    String selected=state.text(row.id(),"sine");
-                    for(int i=0;i<choices.size();i++)if(choices.get(i).id().equals(selected)&&!origin.isEmpty()){
-                        entries.add(new Entry(1,false,policy,i,null,false,"-"));
-                        destinations.computeIfAbsent(origin,key->new ArrayList<>()).add(new Destination(node.id().toString(),1,value->value));
-                        break;
-                    }
-                }
-                continue;
-            }
             boolean checkbox=row.editor() instanceof Editor.CheckBox;
             boolean numericSwitch=checkbox||row.editor() instanceof Editor.Toggle;
             if ((slider == null && !numericSwitch) || port == null) continue;

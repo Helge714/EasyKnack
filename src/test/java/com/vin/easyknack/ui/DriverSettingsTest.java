@@ -92,7 +92,7 @@ class DriverSettingsTest {
             MidiDriversTest.send(drivers,MidiDriversTest.cc(9),MidiDriversTest.cc(12));assertEquals(choice,workspace.workspace().currentGraph().snapshot().findNode(id).orElseThrow().properties().get("waveform").toJavaValue());
         }});
     }
-    @Test void savingNetworkScopeRetriesAReceiverBlockedByThePreviousAssignment()throws Exception{
+    @Test void localDriverAndNetworkPreviewShareTheSamePort()throws Exception{
         int port;try(var socket=new java.net.DatagramSocket(0)){port=socket.getLocalPort();}final int selectedPort=port;
         SwingUtilities.invokeAndWait(()->{try(var workspace=new WorkspaceController()){
             var definition=new ValueNode();var id=GLNodeId.random();workspace.workspace().currentGraph().edit("Value",e->e.addNode(new GLGraphNode(id,definition.registration().id(),definition.defaults())));
@@ -100,7 +100,7 @@ class DriverSettingsTest {
             var local=new OscInput.Endpoint("127.0.0.1",selectedPort);var network=new OscInput.Endpoint("0.0.0.0",selectedPort);
             drivers.assignDriver(address,new OscDriverBinding(local,"","/test",0,0,1,false,true,map,.5,false,null));
             try(var preview=OscInput.subscribe(network,event->{})){
-                assertFalse(preview.error().isEmpty());
+                assertEquals("",preview.error());
                 drivers.assignDriver(address,new OscDriverBinding(network,"","/test",0,0,1,false,true,map,.5,false,null));
                 assertEquals("",preview.error());
             }

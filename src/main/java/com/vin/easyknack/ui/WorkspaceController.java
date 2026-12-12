@@ -708,10 +708,46 @@ final class WorkspaceController implements AutoCloseable {
         ControlMetadata.DRIVER_DESTINATIONS.set(destinations);
         try {
             audio.update(audioGraph(),bakes.host());
-            midiDrivers.installLiveRoutes(destinations,audio);
+            midiDrivers.installLiveRoutes(destinations,audio,driverConfigurationCompiler());
         } finally {
             ControlMetadata.DRIVER_DESTINATIONS.remove();
         }
+    }
+
+    java.util.function.Function<java.util.Map<MidiDrivers.Address,com.vingame.glswing.node.model.GLNodeValue>,String> driverConfigurationCompiler() {
+        var assets=List.copyOf(composites.assets());
+        var descriptors=List.copyOf(composites.composites());
+        var rootSnapshot=graph.snapshot();
+        var policy=controlInterpolation;
+        return changes -> {
+            var contracts=com.vin.easyknack.nodes.NodeRegistry.executionContracts();
+            var registry=new GLCompositeGraphRegistry();
+            for(var asset:assets)registry.registerAsset(new GLNodeGraphAsset(asset.id(),asset.version(),asset.kind(),
+                    applyDriverConfiguration(asset.graph(),asset.id(),changes,contracts.definitions()),asset.viewState(),asset.metadata(),asset.compositeDescriptor()));
+            for(var descriptor:descriptors)if(registry.findComposite(descriptor.nodeTypeId()).isEmpty())registry.registerComposite(descriptor);
+            var snapshot=applyDriverConfiguration(rootSnapshot,MidiDrivers.ROOT,changes,contracts.definitions());
+            var root=ControlMetadata.prepare(new GLNodeGraphAsset("easyknack.root",1,GLNodeGraphAssetKind.PROJECT,snapshot,GLNodeEditorViewState.empty()),(id,key)->false);
+            var prepared=GroupCompiler.prepare(root,registry);
+            var flat=SpectralGroups.flatten(prepared,new GLCompositeExpansionLimits(16,256,512,10000));
+            var executable=com.vin.easyknack.graph.GraphExecutionPolicy.executable(flat.graph().orElseThrow(),contracts.types());
+            ControlMetadata.DRIVER_DESTINATIONS.set(new java.util.HashMap<>());
+            try(var scope=ControlMetadata.use(policy)){
+                return AudioGraphEncoder.encode(com.vin.easyknack.audio.FeedbackConnections.resolve(executable,contracts.types()).graph());
+            }finally{ControlMetadata.DRIVER_DESTINATIONS.remove();}
+        };
+    }
+
+    private static GLNodeGraphSnapshot applyDriverConfiguration(GLNodeGraphSnapshot snapshot,String asset,
+            java.util.Map<MidiDrivers.Address,com.vingame.glswing.node.model.GLNodeValue> changes,com.vin.easyknack.nodes.NodeRegistry definitions){
+        var changed=new java.util.HashSet<GLNodeId>();
+        var graph=new GLNodeGraph(snapshot);
+        graph.edit("Driver configuration",edit->changes.forEach((address,value)->{
+            if(address.asset().equals(asset)&&snapshot.findNode(address.node()).isPresent()){
+                edit.setExplicitProperty(address.node(),address.property(),value);
+                changed.add(address.node());
+            }
+        }));
+        return changed.isEmpty()?snapshot:definitions.normalize(graph.snapshot(),changed);
     }
 
     /** Always compile the root project, even while the UI navigates inside a composite. */

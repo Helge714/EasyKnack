@@ -61,21 +61,14 @@ struct OscillatorNode : NodeProcessor, Wavetables {
     void prepare(double rate, std::size_t) override { sampleSmoothing = 1 - std::exp(-1.0 / (.005 * rate)); }
     void processSample(ProcessContext& c) noexcept override {
         customResource=waveformResource(c.resource(1));
-        applyDriverWaveform(c);
         TriggerInput trigger(c,3,reset);
         renderPrepared(c.output,c.bufferSize,frequency,c.sampleRate,c.input(0),nullptr,true,sampleSmoothing,c.blockFrames,c.numericInput(0).stride,c.input(2),c.numericInput(2).stride,trigger.active()?&trigger:nullptr);
     }
     void process(ProcessContext& context) noexcept override {
         const double smoothing=sampleSmoothing?sampleSmoothing:1-std::exp(-1.0/(.005*context.sampleRate));
         customResource=waveformResource(context.resource(1));
-        applyDriverWaveform(context);
         TriggerInput trigger(context,3,reset);
         renderPrepared(context.output,context.bufferSize,frequency,context.sampleRate,context.input(0),nullptr,true,smoothing,context.blockFrames,context.numericInput(0).stride,context.input(2),context.numericInput(2).stride,trigger.active()?&trigger:nullptr);
-    }
-    void applyDriverWaveform(ProcessContext& context) noexcept {
-        if(customResource||!context.controls)return;
-        if(const auto* values=context.controls->input(1,waveform,context.sampleOffset))
-            waveform=static_cast<unsigned>(std::clamp(values[0],0.f,3.f));
     }
     void inheritState(const NodeProcessor& previous) noexcept override {
         phase = static_cast<const OscillatorNode&>(previous).phase;

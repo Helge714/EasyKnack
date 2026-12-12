@@ -2,7 +2,9 @@
 
 ## Unreleased - 0.5.0
 
-- Route Oscillator waveform choices through the live MIDI and OSC driver path. Fix clearing limits on copied group slider editors. Rebuild the audio host.
+- Share OSC sockets by UDP port so local and network subscriptions can coexist. Local subscriptions still accept only loopback traffic.
+
+- Prepare MIDI and OSC choice and configuration changes on a background worker using the standard graph encoder. Fix clearing limits on copied group slider editors. Rebuild the audio host.
 
 - Schedule OSC and MIDI driver trigger edges in the same timestamped frames as numeric values. Route switches through this path when they have a scalar host input. Rebuild the audio host.
 
