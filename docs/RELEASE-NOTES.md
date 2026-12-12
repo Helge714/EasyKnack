@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Show group display names in the graph navigation path.
+
 - Allow concatenating literals and previously declared string constants in Formula const string initializers.
 
 - Keep editing keys available while Formula completion is open and normalize spacing before inline control bodies.
