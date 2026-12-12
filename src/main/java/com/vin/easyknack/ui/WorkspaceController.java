@@ -155,7 +155,9 @@ final class WorkspaceController implements AutoCloseable {
         });
         formulas=new FormulaRuntime(this::syncAudio);
         workspace.setCompositeEditorFactory(asset->FormulaGroups.isFormula(asset)?formulaEditors.computeIfAbsent(asset.id(),id->new FormulaEditorPanel(id,composites,history,formulas,this::syncAudio)):null);
-        openExample();
+        workspace.openDocument(AppText.text("untitled"), StarterDocument.create());
+        graph = workspace.currentGraph();
+        history.reset();
         workspace.editor().addNodeEditorListener(new com.vingame.glswing.node.GLNodeEditorListener() {
             @Override public void selectionChanged(com.vingame.glswing.node.GLNodeEditor editor) { guardActions(); prepareBakeInspector(); }
         });
@@ -415,25 +417,6 @@ final class WorkspaceController implements AutoCloseable {
                         .map(n -> !MissingPlugins.missing(n.typeId(),composites)&&NodeRegistry.find(n.typeId()).map(BasicNode::isMuteable).orElse(true)).orElse(true)),this::editGroup));
     }
 
-    private void openExample() {
-        GLNodeId source = GLNodeId.random(), gain = GLNodeId.random(), output = GLNodeId.random();
-        graph.edit("Beispielgraph", edit -> {
-            edit.addNode(exampleNode(source, new OscillatorNode()));
-            edit.addNode(exampleNode(gain, new GainNode()));
-            edit.addNode(exampleNode(output, new OutputNode()));
-            edit.addConnection(connection(source, gain));
-            edit.addConnection(connection(gain, output));
-        });
-        var initialView = new GLNodeEditorViewState(Map.of(
-                source, new GLNodeViewState(70, 140),
-                gain, new GLNodeViewState(390, 200),
-                output, new GLNodeViewState(710, 140)));
-        workspace.openDocument("Audio Graph", new com.vingame.glswing.node.document.GLNodeGraphDocument(
-                new GLNodeGraphAsset("easyknack.root", 1, GLNodeGraphAssetKind.PROJECT, graph.snapshot(), initialView)));
-        graph = workspace.currentGraph();
-        history.reset();
-    }
-
     boolean preserveUnusedGroups;
     boolean experimentalFeatures;
     ControlInterpolationSettings controlInterpolation=ControlInterpolationSettings.DEFAULT;
@@ -552,15 +535,6 @@ final class WorkspaceController implements AutoCloseable {
         if(measurementRecorders!=null)measurementRecorders.documentChanged();
         history.reset(); guardActions(); syncAudio();
         if(DocumentCompatibility.missing(document).isEmpty())bakes.restore(document);
-    }
-
-    private GLGraphNode exampleNode(GLNodeId id, BasicNode definition) {
-        return new GLGraphNode(id, definition.registration().id(), definition.defaults());
-    }
-
-    private GLGraphConnection connection(GLNodeId output, GLNodeId input) {
-        return new GLGraphConnection(GLNodeConnectionId.random(),
-                new GLNodeEndpoint(output, "audio-out"), new GLNodeEndpoint(input, "audio-in"));
     }
 
     void paste() {

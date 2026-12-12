@@ -63,7 +63,19 @@ final class ProjectStartPanel extends GLContainer {
         open.setToolTipText(entry == null ? "" : entry.path().toString());
     }
 
-    @Override protected void record(GLContext2D context) {}
+    float preferredHeight() {
+        return entries.isEmpty() ? 146 : 116 + Math.min(290, entries.size() * 27) + 60;
+    }
+
+    @Override protected void record(GLContext2D context) {
+        var theme = getGLTheme();
+        var values = theme.values();
+        float radius = 10;
+        context.fillRoundRect(0, 0, getWidth(), getHeight(), radius,
+                values.getColor("palette.surface", theme.buttonStyle().background()));
+        context.drawRoundRect(0, 0, getWidth(), getHeight(), radius,
+                values.getColor("dialog.border"));
+    }
 
     @Override protected void resized(float width, float height) {
         float margin = 20;
@@ -74,7 +86,7 @@ final class ProjectStartPanel extends GLContainer {
         openFile.setBounds(left + button + 8, 24, button, 30);
         heading.setBounds(left, 74, content, 28);
         empty.setBounds(left, 108, content, 28);
-        float listHeight = Math.min(340, Math.max(0, height - 166));
+        float listHeight = Math.max(0, height - 166);
         scroll.setBounds(left, 108, content, listHeight);
         float actions = 116 + listHeight;
         open.setBounds(left, actions, button, 30);

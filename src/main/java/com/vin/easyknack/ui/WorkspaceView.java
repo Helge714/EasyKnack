@@ -82,13 +82,13 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     }
     private final AnalysisFocusView analysisFocus=new AnalysisFocusView(this::closeAnalysis);
     @Override public void openAnalysis(com.vin.easyknack.nodes.AnalysisEditor.Plot source){
-        projectStart.setVisible(false);
+        projectStartOverlay.setVisible(false);
         workspace.setVisible(false);analysisFocus.open(source);resized(getWidth(),getHeight());
     }
     void closeAnalysis(){
         analysisFocus.clear();
-        workspace.setVisible(!projectStart.isVisible());
-        if(workspace.isVisible())requestGLFocus(workspace.editor());
+        workspace.setVisible(true);
+        if(!projectStartOverlay.isVisible())requestGLFocus(workspace.editor());
     }
     com.vingame.glswing.node.GLNode activeNode(){return workspace.editor().getActiveNode();}
     private final GLMenuBar menuBar = new GLMenuBar();
@@ -103,6 +103,18 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     private final RecentProjects recentProjects = new RecentProjects();
     private final GLPopupMenu recentMenu = new GLPopupMenu();
     private final ProjectStartPanel projectStart;
+    private final GLContainer projectStartOverlay = new GLContainer() {
+        @Override protected void record(GLContext2D context) {
+            context.fillRect(0, 0, getWidth(), getHeight(), new java.awt.Color(0, 0, 0, 38));
+        }
+        @Override public void mousePressed(com.vingame.glswing.input.GLMouseEvent event) {
+            dismissProjectStart();
+            event.consume();
+        }
+        @Override protected void resized(float width, float height) {
+            layoutProjectStart(width, height);
+        }
+    };
     private final VolumeKeyOverlay volumeOverlay;
     private final GLLabel status = new GLLabel(
             com.vin.easyknack.i18n.AppText.literal("Audio gestoppt · Audio → Start · Parameter im Inspector bearbeiten"));
@@ -125,10 +137,11 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         documents = new DocumentActions(controller, this, window,pluginActivity::setPhase);
         projectStart = new ProjectStartPanel(documents::newDocument, documents::open, this::openRecent,
                 entry -> changeRecent(entry, true), entry -> changeRecent(entry, false));
-        projectStart.setVisible(false);
+        projectStartOverlay.setVisible(false);
+        projectStartOverlay.addGL(projectStart);
         documents.onDocumentOpened(source -> {
             if(source != null) recentProjects.opened(source);
-            projectStart.setVisible(false);
+            projectStartOverlay.setVisible(false);
             closeAnalysis();
             refreshRecentProjects();
         });
@@ -226,7 +239,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         menuBar.addMenu(AppText.text("help"), HelpMenu.create(this));
         addGL(workspace);
         addGL(analysisFocus);
-        addGL(projectStart);
+        addGL(projectStartOverlay);
 
         addGL(audioLoad);
         addGL(diagnostics);
@@ -238,13 +251,25 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
 
     private void showProjectStart() {
         refreshRecentProjects();
-        projectStart.setVisible(true);
-        workspace.setVisible(false);
+        projectStartOverlay.setVisible(true);
+    }
+
+    private void dismissProjectStart() {
+        projectStartOverlay.setVisible(false);
+        requestGLFocus(workspace.editor());
+    }
+
+    private void layoutProjectStart(float width, float height) {
+        if (projectStart == null) return;
+        float panelWidth = Math.min(700, Math.max(0, width - 32));
+        float panelHeight = Math.min(projectStart.preferredHeight(), Math.max(0, height - 24));
+        projectStart.setBounds((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
     }
 
     private void refreshRecentProjects() {
         var entries = recentProjects.entries();
         projectStart.refresh(entries);
+        layoutProjectStart(projectStartOverlay.getWidth(), projectStartOverlay.getHeight());
         recentMenu.removeAllItems();
         if (entries.isEmpty()) recentMenu.addItem(AppText.text("recent.empty"), event -> {}).setEnabled(false);
         for (var entry : entries) {
@@ -313,7 +338,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         diagnostics.setBounds(0,bottom-diagnosticHeight,width,diagnosticHeight);
         workspace.setBounds(0,34,width,Math.max(0,bottom-34-diagnosticHeight));
         analysisFocus.setBounds(0,34,width,Math.max(0,bottom-34-diagnosticHeight));
-        if (projectStart != null) projectStart.setBounds(0,34,width,Math.max(0,bottom-34-diagnosticHeight));
+        if (projectStartOverlay != null) projectStartOverlay.setBounds(0,34,width,Math.max(0,bottom-34-diagnosticHeight));
         float loadWidth=Math.min(460,width*.48f);
         audioLoad.setBounds(width-loadWidth-8,bottom,loadWidth,28);
         status.setBounds(12,bottom,Math.max(0,width-loadWidth-28),32);

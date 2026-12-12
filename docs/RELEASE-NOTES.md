@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Show recent projects in a dismissible overlay and use the same starter graph at launch and for File → New.
+
 - Add a startup project screen and File → Open Recent, with persistent pins and paths for duplicate names.
 
 - Show group display names in the graph navigation path.

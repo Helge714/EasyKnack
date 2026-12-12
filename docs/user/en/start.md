@@ -6,13 +6,13 @@ Use `EasyKnack-Setup-<version>-x64.exe` to install; `EasyKnack.exe` starts the a
 
 Setup checks Java before copying application files. If no compatible JDK is found, you can select its folder or explicitly start an external JDK installation. Cancelling stops setup; Java remains separately installed.
 
-Choose **File → New**, select your device and a low volume on **Audio Output**, then start audio. The initial graph connects an Oscillator to the output. Use Audio Input for a microphone or external signal.
+Choose **File → New**, select your device and a low volume on **Audio Output**, then start audio. Both startup and File → New use the same graph with Oscillator, Gain and Audio Output. Use Audio Input for a microphone or external signal.
 
 Add nodes from the Add menu. Drag an output to a compatible input; warnings explain rejected connections. The Inspector shows the selection's settings. **N** toggles it; **Ctrl+Shift+L** arranges the current graph. Menus show other shortcuts. Hiding reduces clutter but does not stop processing.
 
 Save as `.knack`. Examples open a new document; save your variations under a new name. Undo/Redo belongs to the open graph; saving covers the whole document. Camera movement alone does not mark it modified. After a crash, startup offers available recovery snapshots; they do not replace regular saving.
 
-The startup screen and **File → Recently opened** share the same project list. Pin projects to keep them at the top. Use **Manage projects** in the menu to pin, unpin, or remove an entry. Projects with identical file names show their folders.
+Click the graph outside the startup overlay to dismiss it. The startup overlay and **File → Recently opened** share the same project list. Pin projects to keep them at the top. Use **Manage projects** in the menu to pin, unpin, or remove an entry. Projects with identical file names show their folders.
 
 ## Audio and files
 

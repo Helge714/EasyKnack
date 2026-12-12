@@ -12,7 +12,7 @@ Füge Nodes über das Add-Menü hinzu. Ziehe vom Ausgang zum passenden Eingang; 
 
 Speichere als `.knack`. Beispiele öffnen ein neues Dokument; speichere eigene Varianten unter einem neuen Namen. Undo/Redo gilt für den geöffneten Graphen, Speichern für das gesamte Dokument. Kamerabewegungen allein machen ein Dokument nicht geändert. Nach einem Absturz bietet der nächste Start vorhandene Wiederherstellungskopien an; sie ersetzen kein regelmäßiges Speichern.
 
-Startbildschirm und **Datei → Zuletzt geöffnet** verwenden dieselbe Projektliste. Angeheftete Projekte bleiben oben. Im Menü kannst du Einträge unter **Projekte verwalten** anheften, lösen oder aus der Liste entfernen. Bei gleichen Dateinamen zeigt EasyKnack zusätzlich den Ordner.
+Klicke zum Schließen der Startübersicht neben den Dialog in den Graphen. Beim Start und unter **Datei → Neu** erscheint derselbe Graph mit Oszillator, Gain und Audio Output. Startübersicht und **Datei → Zuletzt geöffnet** verwenden dieselbe Projektliste. Angeheftete Projekte bleiben oben. Im Menü kannst du Einträge unter **Projekte verwalten** anheften, lösen oder aus der Liste entfernen. Bei gleichen Dateinamen zeigt EasyKnack zusätzlich den Ordner.
 
 ## Audio und Dateien
 
