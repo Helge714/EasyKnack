@@ -33,6 +33,7 @@ final class DocumentActions implements AutoCloseable {
     private GLNodeGraphDocument checkpoint;
     private boolean initialViewCheckpointScheduled;
     private Path path;
+    private java.util.function.Consumer<Path> documentOpened = source -> {};
     private boolean busy, closed;
     private com.vin.easyknack.plugins.PluginManager.BuildControl pluginBuild;
     private long examplesGeneration;
@@ -75,17 +76,25 @@ final class DocumentActions implements AutoCloseable {
         });
     }
     boolean canOpenExternal() { return !busy && !closed && closeDecision == null; }
+    void onDocumentOpened(java.util.function.Consumer<Path> listener) {
+        documentOpened = listener;
+    }
+
+    private void activateDocument(Path source, GLNodeGraphDocument document) {
+        controller.openDocument(source.getFileName().toString(), document);
+        path = source;
+        checkpoint = NodeDocuments.comparable(controller.snapshotDocument());
+        updateTitle();
+        documentOpened.accept(source);
+    }
     /** Startup only: no user document exists to discard before the window is shown. */
     void openInitial(Path source) {
         if (window.isShowing()) throw new IllegalStateException("Initial document must load before showing the workspace");
         var document = files.read(source).toCompletableFuture().join();
         if(!DocumentCompatibility.warnings(document).isEmpty()){
-            EventQueue.invokeLater(()->{busy=true;onUi(confirmCompatibility(document),(accepted,failure)->{busy=false;if(Boolean.TRUE.equals(accepted)){try{controller.openDocument(source.getFileName().toString(),document);path=source;checkpoint=NodeDocuments.comparable(controller.snapshotDocument());updateTitle();}catch(RuntimeException invalid){error(GLDocumentOperation.OPEN,source,invalid);}}});});return;
+            EventQueue.invokeLater(()->{busy=true;onUi(confirmCompatibility(document),(accepted,failure)->{busy=false;if(Boolean.TRUE.equals(accepted)){try{activateDocument(source,document);}catch(RuntimeException invalid){error(GLDocumentOperation.OPEN,source,invalid);}}});});return;
         }
-        controller.openDocument(source.getFileName().toString(), document);
-        path = source;
-        checkpoint = NodeDocuments.comparable(controller.snapshotDocument());
-        updateTitle();
+        activateDocument(source, document);
     }
     CompletionStage<Boolean> openExternal(Path source) {
         var result = new CompletableFuture<Boolean>();
@@ -101,8 +110,7 @@ final class DocumentActions implements AutoCloseable {
             onUi(requestClose(), (proceed, closeFailure) -> {
                 if (!Boolean.TRUE.equals(proceed)) { result.complete(false); return; }
                 try {
-                    controller.openDocument(source.getFileName().toString(), document);
-                    path = source; checkpoint = NodeDocuments.comparable(controller.snapshotDocument()); updateTitle();
+                    activateDocument(source, document);
                     result.complete(true);
                 } catch (RuntimeException invalid) { error(GLDocumentOperation.OPEN, source, invalid); result.complete(false); }
             });
@@ -152,6 +160,7 @@ final class DocumentActions implements AutoCloseable {
     void restoreSnapshot(RecoveryStore.Entry entry){
         controller.openDocument(entry.original()==null?AppText.text("untitled"):entry.original().getFileName().toString(),entry.document());
         path=entry.original();checkpoint=null;recoveredEntry=entry;lastRecovery=null;recoveryGeneration++;updateTitle();
+        documentOpened.accept(null);
     }
     Path currentPath(){return path;}
     void applyRecoverySettings(){
@@ -241,6 +250,7 @@ final class DocumentActions implements AutoCloseable {
             try {
                 controller.openDocument(title, example.get());
                 path = null; checkpoint = NodeDocuments.comparable(controller.snapshotDocument()); updateTitle();
+                documentOpened.accept(null);
             } catch (RuntimeException invalid) { error(GLDocumentOperation.OPEN, null, invalid); }
         });
     }
@@ -298,7 +308,9 @@ final class DocumentActions implements AutoCloseable {
         onUi(files.write(destination, DocumentSettings.forSave(snapshot)), (saved, failure) -> {
             busy = false;
             if (failure != null) { error(GLDocumentOperation.SAVE, destination, failure); result.complete(false); return; }
-            clearRecovery();path = saved; checkpoint = NodeDocuments.comparable(snapshot); updateTitle(); result.complete(true);
+            clearRecovery();path = saved; checkpoint = NodeDocuments.comparable(snapshot); updateTitle();
+            documentOpened.accept(saved);
+            result.complete(true);
         });
     }
     CompletionStage<Boolean> finishPluginDeletions(GLParent dialogOwner,Runnable cancelled){return finishPluginDeletions(dialogOwner,cancelled,com.vin.easyknack.plugins.PluginManager.current());}

@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add a startup project screen and File → Open Recent, with persistent pins and paths for duplicate names.
+
 - Show group display names in the graph navigation path.
 
 - Allow concatenating literals and previously declared string constants in Formula const string initializers.

@@ -54,7 +54,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
             if (!pending.isEmpty()) {
                 documents.openInitial(pending.getFirst());
                 pending.removeFirst();
-            }
+            } else showProjectStart();
         } catch (Exception failure) {
             // Keep failed files queued so the regular open action displays its error.
             failure.printStackTrace();
@@ -82,9 +82,14 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     }
     private final AnalysisFocusView analysisFocus=new AnalysisFocusView(this::closeAnalysis);
     @Override public void openAnalysis(com.vin.easyknack.nodes.AnalysisEditor.Plot source){
+        projectStart.setVisible(false);
         workspace.setVisible(false);analysisFocus.open(source);resized(getWidth(),getHeight());
     }
-    void closeAnalysis(){analysisFocus.clear();workspace.setVisible(true);requestGLFocus(workspace.editor());}
+    void closeAnalysis(){
+        analysisFocus.clear();
+        workspace.setVisible(!projectStart.isVisible());
+        if(workspace.isVisible())requestGLFocus(workspace.editor());
+    }
     com.vingame.glswing.node.GLNode activeNode(){return workspace.editor().getActiveNode();}
     private final GLMenuBar menuBar = new GLMenuBar();
     private final GLLabel heading = new GLLabel(com.vin.easyknack.i18n.AppText.literal("EASYKNACK  /  Audio Graph"));
@@ -95,6 +100,9 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
     private final AudioDiagnosticsPanel diagnostics=new AudioDiagnosticsPanel(()->controller.resetDiagnostics());
     private final GLNodeWorkspace workspace = controller.workspace();
     private final DocumentActions documents;
+    private final RecentProjects recentProjects = new RecentProjects();
+    private final GLPopupMenu recentMenu = new GLPopupMenu();
+    private final ProjectStartPanel projectStart;
     private final VolumeKeyOverlay volumeOverlay;
     private final GLLabel status = new GLLabel(
             com.vin.easyknack.i18n.AppText.literal("Audio gestoppt · Audio → Start · Parameter im Inspector bearbeiten"));
@@ -115,6 +123,15 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         audioLoad.setToolTipText(com.vin.easyknack.i18n.AppText.literal("Open render diagnostics"));
         audioLoad.addActionListener(e->toggleDiagnostics());
         documents = new DocumentActions(controller, this, window,pluginActivity::setPhase);
+        projectStart = new ProjectStartPanel(documents::newDocument, documents::open, this::openRecent,
+                entry -> changeRecent(entry, true), entry -> changeRecent(entry, false));
+        projectStart.setVisible(false);
+        documents.onDocumentOpened(source -> {
+            if(source != null) recentProjects.opened(source);
+            projectStart.setVisible(false);
+            closeAnalysis();
+            refreshRecentProjects();
+        });
         var editor = workspace.editor();
         editor.setName("Audio Nodeeditor");
         editor.setZoomRange(0.25f, 2.5f);
@@ -122,6 +139,8 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         GLPopupMenu file = new GLPopupMenu();
         file.addItem(AppText.text("new"),event->{closeAnalysis();documents.newDocument();}).setShortcutAction("document.new");
         file.addItem(AppText.text("open"), event -> {closeAnalysis();documents.open();}).setShortcutAction("document.open");
+        file.addSubMenu(AppText.text("recent.title"), recentMenu);
+        refreshRecentProjects();
         file.addItem(AppText.text("save"), event -> documents.save(false)).setShortcutAction("document.save");
         file.addItem(AppText.text("saveAs"), event -> documents.save(true)).setShortcutAction("document.save-as");
         examples.addItem(AppText.text("examples.loading"), event -> documents.populateExamples(examples, this::closeAnalysis));
@@ -207,6 +226,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         menuBar.addMenu(AppText.text("help"), HelpMenu.create(this));
         addGL(workspace);
         addGL(analysisFocus);
+        addGL(projectStart);
 
         addGL(audioLoad);
         addGL(diagnostics);
@@ -214,6 +234,47 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         addGL(status);
         addGL(menuBar);
         applyShortcutBindings();
+    }
+
+    private void showProjectStart() {
+        refreshRecentProjects();
+        projectStart.setVisible(true);
+        workspace.setVisible(false);
+    }
+
+    private void refreshRecentProjects() {
+        var entries = recentProjects.entries();
+        projectStart.refresh(entries);
+        recentMenu.removeAllItems();
+        if (entries.isEmpty()) recentMenu.addItem(AppText.text("recent.empty"), event -> {}).setEnabled(false);
+        for (var entry : entries) {
+            String label = (entry.pinned() ? AppText.text("recent.pinnedPrefix") : "") + RecentProjects.label(entry, entries);
+            recentMenu.addItem(label, event -> openRecent(entry)).setToolTipText(entry.path().toString());
+        }
+        if (!entries.isEmpty()) {
+            recentMenu.addSeparator();
+            var manage = new GLPopupMenu();
+            for (var entry : entries) {
+                var actions = new GLPopupMenu();
+                actions.addItem(AppText.text(entry.pinned() ? "recent.unpin" : "recent.pin"), event -> changeRecent(entry, true));
+                actions.addItem(AppText.text("recent.remove"), event -> changeRecent(entry, false));
+                manage.addSubMenu(RecentProjects.label(entry, entries), actions);
+            }
+            recentMenu.addSubMenu(AppText.text("recent.manage"), manage);
+        }
+    }
+
+    private void openRecent(RecentProjects.Entry entry) {
+        if (entry == null) return;
+        closeAnalysis();
+        documents.openExternal(entry.path());
+    }
+
+    private void changeRecent(RecentProjects.Entry entry, boolean pin) {
+        if (entry == null) return;
+        if (pin) recentProjects.togglePin(entry.path());
+        else recentProjects.remove(entry.path());
+        refreshRecentProjects();
     }
 
     void previewCurvature(double value){displayedCurvature=value;ConnectionAppearance.apply(workspace.editor(),value);}
@@ -238,6 +299,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         controller.refreshAppearance();
         previewCurvature(displayedCurvature);
         LiveLanguage.refresh(this);
+        refreshRecentProjects();
         audioLoad.setGLStyle(audioLoad.getGLStyle().withBackground(ApplicationTheme.current().theme().menuBarStyle().background()).withBorder(0,new java.awt.Color(0,0,0,0)));
         resized(getWidth(),getHeight());
     }
@@ -251,6 +313,7 @@ public final class WorkspaceView extends GLContainer implements AutoCloseable, c
         diagnostics.setBounds(0,bottom-diagnosticHeight,width,diagnosticHeight);
         workspace.setBounds(0,34,width,Math.max(0,bottom-34-diagnosticHeight));
         analysisFocus.setBounds(0,34,width,Math.max(0,bottom-34-diagnosticHeight));
+        if (projectStart != null) projectStart.setBounds(0,34,width,Math.max(0,bottom-34-diagnosticHeight));
         float loadWidth=Math.min(460,width*.48f);
         audioLoad.setBounds(width-loadWidth-8,bottom,loadWidth,28);
         status.setBounds(12,bottom,Math.max(0,width-loadWidth-28),32);

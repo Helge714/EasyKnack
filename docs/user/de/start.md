@@ -12,6 +12,8 @@ Füge Nodes über das Add-Menü hinzu. Ziehe vom Ausgang zum passenden Eingang; 
 
 Speichere als `.knack`. Beispiele öffnen ein neues Dokument; speichere eigene Varianten unter einem neuen Namen. Undo/Redo gilt für den geöffneten Graphen, Speichern für das gesamte Dokument. Kamerabewegungen allein machen ein Dokument nicht geändert. Nach einem Absturz bietet der nächste Start vorhandene Wiederherstellungskopien an; sie ersetzen kein regelmäßiges Speichern.
 
+Startbildschirm und **Datei → Zuletzt geöffnet** verwenden dieselbe Projektliste. Angeheftete Projekte bleiben oben. Im Menü kannst du Einträge unter **Projekte verwalten** anheften, lösen oder aus der Liste entfernen. Bei gleichen Dateinamen zeigt EasyKnack zusätzlich den Ordner.
+
 ## Audio und Dateien
 
 WASAPI verwendet Windows-Geräte; ASIO benötigt einen installierten passenden Treiber. Gerätestärke am WASAPI-Ausgang verändert den Windows-Endpunkt; Gain verändert das Signal im Graphen. Copy-Aufnahme von System-/Anwendungsaudio lässt den ursprünglichen Wiedergabeweg bestehen. Für ausschließlich bearbeiteten Ton leite die Quellanwendung über ein separat installiertes virtuelles Kabel zu EasyKnack und von dort zum physischen Ausgang.

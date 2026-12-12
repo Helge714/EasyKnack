@@ -12,6 +12,8 @@ Add nodes from the Add menu. Drag an output to a compatible input; warnings expl
 
 Save as `.knack`. Examples open a new document; save your variations under a new name. Undo/Redo belongs to the open graph; saving covers the whole document. Camera movement alone does not mark it modified. After a crash, startup offers available recovery snapshots; they do not replace regular saving.
 
+The startup screen and **File → Recently opened** share the same project list. Pin projects to keep them at the top. Use **Manage projects** in the menu to pin, unpin, or remove an entry. Projects with identical file names show their folders.
+
 ## Audio and files
 
 WASAPI uses Windows devices; ASIO requires a suitable installed driver. Device volume on a WASAPI output changes the Windows endpoint; Gain changes the graph signal. Copy capture of system/application audio preserves the original playback route. For processed-only sound, route the source through a separately installed virtual cable into EasyKnack, then to the physical output.
