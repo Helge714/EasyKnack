@@ -17,6 +17,7 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
     private final NodeTooltipLabel status=new NodeTooltipLabel(""),ports=new NodeTooltipLabel("");
     private final javax.swing.Timer debounce=new javax.swing.Timer(350,e->apply());
     private final GLCheckBox showConsole=new GLCheckBox("Console");
+    private final GLCheckBox pauseConsole=new GLCheckBox(AppText.text("formula.pauseConsole"));
     private final GLTextArea console=new GLTextArea();
     private long consoleRevision=-1;
     private final javax.swing.Timer consoleTimer=new javax.swing.Timer(100,e->refreshConsole());
@@ -28,6 +29,13 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
         consoleRevision=revision;
         console.setText(com.vin.easyknack.audio.FormulaConsole.text());
         console.setCaretPosition(console.getText().length());
+    }
+
+    private void updateConsoleTimer(){
+        if(showConsole.isSelected()&&!pauseConsole.isSelected()){
+            refreshConsole();
+            consoleTimer.start();
+        }else consoleTimer.stop();
     }
     private boolean updating;private Object schema;private String error="";
     FormulaEditorPanel(String id,GLCompositeGraphRegistry groups,GLHistoryManager history,FormulaRuntime runtime,Runnable changed){
@@ -47,14 +55,14 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
     }
     private void initialize(){
         code=FormulaEditorPreparation.acquire();
-        for(var c:List.of(code,apply,format,live,ports,showConsole,console))addGL(c);debounce.setRepeats(false);
+        for(var c:List.of(code,apply,format,live,ports,showConsole,pauseConsole,console))addGL(c);debounce.setRepeats(false);
         console.setEditable(false);
         console.setVisible(false);
         showConsole.addActionListener(e->{
-            if(showConsole.isSelected()){refreshConsole();consoleTimer.start();}
-            else consoleTimer.stop();
+            updateConsoleTimer();
             resized(getWidth(),getHeight());
         });
+        pauseConsole.addActionListener(e->updateConsoleTimer());
         var initial=asset();
         code.configureDocument(java.net.URI.create("easyknack-formula:/"+assetId),new FormulaLanguage(FormulaGroups.ports(initial),FormulaGroups.version(initial)));
         code.setNavigationHandler(location->{if("easyknack-formula-help".equals(location.uri().getScheme()))DocumentationViewer.show(code,"user/en/formula-language.md",location.uri().getPath().substring(1));});
@@ -85,9 +93,11 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
     }
     private void replace(GLNodeGraphAsset a){groups.replaceAsset(a);refresh();changed.run();}
     @Override protected void resized(float w,float h){if(code==null){status.setBounds(12,12,Math.max(0,w-24),40);return;}apply.setBounds(12,10,110,28);format.setBounds(130,10,110,28);live.setBounds(252,10,140,28);ports.setBounds(12,44,Math.max(0,w-24),24);showConsole.setBounds(370,10,110,28);
-        float consoleHeight=showConsole.isSelected()?Math.min(150,Math.max(0,(h-118)/3)):0;
+        float consoleHeight=showConsole.isSelected()?28+Math.min(150,Math.max(0,(h-146)/3)):0;
         console.setVisible(showConsole.isSelected());
-        console.setBounds(12,h-40-consoleHeight,Math.max(0,w-24),consoleHeight);
+        pauseConsole.setVisible(showConsole.isSelected());
+        pauseConsole.setBounds(12,h-40-consoleHeight,Math.max(0,w-24),28);
+        console.setBounds(12,h-12-consoleHeight,Math.max(0,w-24),Math.max(0,consoleHeight-28));
         code.setBounds(12,74,Math.max(0,w-24),Math.max(0,h-118-consoleHeight));status.setBounds(12,Math.max(0,h-34),Math.max(0,w-24),24);}
     @Override protected void record(com.vingame.glswing.rendering.GLContext2D c){}
     public void close(){closed=true;consoleTimer.stop();debounce.stop();if(code!=null)code.clearDiagnosticProvider();}

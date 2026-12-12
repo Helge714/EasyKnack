@@ -10,7 +10,7 @@ namespace easyknack {
 struct FormulaPrintRecord {
     std::array<char,193> prefix{}, suffix{};
     double value=0;
-    bool numeric=false, newline=true;
+    bool numeric=false, newline=true, booleanValue=false;
 };
 inline std::array<FormulaPrintRecord,256> formulaPrintQueue{};
 inline std::atomic<unsigned> formulaPrintRead{0},formulaPrintWrite{0};
@@ -44,7 +44,7 @@ struct TypedFormulaProgram {
             std::string name;Instruction i{};if(!(in>>name>>i.kind>>i.target>>i.a>>i.b>>i.c)||i.kind>6)bad();
             if(name=="print"){
                 std::string text;
-                if(!(in>>text)||text.size()>385||i.target>=prints.size()||i.b<1||i.b>120||i.c>3
+                if(!(in>>text)||text.size()>385||i.target>=prints.size()||i.b<1||i.b>120||i.c>7||((i.c&4)&&!(i.c&1))
                         ||((i.c&1)&&(i.a>=size||kinds[i.a]!=6)))bad();
                 const auto split=text.find(':');
                 if(split==std::string::npos)bad();
@@ -59,7 +59,7 @@ struct TypedFormulaProgram {
                 };
                 auto& site=prints[i.target].text;
                 decode(text.substr(0,split),site.prefix);decode(text.substr(split+1),site.suffix);
-                site.numeric=(i.c&1)!=0;site.newline=(i.c&2)==0;i.op=print;code.push_back(i);continue;
+                site.numeric=(i.c&1)!=0;site.newline=(i.c&2)==0;site.booleanValue=(i.c&4)!=0;i.op=print;code.push_back(i);continue;
             }
             if(!(in>>i.value))bad();
             auto op=std::find(ops.begin(),ops.end(),name);if(op!=ops.end())i.op=Op(op-ops.begin());else{auto m=std::find(math.begin(),math.end(),name);if(m==math.end()||i.kind==0)bad();i.op=arithmetic;i.math=FormulaOp(m-math.begin());}

@@ -216,11 +216,14 @@ final class TypedFormulaCompiler {
             expect("(");
             StringBuilder prefix=new StringBuilder(),suffix=new StringBuilder();
             E value=null;
+            boolean booleanValue=false;
             do {
                 if(nextText())(value==null?prefix:suffix).append(textPart());
                 else {
-                    if(value!=null)throw fail("print supports one numeric value");
-                    value=cast(expression(5),K.DOUBLE);
+                    if(value!=null)throw fail("print supports one numeric or boolean value");
+                    E argument=expression(5);
+                    booleanValue=argument.kind()==K.BOOL;
+                    value=cast(argument,K.DOUBLE);
                 }
             }while(take("+"));
             int hz=10;
@@ -234,7 +237,7 @@ final class TypedFormulaCompiler {
             String text=hex.formatHex(prefix.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))+":"+hex.formatHex(suffix.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if(text.length()>385)throw fail("Print text exceeds 192 UTF-8 bytes");
             int register=value==null?0:value.reg();
-            emit("print",K.DOUBLE,printSites++,register,hz,(value==null?0:1)|(newline?0:2),text);
+            emit("print",K.DOUBLE,printSites++,register,hz,(value==null?0:1)|(newline?0:2)|(booleanValue?4:0),text);
             contextual=true;
             return "/* Formula console uses the interpreter. */\n";
         }

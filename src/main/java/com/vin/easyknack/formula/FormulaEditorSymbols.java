@@ -10,14 +10,15 @@ final class FormulaEditorSymbols {
     record Function(String name,String type,List<Parameter> parameters,int start,int end,int body,int close){
         FormulaEditorHelp.Call call(){return new FormulaEditorHelp.Call(name,parameters.stream().map(p->(p.readOnly()?"final ":"")+p.type()+" "+p.name()).toList(),type,"User-defined function; returns "+type+".");}
     }
-    static final Pattern LEXER=Pattern.compile("//[^\\r\\n]*|[A-Za-z_][A-Za-z0-9_]*|\\S");
+    static final String STRING_LITERAL="\"[^\"\\r\\n]*\"?";
+    static final Pattern LEXER=Pattern.compile(STRING_LITERAL+"|//[^\\r\\n]*|[A-Za-z_][A-Za-z0-9_]*|\\S");
     static final class Scope {int end;Scope(int end){this.end=end;}}
     record Symbol(String name,String type,boolean state,String qualifier,int start,int end,int available,Scope scope){
         String description(){return (qualifier.isEmpty()?"":qualifier+" ")+type+" "+name+" — "+(state?"persistent state; retained between evaluations":qualifier.equals("const")?"constant expression; independent of inputs and time":qualifier.equals("final")?"read-only for this evaluation":"local variable");}
     }
-    final String source;final List<Token> tokens=new ArrayList<>(),comments=new ArrayList<>();final List<Symbol> symbols=new ArrayList<>();final Map<String,Function> functions=new LinkedHashMap<>();int cursor;
+    final String source;final List<Token> tokens=new ArrayList<>(),comments=new ArrayList<>(),strings=new ArrayList<>();final List<Symbol> symbols=new ArrayList<>();final Map<String,Function> functions=new LinkedHashMap<>();int cursor;
     FormulaEditorSymbols(String source){
-        this.source=source;var m=LEXER.matcher(source);while(m.find()){var t=new Token(m.group(),m.start(),m.end());if(t.text().startsWith("//"))comments.add(t);else tokens.add(t);}
+        this.source=source;var m=LEXER.matcher(source);while(m.find()){var t=new Token(m.group(),m.start(),m.end());if(t.text().startsWith("//"))comments.add(t);else {tokens.add(t);if(t.text().startsWith("\""))strings.add(t);}}
         discoverFunctions();
         var root=new Scope(source.length()+1);while(cursor<tokens.size()){int before=cursor;statement(root,0);if(cursor==before)cursor++;}
     }
@@ -36,7 +37,9 @@ final class FormulaEditorSymbols {
             var scope=new Scope(scopeEnd);for(var p:parameters)symbols.add(new Symbol(p.name(),p.type(),false,p.readOnly()?"final":"",p.start(),p.end(),function.body()+1,scope));
         }
     }
-    boolean inComment(int offset){return comments.stream().anyMatch(t->offset>=t.start()&&offset<=t.end());}
+    boolean inText(int offset){return comments.stream().anyMatch(t->offset>=t.start()&&offset<=t.end())
+        || strings.stream().anyMatch(t->offset>=t.start()&&(offset<t.end()||offset==t.end()
+            &&(t.text().length()==1||!t.text().endsWith("\""))));}
     Map<String,Symbol> visible(int offset){var result=new LinkedHashMap<String,Symbol>();for(var s:symbols)if(offset>=s.available()&&offset<s.scope().end)result.put(s.name(),s);return result;}
     Optional<Symbol> symbol(String name,int offset){
         for(var s:symbols)if(s.name().equals(name)&&offset>=s.start()&&offset<s.end())return Optional.of(s);

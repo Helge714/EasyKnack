@@ -7,6 +7,21 @@ import org.junit.jupiter.api.Test;
 import com.vingame.glswing.ui.*;
 
 class FormulaEditorHelpTest {
+    @Test void quotedTextHasStringHighlightingAndNoVariableEmphasis(){
+        String literal="\"signal // true\"";
+        String source="final float level=signal; println("+literal+"); result=level;";
+        var language=new FormulaLanguage(ports,3);
+        int start=source.indexOf(literal),end=start+literal.length();
+        assertTrue(language.tokenize(source).stream().anyMatch(t->t.start()==start&&t.end()==end&&t.type()==GLCodeToken.Type.STRING));
+        var document=doc(source);
+        try(var session=language.codeIntelligenceProvider().open(document,r->{})){
+            var tokens=session.semanticTokens(document).toCompletableFuture().join();
+            assertTrue(tokens.stream().anyMatch(t->source.substring(t.start(),t.end()).equals("signal")));
+            assertFalse(tokens.stream().anyMatch(t->t.start()<end&&t.end()>start));
+            assertTrue(session.hover(document,start+3).toCompletableFuture().join().isEmpty());
+            assertTrue(session.complete(document,start+3,null).toCompletableFuture().join().isEmpty());
+        }
+    }
     @Test void consoleSyntaxAndConstantsAreSuggested(){
         assertTrue(complete("const str",9).stream().anyMatch(c->c.label().equals("string")));
         assertEquals(java.util.List.of("print","println"),complete("prin",4).stream().map(GLCodeCompletion::label).toList());

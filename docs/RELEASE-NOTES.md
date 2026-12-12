@@ -2,6 +2,10 @@
 
 ## Unreleased - 0.5.0
 
+- Allow pausing the Formula console display while audio runs.
+
+- Highlight Formula string literals separately from symbols and print boolean values as `true` or `false`. Rebuild the audio host.
+
 - Complete Formula console syntax in the editor, add println, and use one console scroll area. Rebuild the audio host.
 
 - Add a Formula console with rate-limited print calls and constant string labels. Rebuild the audio host. Formulas containing print use the interpreter.

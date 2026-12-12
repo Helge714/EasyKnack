@@ -158,7 +158,8 @@ int main(int argc, char** argv) {
                         const auto& entry=easyknack::formulaPrintQueue[read];
                         std::ostringstream line;
                         line<<entry.prefix.data();
-                        if(entry.numeric)line<<entry.value;
+                        if(entry.booleanValue)line<<(entry.value!=0?"true":"false");
+                        else if(entry.numeric)line<<entry.value;
                         line<<entry.suffix.data();
                         if(entry.newline)line<<'\n';
                         auto encoded=easyknack::hexText(line.str());

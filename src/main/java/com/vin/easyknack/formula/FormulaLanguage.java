@@ -17,9 +17,9 @@ public final class FormulaLanguage implements GLCodeLanguage {
     @Override public List<GLCodeToken> tokenize(String source){
         // Keep highlighting usable while the user is in the middle of invalid syntax.
         var result=new ArrayList<GLCodeToken>();
-        var pattern=java.util.regex.Pattern.compile("//[^\\r\\n]*|[A-Za-z_][A-Za-z0-9_]*|(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?");
+        var pattern=java.util.regex.Pattern.compile(FormulaEditorSymbols.STRING_LITERAL+"|//[^\\r\\n]*|[A-Za-z_][A-Za-z0-9_]*|(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?");
         var m=pattern.matcher(source);while(m.find()){
-            String s=m.group();var type=s.startsWith("//")?GLCodeToken.Type.COMMENT:(TypedFormulaCompiler.TYPES.contains(s)||s.equals("string"))?GLCodeToken.Type.TYPE:Character.isDigit(s.charAt(0))||s.charAt(0)=='.'?GLCodeToken.Type.NUMBER:Set.of("state","final","const","if","else","for","return","true","false","pi","tau","print","println").contains(s)||FormulaCompiler.FUNCTIONS.containsKey(s)?GLCodeToken.Type.KEYWORD:GLCodeToken.Type.PLAIN;
+            String s=m.group();var type=s.startsWith("//")?GLCodeToken.Type.COMMENT:s.startsWith("\"")?GLCodeToken.Type.STRING:(TypedFormulaCompiler.TYPES.contains(s)||s.equals("string"))?GLCodeToken.Type.TYPE:Character.isDigit(s.charAt(0))||s.charAt(0)=='.'?GLCodeToken.Type.NUMBER:Set.of("state","final","const","if","else","for","return","true","false","pi","tau","print","println").contains(s)||FormulaCompiler.FUNCTIONS.containsKey(s)?GLCodeToken.Type.KEYWORD:GLCodeToken.Type.PLAIN;
             result.add(new GLCodeToken(m.start(),m.end(),type));
         }return List.copyOf(result);
     }
@@ -40,7 +40,7 @@ public final class FormulaLanguage implements GLCodeLanguage {
         @Override public void update(GLCodeDocument d){index(d);listener.accept(new GLCodeDiagnosticProvider.Result(d.version(),diagnose(d.text())));}
         @Override public CompletableFuture<List<GLCodeCompletion>> complete(GLCodeDocument d,int requested,Character trigger){
             String text=d.text();int offset=clamp(requested,text),start=offset,end=offset;var symbols=index(d);
-            if(symbols.inComment(offset))return CompletableFuture.completedFuture(List.of());
+            if(symbols.inText(offset))return CompletableFuture.completedFuture(List.of());
             while(start>0&&Character.isJavaIdentifierPart(text.charAt(start-1)))start--;
             while(end<text.length()&&Character.isJavaIdentifierPart(text.charAt(end)))end++;
             String prefix=text.substring(start,offset),previous="";for(var t:symbols.tokens){if(t.end()>start)break;previous=t.text();}boolean typed=version>=3||symbols.typed();
@@ -77,7 +77,7 @@ public final class FormulaLanguage implements GLCodeLanguage {
         }
         @Override public CompletableFuture<Optional<GLCodeHover>> hover(GLCodeDocument d,int requested){
             String text=d.text();int offset=clamp(requested,text),start=offset,end=offset;var symbols=index(d);
-            if(symbols.inComment(offset))return CompletableFuture.completedFuture(Optional.empty());
+            if(symbols.inText(offset))return CompletableFuture.completedFuture(Optional.empty());
             while(start>0&&Character.isJavaIdentifierPart(text.charAt(start-1)))start--;while(end<text.length()&&Character.isJavaIdentifierPart(text.charAt(end)))end++;
             if(start==end)return CompletableFuture.completedFuture(Optional.empty());
             String name=text.substring(start,end),owner=memberOwner(text,start),description=null;boolean typed=version>=3||symbols.typed();
@@ -95,7 +95,7 @@ public final class FormulaLanguage implements GLCodeLanguage {
             return CompletableFuture.completedFuture(description==null?Optional.empty():Optional.of(new GLCodeHover(start,end,description)));
         }
         @Override public CompletableFuture<List<GLCodeSignature>> signatureHelp(GLCodeDocument d,int requested,Character trigger){
-            int offset=clamp(requested,d.text());var symbols=index(d);if(symbols.inComment(offset))return CompletableFuture.completedFuture(List.of());
+            int offset=clamp(requested,d.text());var symbols=index(d);if(symbols.inText(offset))return CompletableFuture.completedFuture(List.of());
             record CallFrame(FormulaEditorHelp.Call call,int argument){}
             var stack=new ArrayList<CallFrame>();var ts=symbols.tokens;boolean typed=version>=3||symbols.typed();
             for(int i=0;i<ts.size()&&ts.get(i).start()<offset;i++){
@@ -115,7 +115,7 @@ public final class FormulaLanguage implements GLCodeLanguage {
         @Override public CompletableFuture<List<GLCodeLocation>> definitions(GLCodeDocument d,int requested){
             var symbols=index(d);int offset=clamp(requested,d.text());
             if(offset>0&&(offset==d.text().length()||!Character.isJavaIdentifierPart(d.text().charAt(offset)))&&Character.isJavaIdentifierPart(d.text().charAt(offset-1)))offset--;
-            if(symbols.inComment(offset))return CompletableFuture.completedFuture(List.of());
+            if(symbols.inText(offset))return CompletableFuture.completedFuture(List.of());
             for(var token:symbols.tokens)if(offset>=token.start()&&offset<token.end()){
                 String owner=memberOwner(d.text(),token.start());
                 if(owner!=null)return CompletableFuture.completedFuture(token.text().equals("read")&&members(owner).containsKey("read")?List.of(new GLCodeLocation(java.net.URI.create("easyknack-formula-help:/buffer-read"),0,0)):List.of());

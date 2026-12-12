@@ -10,6 +10,12 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 class TypedFormulaCompilerTest {
     private static final List<FormulaCompiler.Port> PORTS=List.of(FormulaCompilerTest.number("signal",false),FormulaCompilerTest.trigger("clock",false),FormulaCompilerTest.number("result",true));
     private static FormulaCompiler.Program compile(String code){return FormulaCompiler.compile(code,PORTS,3);}
+    @Test void consoleEncodesBooleanValuesForTextOutput(){
+        var program=compile("bool active=signal>0; println(\"active: \" + active); print(false); result=signal;");
+        var instructions=java.util.regex.Pattern.compile("\\bprint \\d+ \\d+ \\d+ \\d+ (\\d+) \\S+")
+            .matcher(program.bytecode()).results().map(match->match.group(1)).toList();
+        assertEquals(List.of("5","7"),instructions);
+    }
     @Test void consoleAcceptsConstantStringsAndRejectsMutableStrings(){
         var program=compile("const string unit = \" m\"; print(\"Position: \" + signal + unit, 2); result=signal;");
         assertTrue(program.usesConsole());
