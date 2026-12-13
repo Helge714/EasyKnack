@@ -57,6 +57,25 @@
   user instructions. Node details belong in a linked reference, not the quick start.
 - Preserve manual edits and keep GLSwing an external Maven dependency.
 
+## Formula language changes
+
+- Treat a syntax change as a compiler and editor change. Update parsing,
+  diagnostics, syntax highlighting, completion and contextual help wherever
+  the new syntax affects them. Derive highlighting roles from syntax or
+  resolved symbols. Reuse theme roles and add a role when a new language
+  construct needs a visual distinction.
+- Define spacing and indentation for new syntax in the formatter. Keep one
+  space around binary operators and after commas, keep unary operators next
+  to their operands, and write control headers as `if (condition)` and
+  calls as `input.method(arg)`. Preserve strings, comments and program
+  semantics. Test that formatting twice gives the same result.
+- Verify compiler and editor behavior together. Check interpreter and
+  generated native behavior for execution changes. Document syntax and
+  compatibility in both Formula language guides and in the release notes.
+- For arrays and spectral resources, define dimensions, index order,
+  bounds, ownership and lifetime before adding syntax. Keep allocations
+  off the audio thread. See the [spectral access proposal](docs/development/FORMULA-SPECTRAL-ACCESS.md).
+
 ## Commits
 
 - Commit completed, coherent changes regularly and autonomously after relevant
