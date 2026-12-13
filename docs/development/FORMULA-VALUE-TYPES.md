@@ -5,10 +5,22 @@ Fields expose stored values, such as `bin.real`. Methods use parentheses,
 such as `bin.magnitude()`. Built-in contexts and spectral views can use
 this syntax with host-provided behavior.
 
-- `class` declares a type with value semantics, fields, and methods. Use
-  C++-style `public:` and `private:` sections, with private access by
-  default. A method can read its instance's private fields. Apply access
-  checks to nested type names as well as fields and methods.
+- `class` declares a type with value semantics, fields, and methods. Put
+  access modifiers on each declaration, as in `private float level = 0;`.
+  Default to private access. Methods can access private members of their
+  class. Apply access checks to nested type names as well.
+- `public readonly` allows reads from outside the class and writes inside
+  it. `final` fields are set at initialization and then remain fixed for
+  that instance. `const` keeps its existing meaning of a compile-time
+  constant. Defer const-qualified object bindings and methods until the
+  language has a concrete need for them.
+- `static` denotes a member of the type rather than an instance. Consider
+  static methods and class-level constants first. Defer writable static
+  fields, which would need an explicit sharing and concurrency model.
+- Declare persistent class values with `state` at Formula scope. Their
+  fields carry per-instance history. Keep method locals evaluation-local.
+  Defer method-local `state` unless its lifetime and ownership can be made
+  explicit for multiple callers and instances.
 - Allow nested value types with finite layout. Reject layouts that
   contain themselves directly or indirectly. Keep heap allocation,
   inheritance, and dynamic dispatch outside the initial design.
