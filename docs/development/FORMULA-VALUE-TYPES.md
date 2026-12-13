@@ -17,10 +17,21 @@ this syntax with host-provided behavior.
 - `static` denotes a member of the type rather than an instance. Consider
   static methods and class-level constants first. Defer writable static
   fields, which would need an explicit sharing and concurrency model.
-- Declare persistent class values with `state` at Formula scope. Their
-  fields carry per-instance history. Keep method locals evaluation-local.
-  Defer method-local `state` unless its lifetime and ownership can be made
-  explicit for multiple callers and instances.
+- Treat the Formula body as an implicit entry function. Compile-time
+  constants may appear in lexical scopes, including inside the entry
+  function and methods. They must use compile-time inputs.
+- Access modifiers apply to members. A `final` field is fixed per object
+  after initialization. A `final` local is fixed for that invocation.
+  A method-local `state` is one persistent slot per declaration and
+  owning object. All calls on that object share the slot. The initializer
+  sets its initial value once. A persistent Formula object retains its
+  method state across evaluations, while a newly initialized object
+  starts with fresh state. Entry-function state belongs to the Formula
+  instance.
+- Resolve types, access, definite assignment, finite layouts and memory
+  budgets before activating a program. Define safe behavior for runtime
+  data such as dynamic array indices. Keep the last working program
+  active until validation and preparation of the replacement succeed.
 - Allow nested value types with finite layout. Reject layouts that
   contain themselves directly or indirectly. Keep heap allocation,
   inheritance, and dynamic dispatch outside the initial design.
