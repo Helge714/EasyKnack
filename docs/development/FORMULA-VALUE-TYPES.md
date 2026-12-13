@@ -14,9 +14,15 @@ this syntax with host-provided behavior.
   that instance. `const` keeps its existing meaning of a compile-time
   constant. Defer const-qualified object bindings and methods until the
   language has a concrete need for them.
-- `static` denotes a member of the type rather than an instance. Consider
-  static methods and class-level constants first. Defer writable static
-  fields, which would need an explicit sharing and concurrency model.
+- Reserve plain `static` for future global code definitions. All calls to
+  the same definition share that member. `static final` is read-only
+  after initialization, and a static method has no instance receiver.
+  Leave the lifetime of a shared definition and mutable access rules
+  for the global code design.
+- Use explicit scopes for narrower sharing: `static(formula)` per Formula
+  node, `static(channel)` per audio channel within that node, and
+  `static(voice)` per voice within that node. Define concurrent writes
+  before enabling mutable shared fields.
 - Treat the Formula body as an implicit entry function. Compile-time
   constants may appear in lexical scopes, including inside the entry
   function and methods. They must use compile-time inputs.
@@ -27,7 +33,7 @@ this syntax with host-provided behavior.
   sets its initial value once. A persistent Formula object retains its
   method state across evaluations, while a newly initialized object
   starts with fresh state. Entry-function state belongs to the Formula
-  instance.
+  processing instance. Each voice and audio channel has its own state.
 - Resolve types, access, definite assignment, finite layouts and memory
   budgets before activating a program. Define safe behavior for runtime
   data such as dynamic array indices. Keep the last working program
