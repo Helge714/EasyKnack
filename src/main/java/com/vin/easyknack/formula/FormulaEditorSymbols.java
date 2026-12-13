@@ -57,7 +57,7 @@ final class FormulaEditorSymbols {
             statement(loop,depth+1);if(cursor>0)loop.end=tokens.get(cursor-1).end();return;
         }
         boolean state=take("state");String qualifier=take("const")?"const":take("final")?"final":"";String type=cursor<tokens.size()?tokens.get(cursor).text():"";
-        if(TypedFormulaCompiler.TYPES.contains(type)||type.equals("string")&&qualifier.equals("const")){
+        if(TypedFormulaCompiler.TYPES.contains(type)||type.equals("string")&&Set.of("const","final").contains(qualifier)){
             cursor++;if(type.equals("unsigned")){if(take("int"))type="uint";else if(take("long"))type="ulong";else return;}
             if(cursor<tokens.size()&&tokens.get(cursor).text().matches("[A-Za-z_][A-Za-z0-9_]*")){
                 Token name=tokens.get(cursor++);

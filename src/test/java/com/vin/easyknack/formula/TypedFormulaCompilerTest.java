@@ -32,7 +32,7 @@ class TypedFormulaCompilerTest {
         assertThrows(FormulaCompiler.Failure.class,()->compile("string unit = \" m\"; result=signal;"));
     }
     @Test void constantStringConcatenationIsFoldedBeforeExecution(){
-        var joined=compile("const string label=\"Position\"; const string text=label+\": \"+\"m\"; println(text); result=signal;");
+        var joined=compile("final string label=\"Position\"; final string text=label+\": \"+\"m\"; println(text); result=signal;");
         var literal=compile("println(\"Position: m\"); result=signal;");
         assertEquals(literal.bytecode(),joined.bytecode());
         assertThrows(FormulaCompiler.Failure.class,()->compile("const string text=\"Position: \"+signal; result=signal;"));

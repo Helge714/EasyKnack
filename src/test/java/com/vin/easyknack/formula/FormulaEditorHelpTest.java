@@ -34,6 +34,7 @@ class FormulaEditorHelpTest {
     }
     @Test void consoleSyntaxAndConstantsAreSuggested(){
         assertTrue(complete("const str",9).stream().anyMatch(c->c.label().equals("string")));
+        assertTrue(complete("final str",9).stream().anyMatch(c->c.label().equals("string")));
         assertEquals(java.util.List.of("print","println"),complete("prin",4).stream().map(GLCodeCompletion::label).toList());
         String source="const string unit = \" m\"; println(\"x\" + uni";
         assertTrue(complete(source,source.length()).stream().anyMatch(c->c.label().equals("unit")));

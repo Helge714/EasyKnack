@@ -204,8 +204,8 @@ final class TypedFormulaCompiler {
                 if(take("print"))return printStatement(false);
                 boolean constant=take("const"),immutable=constant||take("final");
                 if(take("string")){
-                    if(!constant)throw fail("Strings must be declared as const string");
-                    if(depth!=1)throw fail("Declare const string at formula scope");
+                    if(!immutable)throw fail("Strings must be declared as final string");
+                    if(depth!=1)throw fail("Declare strings at formula scope");
                     var name=identifier();
                     if(vars.containsKey(name.text())||reserved(name.text())||strings.containsKey(name.text()))throw fail("Duplicate or reserved variable");
                     expect("=");
@@ -238,7 +238,7 @@ final class TypedFormulaCompiler {
             String text=now().text();
             if(text.startsWith("\"")){at++;return text.substring(1,text.length()-1);}
             if(strings.containsKey(text)){at++;return strings.get(text);}
-            throw fail("Expected a string literal or an earlier const string");
+            throw fail("Expected a string literal or an earlier string constant");
         }
         boolean nextText(){return now().text().startsWith("\"")||strings.containsKey(now().text());}
         String printStatement(boolean newline){
