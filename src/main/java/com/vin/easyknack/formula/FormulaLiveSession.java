@@ -28,12 +28,22 @@ public final class FormulaLiveSession implements AutoCloseable {
         if(closed)throw new IllegalStateException("Formula session is closed");
         if(debounceMillis<0)throw new IllegalArgumentException("Negative debounce");
         long generation=++revision;if(pending!=null)pending.cancel(false);
-        var snapshot=List.copyOf(ports);publish(generation,Phase.WAITING,"");
-        pending=worker.schedule(()->build(generation,source,snapshot,version),debounceMillis,TimeUnit.MILLISECONDS);return generation;
+        var snapshot=List.copyOf(ports);
+        schedule(generation,()->FormulaCompiler.compile(source,snapshot,version),debounceMillis);
+        return generation;
     }
-    private void build(long generation,String source,List<FormulaCompiler.Port> ports,int version){
+    public synchronized void submit(FormulaCompiler.Program program,long debounceMillis){
+        if(closed)throw new IllegalStateException("Formula session is closed");
+        long generation=++revision;if(pending!=null)pending.cancel(false);
+        schedule(generation,()->program,debounceMillis);
+    }
+    private void schedule(long generation,java.util.function.Supplier<FormulaCompiler.Program> program,long delay){
+        publish(generation,Phase.WAITING,"");
+        pending=worker.schedule(()->build(generation,program),delay,TimeUnit.MILLISECONDS);
+    }
+    private void build(long generation,java.util.function.Supplier<FormulaCompiler.Program> source){
         try{
-            var program=FormulaCompiler.compile(source,ports,version);
+            var program=source.get();
             synchronized(this){if(closed||revision!=generation)return;publish(generation,Phase.COMPILING,"");}
             var compiled=new Compiled(program,builder.compile(program));
             synchronized(this){if(closed||revision!=generation)return;active=compiled;publish(generation,Phase.READY,"");}

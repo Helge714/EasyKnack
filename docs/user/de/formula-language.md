@@ -337,3 +337,7 @@ Mit `print` wird Text angehängt. `println` fügt zusätzlich einen Zeilenumbruc
 **Ausgabe pausieren** friert die Anzeige ein. Beim Fortsetzen erscheinen die neuesten gepufferten Meldungen.
 
 `audio.channel` und `voice.index` liefern nullbasierte Indizes der aktuellen Formula-Auswertung. Ohne Stimmenaufteilung ist `voice.index` null.
+
+## C++
+
+Wähle im Formula-Editor **C++** und klicke **Anwenden**, um den Code zu bauen und bei Erfolg zu aktivieren. Der Editor speichert beide Texte getrennt. Der C++-Rumpf erhält `inputs`, `strides`, `outputs`, `frames` und `context`. Iteriere selbst über `frames` und schreibe alle Ausgänge. Lies `inputs[p][i * strides[p]]`. Eine Schrittweite von null steht für einen gehaltenen Wert. C++ läuft mit Audio-Rate, Faktor 1 und numerischen Ports. Nach einem Neustart musst du C++ erneut anwenden. Führe nur vertrauenswürdigen C++-Code aus.

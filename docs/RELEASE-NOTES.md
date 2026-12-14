@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Add an optional C++ block mode to Formula with separate sources and explicit build and activation. Rebuild the audio host.
+
 - Expose audio.channel and voice.index in Formula. Rebuild the audio host and Formula native modules.
 
 - Accept an optional explicit void main() entry point in typed Formula source.

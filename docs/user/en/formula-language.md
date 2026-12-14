@@ -337,3 +337,7 @@ Open **Console** in the Formula editor and start audio. Example: `const string u
 **Pause output** freezes the visible console. Resume to see the latest buffered messages.
 
 `audio.channel` and `voice.index` are zero-based indices for the current Formula evaluation. Without voice splitting, `voice.index` is zero.
+
+## C++
+
+Select **C++** in the Formula editor and click **Apply** to build and activate the code after successful compilation. The editor keeps both sources separately. The C++ body receives `inputs`, `strides`, `outputs`, `frames`, and `context`. Loop over `frames` and write every output. Read `inputs[p][i * strides[p]]`. A zero stride denotes a held value. C++ uses audio rate, an oversampling factor of one and numeric ports. Apply C++ again after restarting. Run only trusted C++ code.

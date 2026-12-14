@@ -14,6 +14,26 @@ final class FormulaGroups {
     static final String MARKER="easyknack.formula",SOURCE=MARKER+".source",DRAFT=MARKER+".draft",PORTS=MARKER+".ports",RATE=MARKER+".rate",OVERSAMPLING=MARKER+".oversampling",LIVE=MARKER+".live",ID=MARKER+".id",NAME=MARKER+".name",CREATE="easyknack.action.formulagroup";
     private static final Map<String,FormulaCompiler.Program> programs=Collections.synchronizedMap(new LinkedHashMap<>(){protected boolean removeEldestEntry(Map.Entry<String,FormulaCompiler.Program> e){return size()>128;}});
     static final Map<String,String> libraries=new ConcurrentHashMap<>();
+    static final String MODE=MARKER+".mode", CPP_SOURCE=MARKER+".cppSource", CPP_DRAFT=MARKER+".cppDraft";
+    static final String CPP_DEFAULT="""
+        for (unsigned i = 0; i < frames; ++i) {
+            outputs[0][i] = 0.0f;
+        }
+        """;
+    static boolean cpp(GLNodeGraphAsset a){return new NodeState(a.metadata()).text(MODE,"formula").equals("cpp");}
+    static String cppSource(GLNodeGraphAsset a){return new NodeState(a.metadata()).text(CPP_SOURCE,CPP_DEFAULT);}
+    static String cppDraft(GLNodeGraphAsset a){return new NodeState(a.metadata()).text(CPP_DRAFT,cppSource(a));}
+    static FormulaCompiler.Program cppProgram(String source,List<FormulaCompiler.Port> ports){
+        if(ports.stream().anyMatch(port->port.type()!=FormulaCompiler.Type.NUMBER))
+            throw new IllegalArgumentException(AppText.text("formula.cpp.numeric"));
+        String zeros=ports.stream().filter(FormulaCompiler.Port::output)
+            .map(port->port.name()+" = 0;").collect(java.util.stream.Collectors.joining("\n"));
+        var fallback=FormulaCompiler.compile(zeros,ports,3);
+        var inputs=ports.stream().filter(port->!port.output()).map(FormulaCompiler.Port::id)
+            .collect(java.util.stream.Collectors.toSet());
+        return new FormulaCompiler.Program("/* C++ block */\n"+source,inputs,ports,
+            fallback.instructions(),fallback.registers(),fallback.states(),fallback.bytecode(),true);
+    }
     static boolean isFormula(GLNodeGraphAsset a){return a!=null&&new NodeState(a.metadata()).flag(MARKER,false);}
     static int oversampling(GLNodeGraphAsset asset){
         Object value=asset.metadata().getOrDefault(OVERSAMPLING,GLNodeValue.of(1)).toJavaValue();
@@ -64,18 +84,21 @@ final class FormulaGroups {
         String source=renameText(source(a),old,name);FormulaCompiler.compile(source,accepted,version(a));
         // Validate new names even when the new port is not in the last valid program yet.
         var current=ports(after);var seen=new HashSet<String>();for(var p:current)if(!p.name().matches("[A-Za-z_][A-Za-z0-9_]*")||!seen.add(p.name())||FormulaCompiler.CONTEXT.contains(p.name())||FormulaCompiler.FUNCTIONS.containsKey(p.name())||Set.of("state","final","const","for","while","return","float","double","int","long","uint","ulong","unsigned","bool","if","else","true","false","pi","tau").contains(p.name()))throw new IllegalArgumentException("Invalid or duplicate code identifier: "+name);
-        var metadata=new HashMap<>(after.metadata());metadata.put(SOURCE,GLNodeValue.of(source));metadata.put(DRAFT,GLNodeValue.of(renameText(draft(a),old,name)));metadata.put(PORTS,storedPorts(accepted));return metadata(after,metadata);
+        var metadata=new HashMap<>(after.metadata());metadata.put(SOURCE,GLNodeValue.of(source));metadata.put(DRAFT,GLNodeValue.of(renameText(draft(a),old,name)));if(!cpp(a))metadata.put(PORTS,storedPorts(accepted));return metadata(after,metadata);
     }
     private static String renameText(String text,String old,String replacement){
         var matcher=java.util.regex.Pattern.compile("//[^\\r\\n]*|[A-Za-z_][A-Za-z0-9_]*|\\S").matcher(text);var out=new StringBuffer();String previous="";
         while(matcher.find()){String token=matcher.group();boolean comment=token.startsWith("//");matcher.appendReplacement(out,java.util.regex.Matcher.quoteReplacement(!comment&&token.equals(old)&&!previous.equals(".")?replacement:token));if(!comment)previous=token;}matcher.appendTail(out);return out.toString();
     }
     static int version(GLNodeGraphAsset a){return (int)new NodeState(a.metadata()).number(MARKER+".version",1);}
-    static FormulaCompiler.Program program(GLNodeGraphAsset a){String key=version(a)+":"+source(a)+acceptedPorts(a);return programs.computeIfAbsent(key,k->FormulaCompiler.compile(source(a),acceptedPorts(a),version(a)));}
+    static FormulaCompiler.Program program(GLNodeGraphAsset a){
+        if(cpp(a))return cppProgram(cppSource(a),acceptedPorts(a));
+        String key=version(a)+":"+source(a)+acceptedPorts(a);return programs.computeIfAbsent(key,k->FormulaCompiler.compile(source(a),acceptedPorts(a),version(a)));
+    }
     static GLNodeGraphAsset accept(GLNodeGraphAsset a,String text){
         var ports=ports(a);var program=FormulaCompiler.compile(text,ports,version(a));
         FormulaRatePlan.resolve(program,ProcessingRate.fromId(new NodeState(a.metadata()).text(RATE,"auto")),Map.of());
-        var meta=new HashMap<>(a.metadata());meta.put(MARKER+".version",GLNodeValue.of(version(a)));meta.put(SOURCE,GLNodeValue.of(text));meta.put(DRAFT,GLNodeValue.of(text));meta.put(PORTS,storedPorts(ports));
+        var meta=new HashMap<>(a.metadata());meta.remove(MODE);meta.put(MARKER+".version",GLNodeValue.of(version(a)));meta.put(SOURCE,GLNodeValue.of(text));meta.put(DRAFT,GLNodeValue.of(text));meta.put(PORTS,storedPorts(ports));
         return metadata(a,meta);
     }
     static GLNodeGraphAsset metadata(GLNodeGraphAsset a,Map<String,GLNodeValue> m){return new GLNodeGraphAsset(a.id(),a.version(),a.kind(),a.graph(),a.viewState(),m,a.compositeDescriptor());}
@@ -97,11 +120,11 @@ final class FormulaGroups {
             if(p.type()==FormulaCompiler.Type.BUFFER)buffers|=1<<index;
             endpoints.put(p.id(),new GLNodeEndpoint(kernelId(asset),(p.output()?"out":"in")+index));types.put(p.id(),p);
         }
-        props.put("inputs",GLNodeValue.of(ins));props.put("outputs",GLNodeValue.of(outs));props.put("triggerInputs",GLNodeValue.of(inMask));props.put("triggerOutputs",GLNodeValue.of(outMask));props.put("usedInputs",GLNodeValue.of(used));props.put("bytecode",GLNodeValue.of(program.bytecode()));props.put("cpp",GLNodeValue.of(program.cpp()));
+        props.put("inputs",GLNodeValue.of(ins));props.put("outputs",GLNodeValue.of(outs));props.put("triggerInputs",GLNodeValue.of(inMask));props.put("triggerOutputs",GLNodeValue.of(outMask));props.put("usedInputs",GLNodeValue.of(used));props.put("bytecode",GLNodeValue.of(program.bytecode()));props.put("cpp",GLNodeValue.of(cpp(asset)?"":program.cpp()));
         props.put("library",GLNodeValue.of(libraries.getOrDefault(key(program),"-")));
         props.put("bufferInputs",GLNodeValue.of(buffers));props.put("sampleContext",GLNodeValue.of(program.sampleContext()));props.put("seed",GLNodeValue.of(Integer.toUnsignedLong(kernelId(asset).toString().hashCode())));
-        var selectedRate=new NodeState(asset.metadata()).text(RATE,"auto");
-        int factor=oversampling(asset);
+        var selectedRate=cpp(asset)?"audio":new NodeState(asset.metadata()).text(RATE,"auto");
+        int factor=cpp(asset)?1:oversampling(asset);
         if(factor>1&&selectedRate.equals("control"))throw new IllegalArgumentException("Formula oversampling requires Audio or Auto rate");
         props.put("oversampling",GLNodeValue.of(factor));
         props.put("rate",GLNodeValue.of(selectedRate));

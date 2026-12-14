@@ -61,13 +61,13 @@ struct FormulaNode : NodeProcessor {
                 auto abi=loaded->library.symbol<unsigned(*)()>("easyknack_formula_abi");
                 loaded->sample=loaded->library.symbol<Sample>("easyknack_formula_sample");
                 loaded->block=loaded->library.symbol<Block>("easyknack_formula_block");
-                if(abi&&abi()==7&&loaded->sample&&loaded->block)module=std::move(loaded);
+                if(abi&&abi()==7&&loaded->block)module=std::move(loaded);
             }
         }
 
     }
     /** Exported subclasses replace this with the checked expression, without a DLL. */
-    virtual void evaluate(const float* input,float* output,const FormulaContext& context)noexcept{if(module)module->sample(input,output,&context);else program.evaluate(input,output,context);}
+    virtual void evaluate(const float* input,float* output,const FormulaContext& context)noexcept{if(module&&module->sample)module->sample(input,output,&context);else program.evaluate(input,output,context);}
     std::size_t voiceIndex=0;
     void selectVoice(std::size_t voice)noexcept override{voiceIndex=voice;}
     FormulaContext contextFor(ProcessContext& c)noexcept{
@@ -111,6 +111,7 @@ struct FormulaNode : NodeProcessor {
             std::array<const float*,16> inputs{};std::array<unsigned,16> strides{};std::array<float*,8> outputs{};
             for(unsigned i=0;i<inputSize;i++){auto v=c.numericInput(i,fallback[i]);inputs[i]=v.data?v.data:&fallback[i];strides[i]=v.data?unsigned(v.stride):0;}
             for(unsigned i=0;i<outputSize;i++){outputs[i]=c.outputAt(i);if(!outputs[i])return;}
+            if(!module->sample)for(unsigned i=0;i<outputSize;i++)std::fill_n(outputs[i],c.bufferSize,0.f);
             module->block(inputs.data(),strides.data(),outputs.data(),unsigned(c.bufferSize),&context);finishContext(c);return;
         }
         // Fixed stack storage: no allocations or library operations in the callback.

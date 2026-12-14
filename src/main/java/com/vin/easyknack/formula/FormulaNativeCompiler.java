@@ -36,9 +36,29 @@ public final class FormulaNativeCompiler {
             +"EK_EXPORT unsigned easyknack_formula_abi() noexcept { return 7; }\n"
             +"EK_EXPORT void easyknack_formula_sample(const float* input, float* output,const easyknack::FormulaContext* supplied) noexcept {const auto& context=*supplied;\n"+program.cpp()+"}\n"+block;
     }
+    static final String BLOCK_ENTRY = """
+        EK_EXPORT void easyknack_formula_block(const float* const* inputs, const unsigned* strides,
+                float* const* outputs, unsigned frames, const easyknack::FormulaContext* supplied) noexcept {
+        const auto& context = *supplied;
+        """;
+
+    public synchronized Result compileBlock(String body)throws IOException,InterruptedException{
+        return compileSource(Abi.HEADER + """
+
+                #ifdef _WIN32
+                #define EK_EXPORT extern "C" __declspec(dllexport)
+                #else
+                #define EK_EXPORT extern "C" __attribute__((visibility("default")))
+                #endif
+                EK_EXPORT unsigned easyknack_formula_abi() noexcept { return 7; }
+                """ + BLOCK_ENTRY + "#line 1 \"formula.cpp\"\n" + body + "\n}\n");
+    }
     /** Caller owns the background executor; never invoke from the UI or audio thread. */
     public synchronized Result compile(FormulaCompiler.Program program)throws IOException,InterruptedException{
-        long start=System.nanoTime();String source=translationUnit(program);
+        return compileSource(translationUnit(program));
+    }
+    private Result compileSource(String source)throws IOException,InterruptedException{
+        long start=System.nanoTime();
         var platform=com.vin.easyknack.NativePlatform.current();
         String identity=platform.cacheKey()+":"+compiler+":"+Files.size(compiler)+":"+Files.getLastModifiedTime(compiler)+":-O3:-ffp-contract=off:abi7:"
                 +(platform.compilerArchitectureFlags().isEmpty()?"":String.join(" ",platform.compilerArchitectureFlags())+":")+source;

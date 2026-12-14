@@ -9,6 +9,34 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 class FormulaNativeCompilerTest {
     @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
+    void nativeBlockBodyReceivesFramesAndStrides()throws Exception{
+        Path root=Files.createTempDirectory(Path.of("target"),"formula-cpp-").toAbsolutePath();
+        Path compiler=Path.of(System.getProperty("easyknack.test.cxx"));
+        var builder=new FormulaNativeCompiler(compiler,root);
+        var library=builder.compileBlock("for(unsigned i=0;i<frames;++i) outputs[0][i]=inputs[0][i*strides[0]]+inputs[1][i*strides[1]];").library();
+        assertThrows(java.io.IOException.class,()->builder.compileBlock("invalid C++ source"));
+        var platform=com.vin.easyknack.NativePlatform.current();
+        Path source=root.resolve("check.cpp"),exe=root.resolve(platform.executable("check")),log=root.resolve("check.log");
+        Files.writeString(source,"""
+            #include "platform/SharedLibrary.hpp"
+            #include "FormulaContext.hpp"
+            #include <cassert>
+            int main(){
+                easyknack::platform::SharedLibrary dll;assert(dll.open("%s"));
+                auto block=dll.symbol<void(*)(const float* const*,const unsigned*,float* const*,unsigned,const easyknack::FormulaContext*)>("easyknack_formula_block");assert(block);
+                easyknack::FormulaContext context;float audio[]{1,2,3},control[]{5},out[3]{};
+                const float* inputs[]{audio,control};float* outputs[]{out};unsigned strides[]{1,0};
+                block(inputs,strides,outputs,3,&context);
+                assert(out[0]==6&&out[1]==7&&out[2]==8);
+            }
+            """.formatted(library.toString().replace("\\","\\\\")));
+        var command=new ArrayList<>(List.of(compiler.toString(),"-std=c++17","-I",Path.of("native/audio-host/src").toAbsolutePath().toString(),source.toString(),"-o",exe.toString()));
+        command.addAll(platform.compilerArchitectureFlags());
+        if(platform.windows())command.add("-static");
+        else if(platform.os()==com.vin.easyknack.NativePlatform.OperatingSystem.LINUX)command.add("-ldl");
+        run(command,log);run(List.of(exe.toString()),log);
+    }
+    @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
     void isolatedBuildCacheAndRealNativeResults()throws Exception{
         Path root=Files.createTempDirectory(Path.of("target"),"formula-native-").toAbsolutePath();
         Path compiler=Path.of(System.getProperty("easyknack.test.cxx"));
