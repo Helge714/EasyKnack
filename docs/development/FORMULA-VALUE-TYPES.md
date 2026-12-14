@@ -19,10 +19,25 @@ this syntax with host-provided behavior.
   after initialization, and a static method has no instance receiver.
   Leave the lifetime of a shared definition and mutable access rules
   for the global code design.
-- Use explicit scopes for narrower sharing: `static(formula)` per Formula
-  node, `static(channel)` per audio channel within that node, and
-  `static(voice)` per voice within that node. Define concurrent writes
-  before enabling mutable shared fields.
+- Use explicit scopes for narrower sharing: `static<formula>` per Formula
+  node, `static<channel>` per audio channel within that node, and
+  `static<voice>` per voice within that node. Use the same angle-bracket
+  syntax in `synch<formula> { ... }` to protect accesses at that scope.
+  Scope names are language keywords in these positions. Generics are
+  outside the planned Formula model. A full C++ mode would be separate.
+- Declare optional hooks as `void beginBlock<formula>()` and
+  `void endBlock<formula>()`, or `void beginSample<formula>()` and
+  `void endSample<formula>()`. The angle brackets select the execution
+  scope. The empty parentheses are the hook's parameter list. With
+  hooks, declare the regular entry as `void main()`.
+- Block hooks run once per DSP block and selected scope. In Audio-rate
+  execution, sample hooks run once per sample and selected scope. Begin
+  runs before any participating invocation of main and End runs after
+  all of them. A shared sample hook requires a sample boundary across
+  those invocations, including when the host would otherwise process
+  voices or channels in whole blocks. In Control-rate execution use
+  block hooks. Preserve the existing schedule for formulas without
+  sample hooks.
 - Treat the Formula body as an implicit entry function. Compile-time
   constants may appear in lexical scopes, including inside the entry
   function and methods. They must use compile-time inputs.
