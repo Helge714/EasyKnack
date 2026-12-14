@@ -43,7 +43,20 @@ public final class FormulaNativeCompiler {
         """;
 
     public synchronized Result compileBlock(String body)throws IOException,InterruptedException{
-        return compileSource(Abi.HEADER + """
+        return compileSource(blockSource(body,true));
+    }
+
+    public Optional<Result> cachedBlock(String body)throws IOException{
+        for(boolean blockSize : new boolean[]{true,false}){
+            Path library=cachedPath(blockSource(body,blockSize));
+            if(Files.isRegularFile(library)&&Files.size(library)>0)
+                return Optional.of(new Result(library,true,0));
+        }
+        return Optional.empty();
+    }
+
+    private static String blockSource(String body,boolean blockSize){
+        return Abi.HEADER + """
 
                 #ifdef _WIN32
                 #define EK_EXPORT extern "C" __declspec(dllexport)
@@ -51,7 +64,8 @@ public final class FormulaNativeCompiler {
                 #define EK_EXPORT extern "C" __attribute__((visibility("default")))
                 #endif
                 EK_EXPORT unsigned easyknack_formula_abi() noexcept { return 7; }
-                """ + BLOCK_ENTRY + "#line 1 \"formula.cpp\"\n" + body + "\n}\n");
+                """ + BLOCK_ENTRY + (blockSize?"const unsigned blockSize = frames;\n":"")
+                + "#line 1 \"formula.cpp\"\n" + body + "\n}\n";
     }
     /** Caller owns the background executor; never invoke from the UI or audio thread. */
     public synchronized Result compile(FormulaCompiler.Program program)throws IOException,InterruptedException{
@@ -60,13 +74,20 @@ public final class FormulaNativeCompiler {
     private Result compileSource(String source)throws IOException,InterruptedException{
         long start=System.nanoTime();
         var platform=com.vin.easyknack.NativePlatform.current();
+        Path library=cachedPath(source);
+        Files.createDirectories(cache);
+        if(Files.isRegularFile(library)&&Files.size(library)>0)return new Result(library,true,elapsed(start));
+        return buildSource(source,library,platform,start);
+    }
+    private Path cachedPath(String source)throws IOException{
+        var platform=com.vin.easyknack.NativePlatform.current();
         String identity=platform.cacheKey()+":"+compiler+":"+Files.size(compiler)+":"+Files.getLastModifiedTime(compiler)+":-O3:-ffp-contract=off:abi7:"
                 +(platform.compilerArchitectureFlags().isEmpty()?"":String.join(" ",platform.compilerArchitectureFlags())+":")+source;
         String key;
         try{key=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
-        Files.createDirectories(cache);
-        Path library=cache.resolve(key+platform.libraryExtension());
-        if(Files.isRegularFile(library)&&Files.size(library)>0)return new Result(library,true,elapsed(start));
+        return cache.resolve(key+platform.libraryExtension());
+    }
+    private Result buildSource(String source,Path library,com.vin.easyknack.NativePlatform platform,long start)throws IOException,InterruptedException{
         Path work=Files.createTempDirectory(cache,"compile-");Path cpp=work.resolve("formula.cpp"),log=work.resolve("build.log"),built=work.resolve(library.getFileName());
         Files.writeString(cpp,source,StandardCharsets.UTF_8);
         var command=new ArrayList<>(List.of(compiler.toString(),"-std=c++17","-O3","-ffp-contract=off"));

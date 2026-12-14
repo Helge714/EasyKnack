@@ -19,22 +19,31 @@ final class FormulaRuntime implements AutoCloseable {
             if(key.equals(requested.get(asset.id())))continue;requested.put(asset.id(),key);
             if(program.usesConsole()){states.put(asset.id(),AppText.text("formula.preview"));continue;}
             if(FormulaGroups.libraries.containsKey(key)){states.put(asset.id(),AppText.text("formula.optimized"));continue;}
-            if(FormulaGroups.cpp(asset)){states.put(asset.id(),AppText.text("formula.cpp.applyRequired"));continue;}
-            var session=sessions.computeIfAbsent(asset.id(),id->session(status->{
+            String id=asset.id();
+            var previous=sessions.remove(id);
+            if(previous!=null)previous.close();
+            boolean cachedOnly=FormulaGroups.cpp(asset);
+            var session=session(status->{
                 if(closed)return;
                 if(status.phase()==FormulaLiveSession.Phase.READY){FormulaGroups.libraries.put(FormulaGroups.key(status.active().program()),com.vin.easyknack.nodes.FormulaNode.hex(status.active().nativeCode().library().toString()));states.put(id,AppText.text("formula.optimized"));}
-                else if(status.phase()==FormulaLiveSession.Phase.ERROR)states.put(id,AppText.text("formula.preview")+" — "+status.error());
+                else if(status.phase()==FormulaLiveSession.Phase.ERROR)states.put(id,cachedOnly?AppText.text("formula.cpp.applyRequired"):AppText.text("formula.preview")+" — "+status.error());
                 else states.put(id,AppText.text("formula.compiling"));changed.run();
-            }));
+            },cachedOnly);
+            sessions.put(id,session);
             session.submit(program,600);
         }catch(RuntimeException e){states.put(asset.id(),e.getMessage());}
     }
     FormulaLiveSession session(java.util.function.Consumer<FormulaLiveSession.Status> listener){
+        return session(listener,false);
+    }
+    private FormulaLiveSession session(java.util.function.Consumer<FormulaLiveSession.Status> listener,boolean cachedOnly){
         return new FormulaLiveSession(p->{
             COMPILERS.acquire();
             try{
                 var compiler=com.vin.easyknack.plugins.PluginManager.current().formulaCompiler();
-                return p.cpp().startsWith("/* C++ block */\n")?compiler.compileBlock(p.cpp().substring("/* C++ block */\n".length())):compiler.compile(p);
+                if(!p.cpp().startsWith("/* C++ block */\n"))return compiler.compile(p);
+                String body=p.cpp().substring("/* C++ block */\n".length());
+                return cachedOnly?compiler.cachedBlock(body).orElseThrow(()->new java.io.IOException("No matching C++ build")):compiler.compileBlock(body);
             }finally{COMPILERS.release();}
         },java.awt.EventQueue::invokeLater,listener);
     }

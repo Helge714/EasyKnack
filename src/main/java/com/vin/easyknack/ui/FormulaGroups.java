@@ -16,7 +16,7 @@ final class FormulaGroups {
     static final Map<String,String> libraries=new ConcurrentHashMap<>();
     static final String MODE=MARKER+".mode", CPP_SOURCE=MARKER+".cppSource", CPP_DRAFT=MARKER+".cppDraft";
     static final String CPP_DEFAULT="""
-        for (unsigned i = 0; i < frames; ++i) {
+        for (unsigned i = 0; i < blockSize; ++i) {
             outputs[0][i] = 0.0f;
         }
         """;

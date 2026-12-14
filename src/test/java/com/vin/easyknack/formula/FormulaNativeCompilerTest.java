@@ -13,7 +13,12 @@ class FormulaNativeCompilerTest {
         Path root=Files.createTempDirectory(Path.of("target"),"formula-cpp-").toAbsolutePath();
         Path compiler=Path.of(System.getProperty("easyknack.test.cxx"));
         var builder=new FormulaNativeCompiler(compiler,root);
-        var library=builder.compileBlock("for(unsigned i=0;i<frames;++i) outputs[0][i]=inputs[0][i*strides[0]]+inputs[1][i*strides[1]];").library();
+        String body="for(unsigned i=0;i<blockSize;++i) outputs[0][i]=inputs[0][i*strides[0]]+inputs[1][i*strides[1]];";
+        assertTrue(builder.cachedBlock(body).isEmpty());
+        var library=builder.compileBlock(body).library();
+        var reopened=new FormulaNativeCompiler(compiler,root);
+        assertEquals(library,reopened.cachedBlock(body).orElseThrow().library());
+        assertTrue(reopened.cachedBlock(body+"\n// changed").isEmpty());
         assertThrows(java.io.IOException.class,()->builder.compileBlock("invalid C++ source"));
         var platform=com.vin.easyknack.NativePlatform.current();
         Path source=root.resolve("check.cpp"),exe=root.resolve(platform.executable("check")),log=root.resolve("check.log");
