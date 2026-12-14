@@ -39,6 +39,30 @@ this syntax with host-provided behavior.
   voices or channels in whole blocks. In Control-rate execution use
   block hooks. Preserve the existing schedule for formulas without
   sample hooks.
+- Run Begin hooks from widest to narrowest: global, formula, channel,
+  voice, instance. Run End hooks in reverse. Order peers by channel index
+  or stable voice ID. Where synchronized writes are order-sensitive,
+  schedule the participating invocations in a stable logical order.
+- `static<global>` fields belong to named classes declared at document
+  scope. Class names are unique in the document. Field names are scoped
+  to the class. `import Meter;` makes the class available to a Formula
+  and `Meter.peak` accesses its field. Imports share the class's state
+  within the running document. Global classes may also declare scoped
+  fields, such as a channel field shared by all importing nodes on that
+  channel.
+- An unindexed scoped field uses the current channel or voice when it
+  is unambiguous. Use an explicit index such as `Meter.peak[1]` to select
+  a different channel or to access a channel field from a broader hook.
+  Apply checked array access rules. In main, expose the current audio
+  channel and voice as read-only context values.
+- A narrower invocation may write a broader field when visibility and
+  mutability allow it. Protect concurrent accesses to the same slot
+  with synchronization covering every participant. Exclusive hooks may
+  write directly when scheduling already guarantees exclusive access.
+- On a global class edit, validate direct and transitive dependents.
+  Report errors on affected nodes and at their source locations. Keep
+  the last valid implementation running and activate the replacement
+  class and its dependents together at a block boundary.
 - Treat the Formula body as an implicit entry function. Compile-time
   constants may appear in lexical scopes, including inside the entry
   function and methods. They must use compile-time inputs.
