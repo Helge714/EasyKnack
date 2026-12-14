@@ -14,12 +14,13 @@ this syntax with host-provided behavior.
   that instance. `const` keeps its existing meaning of a compile-time
   constant. Defer const-qualified object bindings and methods until the
   language has a concrete need for them.
-- Reserve plain `static` for future global code definitions. All calls to
-  the same definition share that member. `static final` is read-only
-  after initialization, and a static method has no instance receiver.
-  Leave the lifetime of a shared definition and mutable access rules
-  for the global code design.
-- Use explicit scopes for narrower sharing: `static<formula>` per Formula
+- Declare `static` fields outside methods. Plain `static` stores one
+  field per owning instance and makes it accessible to that instance's
+  methods. Initialize it once per instance. At Formula scope the owner
+  is the processing instance for one voice and audio channel.
+  `static final` makes the field read-only after initialization.
+  Sharing across global definitions requires a separate design.
+- Use explicit scopes for wider sharing: `static<formula>` per Formula
   node, `static<channel>` per audio channel within that node, and
   `static<voice>` per voice within that node. Use the same angle-bracket
   syntax in `synch<formula> { ... }` to protect accesses at that scope.
@@ -43,8 +44,10 @@ this syntax with host-provided behavior.
   function and methods. They must use compile-time inputs.
 - Access modifiers apply to members. A `final` field is fixed per object
   after initialization. A `final` local is fixed for that invocation.
-  A method-local `state` is one persistent slot per declaration and
-  owning object. All calls on that object share the slot. The initializer
+  Declare `state` only inside a method or the explicit or implicit entry
+  function. A `state` declaration is one persistent slot per declaration
+  and owning object, visible only in its lexical scope. All calls on that
+  object share the slot. The initializer
   sets its initial value once. A persistent Formula object retains its
   method state across evaluations, while a newly initialized object
   starts with fresh state. Entry-function state belongs to the Formula
