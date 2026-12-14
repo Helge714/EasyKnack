@@ -470,6 +470,15 @@ final class GroupSourceExporter {
         s.append("namespace easyknack {\n").append(spectral.code());
         for(int i=0;i<nodes.size();i++)if(NodeRegistry.require(nodes.get(i).typeId()) instanceof FormulaNode){
             var state=new NodeState(nodes.get(i).properties());String code=state.text("cpp","");if(code.isEmpty())throw new IllegalArgumentException("Formula source missing for export");
+            if(state.flag("cppBlock",false)){
+                s.append("struct ").append(name).append("Formula").append(i)
+                    .append(" final : FormulaNode {\nstatic void processBody(ProcessContext& context) noexcept {\n")
+                    .append(code).append("\n}\n")
+                    .append("void process(ProcessContext& context) noexcept override {\n")
+                    .append("for (unsigned i=0;i<outputSize;i++) if (auto* output=context.outputAt(i)) std::fill_n(output,context.bufferSize,0.f);\n")
+                    .append("processBody(context);finishContext(context);\n}\n};\n");
+                continue;
+            }
             s.append("struct ").append(name).append("Formula").append(i).append(" final : FormulaNode {\nvoid evaluate(const float* input,float* output,const FormulaContext& context)noexcept override{\n").append(code).append("}\n");
             if(FormulaNode.oversampling(state)==1&&state.number("triggerInputs",0)==0&&state.number("triggerOutputs",0)==0){
                 s.append("void process(ProcessContext& c)noexcept override{auto context=contextFor(c);\n");int inputCount=(int)state.number("inputs",1),outputCount=(int)state.number("outputs",1);

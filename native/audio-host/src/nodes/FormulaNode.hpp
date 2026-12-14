@@ -19,6 +19,7 @@ struct FormulaNode : NodeProcessor {
     using Block=void(*)(const float* const*,const unsigned*,float* const*,unsigned,const FormulaContext*);
     struct Module {
         Sample sample=nullptr;Block block=nullptr;
+        void (*process)(ProcessContext&)=nullptr;
         platform::SharedLibrary library;
     };
     std::shared_ptr<Module> module;
@@ -61,7 +62,8 @@ struct FormulaNode : NodeProcessor {
                 auto abi=loaded->library.symbol<unsigned(*)()>("easyknack_formula_abi");
                 loaded->sample=loaded->library.symbol<Sample>("easyknack_formula_sample");
                 loaded->block=loaded->library.symbol<Block>("easyknack_formula_block");
-                if(abi&&abi()==7&&loaded->block)module=std::move(loaded);
+                loaded->process=loaded->library.symbol<void(*)(ProcessContext&)>("easyknack_formula_process");
+                if(abi&&abi()==7&&(loaded->block||loaded->process))module=std::move(loaded);
             }
         }
 
@@ -104,6 +106,10 @@ struct FormulaNode : NodeProcessor {
     }
     void finishContext(const ProcessContext& c)noexcept{auto frames=c.blockFrames?c.blockFrames:c.bufferSize;if(!c.samplewise||c.sampleOffset+c.bufferSize>=frames)position+=frames;}
     void process(ProcessContext& c)noexcept override{
+        if(module&&module->process){
+            for(unsigned i=0;i<outputSize;i++)if(auto* output=c.outputAt(i))std::fill_n(output,c.bufferSize,0.f);
+            module->process(c);finishContext(c);return;
+        }
         auto resourceContext=c;resourceContext.resourceSampleDivisor=oversampling.factor;
         auto context=contextFor(resourceContext);
         context.sampleRate*=oversampling.factor;context.blockSize*=oversampling.factor;

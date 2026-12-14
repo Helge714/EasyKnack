@@ -8,12 +8,29 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 class FormulaNativeCompilerTest {
+    @Test @EnabledIfSystemProperty(named="easyknack.test.clangd",matches=".+")
+    void clangdCompletesSdkMembersAndMapsDiagnosticOffsets()throws Exception{
+        System.setProperty("easyknack.clangd",System.getProperty("easyknack.test.clangd"));
+        try(var clangd=new FormulaClangd(new FormulaNativeCompiler(
+                Path.of(System.getProperty("easyknack.test.cxx")),Path.of("target")))){
+            String body="context.oscDoesNotExist();";
+            var doc=new com.vingame.glswing.ui.GLCodeDocument(clangd.uri(),"cpp",1,body);
+            var diagnostic=new java.util.concurrent.CompletableFuture<Integer>();
+            try(var session=clangd.open(doc,result->result.diagnostics().stream()
+                    .filter(d->d.message().contains("oscDoesNotExist"))
+                    .findFirst().ifPresent(d->diagnostic.complete(d.start())))){
+                assertEquals(8,diagnostic.get(20,TimeUnit.SECONDS));
+                var proposals=session.complete(doc,8,null).toCompletableFuture().get(20,TimeUnit.SECONDS);
+                assertTrue(proposals.stream().anyMatch(p->p.label().contains("bufferSize")),proposals.toString());
+            }
+        }finally{System.clearProperty("easyknack.clangd");}
+    }
     @Test @EnabledIfSystemProperty(named="easyknack.test.audio",matches="true")
     void nativeBlockBodyReceivesFramesAndStrides()throws Exception{
         Path root=Files.createTempDirectory(Path.of("target"),"formula-cpp-").toAbsolutePath();
         Path compiler=Path.of(System.getProperty("easyknack.test.cxx"));
         var builder=new FormulaNativeCompiler(compiler,root);
-        String body="for(unsigned i=0;i<blockSize;++i) outputs[0][i]=inputs[0][i*strides[0]]+inputs[1][i*strides[1]];";
+        String body="for(std::size_t i=0;i<context.bufferSize;++i) context.outputAt(0)[i]=context.numericInput(0)[i]+context.numericInput(1)[i];";
         assertTrue(builder.cachedBlock(body).isEmpty());
         var library=builder.compileBlock(body).library();
         var reopened=new FormulaNativeCompiler(compiler,root);
@@ -24,14 +41,16 @@ class FormulaNativeCompilerTest {
         Path source=root.resolve("check.cpp"),exe=root.resolve(platform.executable("check")),log=root.resolve("check.log");
         Files.writeString(source,"""
             #include "platform/SharedLibrary.hpp"
-            #include "FormulaContext.hpp"
+            #include "NodeProcessor.hpp"
             #include <cassert>
             int main(){
                 easyknack::platform::SharedLibrary dll;assert(dll.open("%s"));
-                auto block=dll.symbol<void(*)(const float* const*,const unsigned*,float* const*,unsigned,const easyknack::FormulaContext*)>("easyknack_formula_block");assert(block);
-                easyknack::FormulaContext context;float audio[]{1,2,3},control[]{5},out[3]{};
-                const float* inputs[]{audio,control};float* outputs[]{out};unsigned strides[]{1,0};
-                block(inputs,strides,outputs,3,&context);
+                auto block=dll.symbol<void(*)(easyknack::ProcessContext&)>("easyknack_formula_process");assert(block);
+                float audio[]{1,2,3},control[]{5},out[3]{};
+                const float* inputs[]{audio,control};
+                easyknack::ProcessContext context{inputs,2,out,3,48000,nullptr};
+                context.sourceRates="ac";
+                block(context);
                 assert(out[0]==6&&out[1]==7&&out[2]==8);
             }
             """.formatted(library.toString().replace("\\","\\\\")));

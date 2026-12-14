@@ -16,8 +16,9 @@ final class FormulaGroups {
     static final Map<String,String> libraries=new ConcurrentHashMap<>();
     static final String MODE=MARKER+".mode", CPP_SOURCE=MARKER+".cppSource", CPP_DRAFT=MARKER+".cppDraft";
     static final String CPP_DEFAULT="""
-        for (unsigned i = 0; i < blockSize; ++i) {
-            outputs[0][i] = 0.0f;
+        auto* output = context.outputAt(0);
+        for (std::size_t i = 0; i < context.bufferSize; ++i) {
+            output[i] = 0.0f;
         }
         """;
     static boolean cpp(GLNodeGraphAsset a){return new NodeState(a.metadata()).text(MODE,"formula").equals("cpp");}
@@ -120,7 +121,8 @@ final class FormulaGroups {
             if(p.type()==FormulaCompiler.Type.BUFFER)buffers|=1<<index;
             endpoints.put(p.id(),new GLNodeEndpoint(kernelId(asset),(p.output()?"out":"in")+index));types.put(p.id(),p);
         }
-        props.put("inputs",GLNodeValue.of(ins));props.put("outputs",GLNodeValue.of(outs));props.put("triggerInputs",GLNodeValue.of(inMask));props.put("triggerOutputs",GLNodeValue.of(outMask));props.put("usedInputs",GLNodeValue.of(used));props.put("bytecode",GLNodeValue.of(program.bytecode()));props.put("cpp",GLNodeValue.of(cpp(asset)?"":program.cpp()));
+        props.put("inputs",GLNodeValue.of(ins));props.put("outputs",GLNodeValue.of(outs));props.put("triggerInputs",GLNodeValue.of(inMask));props.put("triggerOutputs",GLNodeValue.of(outMask));props.put("usedInputs",GLNodeValue.of(used));props.put("bytecode",GLNodeValue.of(program.bytecode()));props.put("cpp",GLNodeValue.of(cpp(asset)?cppSource(asset):program.cpp()));
+        props.put("cppBlock",GLNodeValue.of(cpp(asset)));
         props.put("library",GLNodeValue.of(libraries.getOrDefault(key(program),"-")));
         props.put("bufferInputs",GLNodeValue.of(buffers));props.put("sampleContext",GLNodeValue.of(program.sampleContext()));props.put("seed",GLNodeValue.of(Integer.toUnsignedLong(kernelId(asset).toString().hashCode())));
         var selectedRate=cpp(asset)?"audio":new NodeState(asset.metadata()).text(RATE,"auto");

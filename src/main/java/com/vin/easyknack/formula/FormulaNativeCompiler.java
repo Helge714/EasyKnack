@@ -36,63 +36,78 @@ public final class FormulaNativeCompiler {
             +"EK_EXPORT unsigned easyknack_formula_abi() noexcept { return 7; }\n"
             +"EK_EXPORT void easyknack_formula_sample(const float* input, float* output,const easyknack::FormulaContext* supplied) noexcept {const auto& context=*supplied;\n"+program.cpp()+"}\n"+block;
     }
-    static final String BLOCK_ENTRY = """
-        EK_EXPORT void easyknack_formula_block(const float* const* inputs, const unsigned* strides,
-                float* const* outputs, unsigned frames, const easyknack::FormulaContext* supplied) noexcept {
-        const auto& context = *supplied;
+    static final String CPP_PREFIX = """
+        #include "NodeProcessor.hpp"
+        #ifdef _WIN32
+        #define EK_EXPORT extern "C" __declspec(dllexport)
+        #else
+        #define EK_EXPORT extern "C" __attribute__((visibility("default")))
+        #endif
+        EK_EXPORT unsigned easyknack_formula_abi() noexcept { return 7; }
+        EK_EXPORT void easyknack_formula_process(easyknack::ProcessContext& context) noexcept {
         """;
+    static final String CPP_SUFFIX = "\n}\n";
 
     public synchronized Result compileBlock(String body)throws IOException,InterruptedException{
-        return compileSource(blockSource(body,true));
+        return compileSource(CPP_PREFIX + body + CPP_SUFFIX, sdkInclude());
     }
 
     public Optional<Result> cachedBlock(String body)throws IOException{
-        for(boolean blockSize : new boolean[]{true,false}){
-            Path library=cachedPath(blockSource(body,blockSize));
-            if(Files.isRegularFile(library)&&Files.size(library)>0)
-                return Optional.of(new Result(library,true,0));
+        Path library=cachedPath(CPP_PREFIX + body + CPP_SUFFIX,sdkInclude());
+        return Files.isRegularFile(library)&&Files.size(library)>0
+                ? Optional.of(new Result(library,true,0)) : Optional.empty();
+    }
+
+    public Path compilerPath(){return compiler;}
+
+    public Path sdkInclude()throws IOException{return Sdk.INCLUDE;}
+    private static final class Sdk {
+        static final byte[] ZIP=read();
+        static final String DIGEST=UUID.nameUUIDFromBytes(ZIP).toString();
+        static final Path INCLUDE=extract();
+        private static byte[] read(){
+            try{return com.vin.easyknack.plugins.PluginSdk.bytes();}
+            catch(IOException e){throw new java.io.UncheckedIOException(e);}
         }
-        return Optional.empty();
+        private static Path extract(){
+            try{
+                Path directory=Files.createTempDirectory("easyknack-cpp-sdk-");
+                directory.toFile().deleteOnExit();
+                com.vin.easyknack.plugins.PluginSdk.unpack(
+                    new java.io.ByteArrayInputStream(ZIP),directory);
+                try(var paths=Files.walk(directory)){paths.sorted().forEach(path->path.toFile().deleteOnExit());}
+                return directory.resolve("src");
+            }catch(IOException e){throw new java.io.UncheckedIOException(e);}
+        }
     }
 
-    private static String blockSource(String body,boolean blockSize){
-        return Abi.HEADER + """
-
-                #ifdef _WIN32
-                #define EK_EXPORT extern "C" __declspec(dllexport)
-                #else
-                #define EK_EXPORT extern "C" __attribute__((visibility("default")))
-                #endif
-                EK_EXPORT unsigned easyknack_formula_abi() noexcept { return 7; }
-                """ + BLOCK_ENTRY + (blockSize?"const unsigned blockSize = frames;\n":"")
-                + "#line 1 \"formula.cpp\"\n" + body + "\n}\n";
-    }
     /** Caller owns the background executor; never invoke from the UI or audio thread. */
     public synchronized Result compile(FormulaCompiler.Program program)throws IOException,InterruptedException{
-        return compileSource(translationUnit(program));
+        return compileSource(translationUnit(program),null);
     }
-    private Result compileSource(String source)throws IOException,InterruptedException{
+    private Result compileSource(String source,Path include)throws IOException,InterruptedException{
         long start=System.nanoTime();
         var platform=com.vin.easyknack.NativePlatform.current();
-        Path library=cachedPath(source);
+        Path library=cachedPath(source,include);
         Files.createDirectories(cache);
         if(Files.isRegularFile(library)&&Files.size(library)>0)return new Result(library,true,elapsed(start));
-        return buildSource(source,library,platform,start);
+        return buildSource(source,library,platform,start,include);
     }
-    private Path cachedPath(String source)throws IOException{
+    private Path cachedPath(String source,Path include)throws IOException{
         var platform=com.vin.easyknack.NativePlatform.current();
         String identity=platform.cacheKey()+":"+compiler+":"+Files.size(compiler)+":"+Files.getLastModifiedTime(compiler)+":-O3:-ffp-contract=off:abi7:"
-                +(platform.compilerArchitectureFlags().isEmpty()?"":String.join(" ",platform.compilerArchitectureFlags())+":")+source;
+                +(platform.compilerArchitectureFlags().isEmpty()?"":String.join(" ",platform.compilerArchitectureFlags())+":")+(include==null?"":Sdk.DIGEST)+source;
         String key;
         try{key=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
         return cache.resolve(key+platform.libraryExtension());
     }
-    private Result buildSource(String source,Path library,com.vin.easyknack.NativePlatform platform,long start)throws IOException,InterruptedException{
+    private Result buildSource(String source,Path library,com.vin.easyknack.NativePlatform platform,long start,Path include)throws IOException,InterruptedException{
         Path work=Files.createTempDirectory(cache,"compile-");Path cpp=work.resolve("formula.cpp"),log=work.resolve("build.log"),built=work.resolve(library.getFileName());
         Files.writeString(cpp,source,StandardCharsets.UTF_8);
         var command=new ArrayList<>(List.of(compiler.toString(),"-std=c++17","-O3","-ffp-contract=off"));
         command.addAll(platform.sharedLibraryFlags());
         command.addAll(platform.compilerArchitectureFlags());
+        if(include!=null)command.addAll(List.of("-I",include.toString()));
         command.addAll(List.of(cpp.toString(),"-o",built.toString()));
         Process process=new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try{

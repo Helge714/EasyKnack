@@ -17,6 +17,9 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
     private final GLComboBox<String> language=new GLComboBox<>(List.of("Formula","C++"));
     private FormulaLiveSession cppSession;
     private boolean cppBuilding;
+    private FormulaClangd clangd;
+    private boolean clangdRequested;
+    private String clangdStatus="";
     private boolean cppMode(){return "C++".equals(language.getSelectedItem());}
     private final NodeTooltipLabel status=new NodeTooltipLabel(""),ports=new NodeTooltipLabel("");
     private final javax.swing.Timer debounce=new javax.swing.Timer(350,e->apply());
@@ -88,8 +91,8 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
     void refresh(){if(closed||code==null||updating)return;updating=true;try{
         var a=asset();var current=a.compositeDescriptor().portMappings();
         boolean cpp=cppMode();
-        if(cpp){if(code.getLanguage()!=GLCodeLanguages.CPP)code.setLanguage(GLCodeLanguages.CPP);schema=null;}
-        else if(!Objects.equals(schema,current)){schema=List.copyOf(current);try{code.setLanguage(new FormulaLanguage(FormulaGroups.ports(a),FormulaGroups.version(a)));}catch(RuntimeException e){error=e.getMessage();}}
+        if(cpp){if(code.getLanguage()!=GLCodeLanguages.CPP){code.setLanguage(GLCodeLanguages.CPP);attachClangd();}schema=null;}
+        else if(!Objects.equals(schema,current)){schema=List.copyOf(current);try{code.configureDocument(java.net.URI.create("easyknack-formula:/"+assetId),new FormulaLanguage(FormulaGroups.ports(a),FormulaGroups.version(a)));}catch(RuntimeException e){error=e.getMessage();}}
         String draft=cpp?FormulaGroups.cppDraft(a):FormulaGroups.draft(a);if(!code.getText().equals(draft))code.setText(draft);
         live.setSelected(new NodeState(a.metadata()).flag(FormulaGroups.LIVE,true));
         String names=current.stream().map(p->FormulaGroups.codeName(p)+" ("+p.publicPort().id()+")").collect(java.util.stream.Collectors.joining("  ·  "));
@@ -97,7 +100,7 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
         live.setEnabled(!cpp);
         if(cpp){
             status.setText(!error.isEmpty()?error:cppBuilding?AppText.text("formula.compiling"):runtime.status(a));
-            status.setToolTipText(status.getText());
+            status.setToolTipText(status.getText()+"\n"+clangdStatus);
             apply.setEnabled(!cppBuilding);
             return;
         }
@@ -148,5 +151,20 @@ final class FormulaEditorPanel extends GLContainer implements AutoCloseable {
         console.setBounds(12,h-12-consoleHeight,Math.max(0,w-24),Math.max(0,consoleHeight-28));
         code.setBounds(12,74,Math.max(0,w-24),Math.max(0,h-118-consoleHeight));status.setBounds(12,Math.max(0,h-34),Math.max(0,w-24),24);}
     @Override protected void record(com.vingame.glswing.rendering.GLContext2D c){}
-    public void close(){closed=true;consoleTimer.stop();debounce.stop();if(cppSession!=null)cppSession.close();if(code!=null)code.clearDiagnosticProvider();}
+    private void attachClangd(){
+        if(clangd!=null){code.setDiagnosticProvider(clangd,clangd.uri());return;}
+        if(clangdRequested)return;
+        clangdRequested=true;
+        java.util.concurrent.CompletableFuture.supplyAsync(()->{
+            try{return new FormulaClangd(com.vin.easyknack.plugins.PluginManager.current().formulaCompiler());}
+            catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
+        }).whenComplete((server,failure)->java.awt.EventQueue.invokeLater(()->{
+            if(closed){if(server!=null)java.util.concurrent.CompletableFuture.runAsync(server::close);return;}
+            clangd=server;
+            clangdStatus=failure==null?"clangd":AppText.text("formula.cpp.clangdUnavailable")+" "+failure.getCause();
+            if(server!=null&&cppMode())code.setDiagnosticProvider(server,server.uri());
+            refresh();
+        }));
+    }
+    public void close(){closed=true;consoleTimer.stop();debounce.stop();if(cppSession!=null)cppSession.close();if(code!=null)code.clearDiagnosticProvider();if(clangd!=null)java.util.concurrent.CompletableFuture.runAsync(clangd::close);}
 }

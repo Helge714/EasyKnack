@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Use the plugin ProcessContext for C++ Formula processing and export. Reapply older experimental C++ code after updating it to the SDK interface. Enable clangd completion and diagnostics when clangd is available. Rebuild the audio host.
+
 - Restore matching cached C++ Formula builds on open and expose blockSize as the callback frame count.
 
 - Add an optional C++ block mode to Formula with separate sources and explicit build and activation. Rebuild the audio host.
