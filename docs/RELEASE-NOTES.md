@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Accept an optional explicit void main() entry point in typed Formula source.
+
 - Accept final string for Formula text constants. Existing const string declarations remain supported.
 
 - Show recent projects in a dismissible overlay and use the same starter graph at launch and for File → New.

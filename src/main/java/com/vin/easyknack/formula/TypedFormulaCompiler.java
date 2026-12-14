@@ -15,6 +15,7 @@ final class TypedFormulaCompiler {
     static final Set<String> TYPES=Set.of("bool","int","uint","long","ulong","float","double","unsigned");
     static boolean isTyped(String source){
         var ts=FormulaCompiler.tokens(source);
+        for(int i=0;i+2<ts.size();i++)if(ts.get(i).text().equals("void")&&ts.get(i+1).text().equals("main")&&ts.get(i+2).text().equals("("))return true;
         for(int i=1;i<ts.size();i++)if(ts.get(i).text().equals("changed")&&ts.get(i-1).text().equals("."))return true;
         for(int i=0;i<ts.size();i++)if(Set.of("int","uint","long","ulong","double","unsigned","for","return","final","const","print","println","string").contains(ts.get(i).text())||TYPES.contains(ts.get(i).text())&&i+2<ts.size()&&ts.get(i+2).text().equals("(")||ts.get(i).text().equals("(")&&i+2<ts.size()&&TYPES.contains(ts.get(i+1).text())&&ts.get(i+2).text().equals(")"))return true;
         return false;
@@ -53,7 +54,25 @@ final class TypedFormulaCompiler {
             collectFunctions();
             validateFunctions();
             var cpp=new StringBuilder();int index=0;for(var p:ports){if(p.output()){if(p.type()==Type.BOOLEAN)cpp.append("output[").append(index).append("] = 0.0f;\n");index++;}}
-            while(!peek("")){if(definitions.containsKey(at)){at=definitions.get(at).end();continue;}cpp.append(statement());if(cpp.length()>1048576)throw fail("Generated formula exceeds 1 MiB");}
+            boolean explicitEntry=false;
+            boolean implicitEntry=false;
+            while(explicitEntry||!peek("")){
+                if(!explicitEntry&&definitions.containsKey(at)){at=definitions.get(at).end();continue;}
+                if(!explicitEntry&&peek("void")&&ts.get(at+1).text().equals("main")){
+                    if(implicitEntry)throw fail("Place executable statements inside void main()");
+                    expect("void");expect("main");expect("(");expect(")");expect("{");
+                    explicitEntry=true;
+                    continue;
+                }
+                if(explicitEntry&&take("}")){
+                    if(!peek(""))throw fail("Place declarations before void main()");
+                    break;
+                }
+                if(peek(""))throw fail("Expected } to close void main()");
+                implicitEntry=true;
+                cpp.append(statement());
+                if(cpp.length()>1048576)throw fail("Generated formula exceeds 1 MiB");
+            }
             index=0;for(var p:ports)if(p.output()){if(!assigned.contains(p.name()))throw fail("Output must be assigned on every path: "+p.name());var v=vars.get(p.name());emit("output",v.kind(),index++,v.reg(),0,0,"0");}
             for(int i=0;i<states.size();i++){var v=vars.get(states.get(i).name());emit("store",v.kind(),i,v.reg(),0,0,"0");cpp.append("context.typedState[").append(i).append("] = easyknack::formulaPack(").append(v.cpp()).append(");\n");}
             boolean sampleContext=contextual||!states.isEmpty();

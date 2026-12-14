@@ -8,6 +8,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 class TypedFormulaCompilerTest {
+    @Test void explicitMainUsesTheSameExecutionPathsAsTheFlatBody() {
+        String body = "state float level=0; level+=signal; result=level;";
+        var flat = compile(body);
+        String explicit = "void main() { " + body + " }";
+        assertEquals(flat.bytecode(), compile(explicit).bytecode());
+        assertEquals(flat.cpp(), compile(explicit).cpp());
+        assertThrows(FormulaCompiler.Failure.class, () -> compile("void main() { " + body));
+        assertThrows(FormulaCompiler.Failure.class, () -> compile(explicit + " " + explicit));
+    }
     private static final List<FormulaCompiler.Port> PORTS=List.of(FormulaCompilerTest.number("signal",false),FormulaCompilerTest.trigger("clock",false),FormulaCompilerTest.number("result",true));
     private static FormulaCompiler.Program compile(String code){return FormulaCompiler.compile(code,PORTS,3);}
     @Test void changedInputsShareHistoryAndSupportLegacyDocuments(){

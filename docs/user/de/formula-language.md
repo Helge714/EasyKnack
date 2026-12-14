@@ -6,6 +6,8 @@ Die Formula-Sprache ist eine begrenzte, C++-ähnliche Sprache für numerische Si
 
 **Formatieren** setzt bei `if` und `for` ein Leerzeichen vor die öffnende Klammer. Direkt innerhalb der Klammern stehen keine Leerzeichen. Funktions- und Methodenaufrufe wie `signal.changed(0.01)` bleiben am Namen. Binäre Operatoren und `? :` bekommen je ein Leerzeichen auf beiden Seiten, Kommas eines danach. Unäre Operatoren stehen direkt am Operanden. Zeichenketten und Kommentarinhalte behalten ihre Abstände.
 
+Den Hauptcode einer typisierten Formula kannst du auch als `void main() { result = signal; }` schreiben. Hilfsfunktionen stehen vor `main`, ausführbare Anweisungen darin.
+
 ## Auswertung
 
 Anweisungen laufen in Quelltextreihenfolge. Audio wertet pro Sample aus, Control pro Block. Auto wählt die zulässige Rate anhand der verwendeten Eingänge. In Spectral Groups bestimmt die umgebende Gruppe die Bin-/Frame-Auswertung; Samplezeit ist kein Binindex.
