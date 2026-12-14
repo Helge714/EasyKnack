@@ -61,16 +61,19 @@ struct FormulaNode : NodeProcessor {
                 auto abi=loaded->library.symbol<unsigned(*)()>("easyknack_formula_abi");
                 loaded->sample=loaded->library.symbol<Sample>("easyknack_formula_sample");
                 loaded->block=loaded->library.symbol<Block>("easyknack_formula_block");
-                if(abi&&abi()==6&&loaded->sample&&loaded->block)module=std::move(loaded);
+                if(abi&&abi()==7&&loaded->sample&&loaded->block)module=std::move(loaded);
             }
         }
 
     }
     /** Exported subclasses replace this with the checked expression, without a DLL. */
     virtual void evaluate(const float* input,float* output,const FormulaContext& context)noexcept{if(module)module->sample(input,output,&context);else program.evaluate(input,output,context);}
+    std::size_t voiceIndex=0;
+    void selectVoice(std::size_t voice)noexcept override{voiceIndex=voice;}
     FormulaContext contextFor(ProcessContext& c)noexcept{
         FormulaContext context;context.sampleRate=c.sampleRate;context.blockSize=c.blockFrames?c.blockFrames:c.bufferSize;
         context.sampleIndex=c.sampleOffset;context.samplePosition=position+c.sampleOffset;context.seed=seed;context.user=&c;context.state=program.stateValues.data();context.typedState=program.typed.values.data();context.sineTable=sineTable;
+        context.channelIndex=c.channelIndex;context.voiceIndex=voiceIndex;
         context.inputRate=[](void* user,unsigned port)->float{auto& c=*static_cast<ProcessContext*>(user);return port<c.inputCount&&(c.sourceRates?c.sourceRates[port]!='c':c.input(port)!=nullptr)?1:0;};
         context.bufferInfo=[](void* user,unsigned port,unsigned field,std::uint64_t offset)->float{
             offset/=static_cast<ProcessContext*>(user)->resourceSampleDivisor;

@@ -16,9 +16,15 @@ final class TypedFormulaCompiler {
     static boolean isTyped(String source){
         var ts=FormulaCompiler.tokens(source);
         for(int i=0;i+2<ts.size();i++)if(ts.get(i).text().equals("void")&&ts.get(i+1).text().equals("main")&&ts.get(i+2).text().equals("("))return true;
+        for(int i=0;i+2<ts.size();i++)if(contextMember(ts.get(i).text(),ts.get(i+2).text())!=null&&ts.get(i+1).text().equals("."))return true;
         for(int i=1;i<ts.size();i++)if(ts.get(i).text().equals("changed")&&ts.get(i-1).text().equals("."))return true;
         for(int i=0;i<ts.size();i++)if(Set.of("int","uint","long","ulong","double","unsigned","for","return","final","const","print","println","string").contains(ts.get(i).text())||TYPES.contains(ts.get(i).text())&&i+2<ts.size()&&ts.get(i+2).text().equals("(")||ts.get(i).text().equals("(")&&i+2<ts.size()&&TYPES.contains(ts.get(i+1).text())&&ts.get(i+2).text().equals(")"))return true;
         return false;
+    }
+    static String contextMember(String owner,String member){
+        if(owner.equals("audio")&&member.equals("channel"))return "channelIndex";
+        if(owner.equals("voice")&&member.equals("index"))return "voiceIndex";
+        return null;
     }
     static Program compile(String source,List<Port> ports,int version){return new Parser(source,ports,version).compile();}
     record E(K kind,String cpp,int reg){}
@@ -333,6 +339,14 @@ final class TypedFormulaCompiler {
             if(constantInitializer&&(CONTEXT.contains(n)||functions.containsKey(n)||Set.of("rand","sineWave").contains(n)||vars.containsKey(n)&&!constants.contains(n)))throw new Failure(t,"const initializer must use literals, constants and pure built-in math functions only");
             if(CONTEXT.contains(n)){contextual|=!n.equals("sampleRate")&&!n.equals("blockSize");K k=n.equals("sampleRate")?K.DOUBLE:K.ULONG;return operation(k,k,"context."+n,n,0,0,0,"0");}
             V v=vars.get(n);
+            if(v==null&&peek(".")&&at+1<ts.size()){
+                String member=contextMember(n,ts.get(at+1).text());
+                if(member!=null){
+                    if(constantInitializer)throw new Failure(t,"Context values are unavailable in const initializers");
+                    at+=2;
+                    return operation(K.ULONG,K.ULONG,"context."+member,member,0,0,0,"0");
+                }
+            }
             if(v!=null&&take("."))return member(v);
             if(n.equals("true")||n.equals("false"))return constant(K.BOOL,n.equals("true")?"1":"0");
             if(n.equals("pi")||n.equals("tau"))return constant(K.DOUBLE,Long.toUnsignedString(Double.doubleToRawLongBits(n.equals("pi")?Math.PI:2*Math.PI)));

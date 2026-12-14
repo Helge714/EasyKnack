@@ -33,14 +33,14 @@ public final class FormulaNativeCompiler {
         block.append("}\n}\n");
         return Abi.HEADER+"\n#include <cmath>\n#include <algorithm>\n#include <cstddef>\n"
             +"#ifdef _WIN32\n#define EK_EXPORT extern \"C\" __declspec(dllexport)\n#else\n#define EK_EXPORT extern \"C\" __attribute__((visibility(\"default\")))\n#endif\n"
-            +"EK_EXPORT unsigned easyknack_formula_abi() noexcept { return 6; }\n"
+            +"EK_EXPORT unsigned easyknack_formula_abi() noexcept { return 7; }\n"
             +"EK_EXPORT void easyknack_formula_sample(const float* input, float* output,const easyknack::FormulaContext* supplied) noexcept {const auto& context=*supplied;\n"+program.cpp()+"}\n"+block;
     }
     /** Caller owns the background executor; never invoke from the UI or audio thread. */
     public synchronized Result compile(FormulaCompiler.Program program)throws IOException,InterruptedException{
         long start=System.nanoTime();String source=translationUnit(program);
         var platform=com.vin.easyknack.NativePlatform.current();
-        String identity=platform.cacheKey()+":"+compiler+":"+Files.size(compiler)+":"+Files.getLastModifiedTime(compiler)+":-O3:-ffp-contract=off:abi6:"
+        String identity=platform.cacheKey()+":"+compiler+":"+Files.size(compiler)+":"+Files.getLastModifiedTime(compiler)+":-O3:-ffp-contract=off:abi7:"
                 +(platform.compilerArchitectureFlags().isEmpty()?"":String.join(" ",platform.compilerArchitectureFlags())+":")+source;
         String key;
         try{key=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}

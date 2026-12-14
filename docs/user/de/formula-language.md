@@ -335,3 +335,5 @@ Der bedingte Ausdruck `bedingung ? wertWennWahr : wertWennFalsch` wertet nur den
 Mit `print` wird Text angehängt. `println` fügt zusätzlich einen Zeilenumbruch ein. Beide verwenden dieselbe optionale Rate.
 
 **Ausgabe pausieren** friert die Anzeige ein. Beim Fortsetzen erscheinen die neuesten gepufferten Meldungen.
+
+`audio.channel` und `voice.index` liefern nullbasierte Indizes der aktuellen Formula-Auswertung. Ohne Stimmenaufteilung ist `voice.index` null.

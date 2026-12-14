@@ -57,6 +57,7 @@ public final class FormulaLanguage implements GLCodeLanguage {
             }else if(TypedFormulaCompiler.TYPES.contains(previous)||previous.equals("string")){
                 return CompletableFuture.completedFuture(List.of()); // A new name belongs here, not an existing symbol.
             }else{
+                names.put("audio","Audio processing context");names.put("voice","Voice processing context");
                 for(var p:ports)names.put(p.name(),portDescription(p));
                 symbols.visible(start).forEach((n,s)->names.put(n,s.description()));
                 FormulaCompiler.CONTEXT.forEach(n->names.put(n,contextDescription(n,typed)));
@@ -179,7 +180,12 @@ public final class FormulaLanguage implements GLCodeLanguage {
         }
     };}
     private Map<String,String> members(String owner){
-        var names=new LinkedHashMap<String,String>();for(var p:ports)if(!p.output()&&p.name().equals(owner))switch(p.type()){
+        var names=new LinkedHashMap<String,String>();
+        if(ports.stream().noneMatch(p->p.name().equals(owner))){
+            if(owner.equals("audio"))names.put("channel","ulong — zero-based audio channel index");
+            if(owner.equals("voice"))names.put("index","ulong — zero-based processing voice index");
+        }
+        for(var p:ports)if(!p.output()&&p.name().equals(owner))switch(p.type()){
             case BUFFER->{names.put("read",FormulaEditorHelp.read(version).description());names.put("size","float — capacity in samples; zero for an empty buffer.");names.put("begin","float — oldest available absolute sample position.");names.put("end","float — position after the newest available sample.");names.put("writePosition","float — next write position; fixed at end for file buffers.");names.put("writepos","float — alias of writePosition; absolute next write sample position.");names.put("sampleRate","float — buffer sample rate in Hz.");}
             case NUMBER->{names.put("value","float — current sample or held Control value.");names.put("rate","float — Audio (1) or Control (0).");names.put("changed",CHANGED_HELP+" An optional absolute threshold filters smaller changes.");}
             case BOOLEAN->{names.put("active","bool — trigger at the current sample.");names.put("changed",CHANGED_HELP);}

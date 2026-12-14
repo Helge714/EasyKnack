@@ -25,7 +25,7 @@ inline void enqueueFormulaPrint(const FormulaPrintRecord& record) noexcept {
     formulaPrintProducer.clear(std::memory_order_release);
 }
 struct TypedFormulaProgram {
-    enum Op {constant,input,output,copy,cast,load,store,jump,jz,jnz,not_,sampleRate,blockSize,sampleIndex,samplePosition,rand_,randSeed,bufferSize,bufferInfo,bufferRead,bufferTimeline,inputRate,sineWave,print,inputChanged,arithmetic};
+    enum Op {constant,input,output,copy,cast,load,store,jump,jz,jnz,not_,sampleRate,blockSize,sampleIndex,samplePosition,rand_,randSeed,bufferSize,bufferInfo,bufferRead,bufferTimeline,inputRate,sineWave,print,inputChanged,channelIndex,voiceIndex,arithmetic};
     struct Instruction {Op op;unsigned kind,target,a,b,c;std::uint64_t value;FormulaOp math{};};
     struct State {std::string name;unsigned kind;std::uint64_t initial;};
     struct PrintSite { FormulaPrintRecord text; std::uint64_t next=0; };
@@ -33,7 +33,7 @@ struct TypedFormulaProgram {
     std::vector<Instruction> code;std::vector<std::uint64_t> registers;std::vector<State> states;std::array<std::uint64_t,64> values{};bool sampleContext=false;
     void inheritState(const TypedFormulaProgram& old)noexcept{for(std::size_t i=0;i<states.size();i++)for(std::size_t j=0;j<old.states.size();j++)if(states[i].name==old.states[j].name&&states[i].kind==old.states[j].kind&&states[i].initial==old.states[j].initial){values[i]=old.values[j];break;}}
     void read(const std::string& text,unsigned inputs,unsigned outputs){
-        static const std::vector<std::string> ops={"constant","input","output","copy","cast","load","store","jump","jz","jnz","not","sampleRate","blockSize","sampleIndex","samplePosition","rand","randSeed","bufferSize","bufferInfo","bufferRead","bufferTimeline","inputRate","sineWave","print","inputChanged"};
+        static const std::vector<std::string> ops={"constant","input","output","copy","cast","load","store","jump","jz","jnz","not","sampleRate","blockSize","sampleIndex","samplePosition","rand","randSeed","bufferSize","bufferInfo","bufferRead","bufferTimeline","inputRate","sineWave","print","inputChanged","channelIndex","voiceIndex"};
         static const std::vector<std::string> math={"add","sub","mul","div","mod","neg","abs","sqrt","sin","cos","tan","asin","acos","atan","atan2","exp","log","log2","log10","floor","ceil","round","pow","min","max","clamp","mix","sign","sinh","cosh","tanh","asinh","acosh","atanh","expm1","log1p","logBase","root","eq","ne","lt","gt","le","ge"};
         std::istringstream in(text);std::string version;unsigned size,count,sc,context;
         auto bad=[](){throw std::invalid_argument("Invalid typed formula program");};
@@ -83,7 +83,7 @@ struct TypedFormulaProgram {
                 else if(i.op==bufferRead||i.op==bufferTimeline){reg(i.a);if(kinds[i.a]!=6||i.kind!=5)bad();if(i.op==bufferRead){reg(i.b);reg(i.c);if(kinds[i.b]!=0||kinds[i.c]!=0)bad();}}
                 else if(i.op==rand_||i.op==randSeed){reg(i.a);reg(i.b);if(kinds[i.a]!=5||kinds[i.b]!=5||i.kind!=5||i.value>40000)bad();if(i.op==randSeed){reg(i.c);if(kinds[i.c]!=5)bad();}}
                 if((i.op==bufferSize||i.op==bufferRead||i.op==inputRate)&&i.value>=inputs)bad();if(i.op==bufferInfo&&i.value>=4*inputs)bad();if(i.op==bufferTimeline&&i.value>=8*inputs)bad();
-                if(i.op==sampleRate&&i.kind!=6)bad();if((i.op==blockSize||i.op==sampleIndex||i.op==samplePosition)&&i.kind!=4)bad();
+                if(i.op==sampleRate&&i.kind!=6)bad();if((i.op==blockSize||i.op==sampleIndex||i.op==samplePosition||i.op==channelIndex||i.op==voiceIndex)&&i.kind!=4)bad();
                 if((i.op==bufferSize||i.op==bufferInfo||i.op==inputRate)&&i.kind!=5)bad();
                 if(i.op==constant&&(i.kind==0&&i.value>1||((i.kind==1||i.kind==2||i.kind==5)&&i.value>UINT32_MAX)))bad();
                 kinds[i.target]=i.op==arithmetic&&i.math>=FormulaOp::eq?0:i.kind;
@@ -117,6 +117,8 @@ struct TypedFormulaProgram {
             case jump:pc=i.target;break;case jz:if(!r[i.a])pc=i.target;break;case jnz:if(r[i.a])pc=i.target;break;case not_:r[i.target]=formulaPack(!r[i.a]);break;
             case sineWave:r[i.target]=formulaPack(context.sineWave(formulaUnpack<double>(r[i.a])));break;
             case sampleRate:r[i.target]=formulaPack(context.sampleRate);break;case blockSize:r[i.target]=context.blockSize;break;case sampleIndex:r[i.target]=context.sampleIndex;break;case samplePosition:r[i.target]=context.samplePosition;break;
+            case channelIndex:r[i.target]=formulaPack(context.channelIndex);break;
+            case voiceIndex:r[i.target]=formulaPack(context.voiceIndex);break;
             case inputRate:r[i.target]=formulaPack(context.rate(unsigned(i.value)));break;case bufferSize:r[i.target]=formulaPack(context.size(unsigned(i.value)));break;case bufferInfo:r[i.target]=formulaPack(context.info(unsigned(i.value)/4,unsigned(i.value)%4));break;
             case bufferRead:r[i.target]=formulaPack(context.read(unsigned(i.value),formulaUnpack<double>(r[i.a]),r[i.b]!=0,r[i.c]!=0));break;
             case bufferTimeline:r[i.target]=formulaPack(context.readTimeline(unsigned(i.value)/8,formulaUnpack<double>(r[i.a]),(unsigned(i.value)%8)/2,unsigned(i.value)%2));break;

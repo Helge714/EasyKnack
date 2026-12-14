@@ -15,7 +15,7 @@ inline double formulaInputDelta(std::uint64_t& previous,T input)noexcept {
     const double delta=std::abs(double(input)-double(formulaUnpack<T>(std::uint32_t(old))));
     return std::isnan(delta)?std::numeric_limits<double>::infinity():delta;
 }
-// ABI 6: typed persistent state; no ownership or C++ containers cross DLL boundaries.
+// ABI 7: typed persistent state; no ownership or C++ containers cross DLL boundaries.
 struct FormulaContext {
     double sampleRate=48000;
     std::uint64_t blockSize=0,sampleIndex=0,samplePosition=0,seed=0;
@@ -28,6 +28,7 @@ struct FormulaContext {
     float* state=nullptr; // Host-owned, one bank per processor/channel/voice.
     std::uint64_t* typedState=nullptr;
     const float* sineTable=nullptr; // Borrowed 2048-point oscillator table plus guard sample, prepared off the audio thread.
+    std::uint64_t channelIndex=0,voiceIndex=0;
     float sineWave(double phase)const noexcept {
         if(!sineTable||!std::isfinite(phase))return 0;
         double position=(phase-std::floor(phase))*2048.0;

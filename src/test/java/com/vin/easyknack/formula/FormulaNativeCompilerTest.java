@@ -25,7 +25,7 @@ class FormulaNativeCompilerTest {
             #include "FormulaProgram.hpp"
             int main(){
                 easyknack::platform::SharedLibrary dll;assert(dll.open("%s"));
-                auto abi=dll.symbol<unsigned(*)()>("easyknack_formula_abi");assert(abi&&abi()==6);
+                auto abi=dll.symbol<unsigned(*)()>("easyknack_formula_abi");assert(abi&&abi()==7);
                 auto sample=dll.symbol<void(*)(const float*,float*,const easyknack::FormulaContext*)>("easyknack_formula_sample");assert(sample);
                 easyknack::FormulaContext context;float input[]{-2,3,1},output[]{99,99};sample(input,output,&context);assert(output[0]==-6&&output[1]==0);
                 input[0]=2;sample(input,output,&context);assert(output[0]==6&&output[1]==1);

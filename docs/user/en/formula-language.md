@@ -335,3 +335,5 @@ Open **Console** in the Formula editor and start audio. Example: `const string u
 `print` appends text. `println` also adds a line break. Both take the same optional rate.
 
 **Pause output** freezes the visible console. Resume to see the latest buffered messages.
+
+`audio.channel` and `voice.index` are zero-based indices for the current Formula evaluation. Without voice splitting, `voice.index` is zero.
