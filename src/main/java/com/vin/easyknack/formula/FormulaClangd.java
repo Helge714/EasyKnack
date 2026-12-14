@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.*;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 
@@ -55,6 +56,24 @@ public final class FormulaClangd implements GLCodeDiagnosticProvider, AutoClosea
             @Override public void update(GLCodeDocument doc) {
                 current.set(doc);
                 session.update(wrap(doc));
+            }
+
+            @Override public CompletionStage<Optional<GLCodeHover>> hover(GLCodeDocument doc,int offset) {
+                int start = PREFIX.length();
+                int end = start + doc.text().length();
+                return session.hover(wrap(doc), offset + start).thenApply(hover -> hover
+                        .filter(item -> item.start() >= start && item.end() <= end)
+                        .map(item -> new GLCodeHover(item.start() - start, item.end() - start, item.contents())));
+            }
+
+            @Override public CompletionStage<List<GLCodeSemanticToken>> semanticTokens(GLCodeDocument doc) {
+                int start = PREFIX.length();
+                int end = start + doc.text().length();
+                return session.semanticTokens(wrap(doc)).thenApply(tokens -> tokens.stream()
+                        .filter(token -> token.start() >= start && token.end() <= end)
+                        .map(token -> new GLCodeSemanticToken(token.start() - start, token.end() - start,
+                                token.type(), token.modifiers()))
+                        .toList());
             }
 
             @Override public CompletionStage<List<GLCodeCompletion>> complete(GLCodeDocument doc,int offset,Character trigger) {

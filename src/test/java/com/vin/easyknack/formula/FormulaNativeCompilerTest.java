@@ -13,15 +13,21 @@ class FormulaNativeCompilerTest {
         System.setProperty("easyknack.clangd",System.getProperty("easyknack.test.clangd"));
         try(var clangd=new FormulaClangd(new FormulaNativeCompiler(
                 Path.of(System.getProperty("easyknack.test.cxx")),Path.of("target")))){
-            String body="context.oscDoesNotExist();";
+            String body="auto frames = context.bufferSize;\ncontext.oscDoesNotExist();";
             var doc=new com.vingame.glswing.ui.GLCodeDocument(clangd.uri(),"cpp",1,body);
             var diagnostic=new java.util.concurrent.CompletableFuture<Integer>();
             try(var session=clangd.open(doc,result->result.diagnostics().stream()
                     .filter(d->d.message().contains("oscDoesNotExist"))
                     .findFirst().ifPresent(d->diagnostic.complete(d.start())))){
-                assertEquals(8,diagnostic.get(20,TimeUnit.SECONDS));
-                var proposals=session.complete(doc,8,null).toCompletableFuture().get(20,TimeUnit.SECONDS);
+                assertEquals(body.indexOf("oscDoesNotExist"),diagnostic.get(20,TimeUnit.SECONDS));
+                int member=body.indexOf("bufferSize");
+                var proposals=session.complete(doc,member,null).toCompletableFuture().get(20,TimeUnit.SECONDS);
                 assertTrue(proposals.stream().anyMatch(p->p.label().contains("bufferSize")),proposals.toString());
+                var hover=session.hover(doc,member+1).toCompletableFuture().get(20,TimeUnit.SECONDS).orElseThrow();
+                assertEquals(member,hover.start());
+                assertTrue(hover.contents().contains("bufferSize"));
+                var tokens=session.semanticTokens(doc).toCompletableFuture().get(20,TimeUnit.SECONDS);
+                assertTrue(tokens.stream().anyMatch(t->t.start()==member&&t.type().equals("property")),tokens.toString());
             }
         }finally{System.clearProperty("easyknack.clangd");}
     }
