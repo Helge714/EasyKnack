@@ -123,6 +123,7 @@ final class FormulaGroups {
         }
         props.put("inputs",GLNodeValue.of(ins));props.put("outputs",GLNodeValue.of(outs));props.put("triggerInputs",GLNodeValue.of(inMask));props.put("triggerOutputs",GLNodeValue.of(outMask));props.put("usedInputs",GLNodeValue.of(used));props.put("bytecode",GLNodeValue.of(program.bytecode()));props.put("cpp",GLNodeValue.of(cpp(asset)?cppSource(asset):program.cpp()));
         props.put("cppBlock",GLNodeValue.of(cpp(asset)));
+        if(cpp(asset))props.put("cpp",GLNodeValue.of(CppPortNames.lower(cppSource(asset),program.ports())));
         props.put("library",GLNodeValue.of(libraries.getOrDefault(key(program),"-")));
         props.put("bufferInputs",GLNodeValue.of(buffers));props.put("sampleContext",GLNodeValue.of(program.sampleContext()));props.put("seed",GLNodeValue.of(Integer.toUnsignedLong(kernelId(asset).toString().hashCode())));
         var selectedRate=cpp(asset)?"audio":new NodeState(asset.metadata()).text(RATE,"auto");

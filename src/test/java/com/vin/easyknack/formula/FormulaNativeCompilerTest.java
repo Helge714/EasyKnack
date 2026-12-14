@@ -36,7 +36,20 @@ class FormulaNativeCompilerTest {
         Path root=Files.createTempDirectory(Path.of("target"),"formula-cpp-").toAbsolutePath();
         Path compiler=Path.of(System.getProperty("easyknack.test.cxx"));
         var builder=new FormulaNativeCompiler(compiler,root);
-        String body="for(std::size_t i=0;i<context.bufferSize;++i) context.outputAt(0)[i]=context.numericInput(0)[i]+context.numericInput(1)[i];";
+        String named="""
+                // context.outputAt("result") is an example in a comment.
+                for(std::size_t i=0;i<context.bufferSize;++i)
+                    context.outputAt("result")[i]=context.inputOrSilence("signal")[i]+context.numericInput("gain",0)[i];
+                """;
+        var signal=FormulaCompilerTest.number("signal",false);
+        var gain=FormulaCompilerTest.number("gain",false);
+        var result=FormulaCompilerTest.number("result",true);
+        String body=CppPortNames.lower(named,List.of(signal,gain,result));
+        assertEquals(named.length(),body.length());
+        assertTrue(body.contains("// context.outputAt(\"result\")"));
+        assertNotEquals(body,CppPortNames.lower(named,List.of(gain,signal,result)));
+        assertThrows(java.io.IOException.class,()->builder.compileBlock(
+                CppPortNames.lower("context.outputAt(\"missing\");",List.of(result))));
         assertTrue(builder.cachedBlock(body).isEmpty());
         var library=builder.compileBlock(body).library();
         var reopened=new FormulaNativeCompiler(compiler,root);

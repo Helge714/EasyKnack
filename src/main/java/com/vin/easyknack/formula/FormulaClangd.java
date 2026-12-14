@@ -15,6 +15,9 @@ public final class FormulaClangd implements GLCodeDiagnosticProvider, AutoClosea
     private static final String PREFIX = FormulaNativeCompiler.CPP_PREFIX;
     private final GLLanguageServer server;
     private final Path workspace;
+    private List<FormulaCompiler.Port> ports = List.of();
+
+    public void setPorts(List<FormulaCompiler.Port> ports) { this.ports = List.copyOf(ports); }
 
     public FormulaClangd(FormulaNativeCompiler compiler) throws IOException {
         workspace = Files.createTempDirectory("easyknack-clangd-");
@@ -37,7 +40,8 @@ public final class FormulaClangd implements GLCodeDiagnosticProvider, AutoClosea
     public URI uri() { return workspace.resolve("formula.cpp").toUri(); }
 
     private GLCodeDocument wrap(GLCodeDocument doc) {
-        return new GLCodeDocument(uri(), "cpp", doc.version(), PREFIX + doc.text() + FormulaNativeCompiler.CPP_SUFFIX);
+        return new GLCodeDocument(uri(), "cpp", doc.version(),
+                PREFIX + CppPortNames.lower(doc.text(),ports) + FormulaNativeCompiler.CPP_SUFFIX);
     }
 
     @Override public Session open(GLCodeDocument document, Consumer<Result> listener) {

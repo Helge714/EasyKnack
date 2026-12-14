@@ -341,3 +341,5 @@ Open **Console** in the Formula editor and start audio. Example: `const string u
 ## C++
 
 Select **C++** and click **Apply** to build and activate the code. The editor keeps Formula and C++ source separately. Write the body of `process(ProcessContext& context)`, the same interface used for native plugins and group export. Iterate over `context.bufferSize`, read samples with `context.numericInput(port)[i]`, and write to `context.outputAt(port)[i]`. This mode supports audio and numeric ports at audio rate with an oversampling factor of one. Existing experimental C++ bodies must be updated to the SDK interface and applied again. Matching SDK builds load from the local cache. For semantic highlighting, symbol tooltips, completion and inline diagnostics EasyKnack looks for clangd next to the configured compiler or on PATH. Override its location with `-Deasyknack.clangd=/path/to/clangd`.
+
+Use a literal port code name in `context.inputOrSilence("signal")`, `context.numericInput("signal")`, or `context.outputAt("result")`. EasyKnack resolves it to an index at build time. After changing port mappings, apply the C++ code and bake again.

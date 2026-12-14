@@ -42,7 +42,7 @@ final class FormulaRuntime implements AutoCloseable {
             try{
                 var compiler=com.vin.easyknack.plugins.PluginManager.current().formulaCompiler();
                 if(!p.cpp().startsWith("/* C++ block */\n"))return compiler.compile(p);
-                String body=p.cpp().substring("/* C++ block */\n".length());
+                String body=CppPortNames.lower(p.cpp().substring("/* C++ block */\n".length()),p.ports());
                 return cachedOnly?compiler.cachedBlock(body).orElseThrow(()->new java.io.IOException("No matching C++ build")):compiler.compileBlock(body);
             }finally{COMPILERS.release();}
         },java.awt.EventQueue::invokeLater,listener);

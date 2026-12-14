@@ -2,6 +2,8 @@
 
 ## Unreleased - 0.5.0
 
+- Accept literal port code names in C++ Formula inputOrSilence, numericInput, and outputAt. Resolve indices before compilation and Bake.
+
 - Show clangd semantic highlighting and symbol hover information in the C++ Formula editor.
 
 - Use the plugin ProcessContext for C++ Formula processing and export. Reapply older experimental C++ code after updating it to the SDK interface. Enable clangd completion and diagnostics when clangd is available. Rebuild the audio host.
